@@ -44,7 +44,7 @@ public partial class LoginViewModel(GrpcAuthService authService) : ObservableObj
         }
         catch (Exception exception)
         {
-            ErrorMessage = $"Не удалось подключиться к серверу: {exception.Message}";
+            ErrorMessage = exception.Message;
         }
         finally
         {
