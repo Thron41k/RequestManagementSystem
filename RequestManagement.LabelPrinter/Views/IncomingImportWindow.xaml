@@ -46,8 +46,7 @@
                              Height="56" FontSize="14" TextWrapping="Wrap"
                              VerticalContentAlignment="Center"
                              Style="{StaticResource MaterialDesignOutlinedTextBox}"
-                             materialDesign:TextFieldAssist.HasClearButton="True"
-                             Tag="{Binding ClearDocumentPathCommand}"/>
+                             materialDesign:TextFieldAssist.HasClearButton="False"/>
                     <Button Content="Обзор..." Width="90" Height="48" Margin="8,4,0,4"
                             Command="{Binding SelectDocumentPathCommand}"/>
                 </DockPanel>
