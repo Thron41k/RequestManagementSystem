@@ -83,10 +83,18 @@ public sealed class AppUpdateService(HttpClient httpClient)
         return newestUpdate;
     }
 
+    public Task<string> DownloadAndVerifyAsync(
+        AppUpdateInfo update,
+        CancellationToken cancellationToken = default) =>
+        DownloadAndVerifyAsync(update, progress: null, cancellationToken);
+
     public async Task<string> DownloadAndVerifyAsync(
         AppUpdateInfo update,
+        IProgress<AppUpdateProgress>? progress,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(update);
+
         var downloadPath = Path.Combine(
             Path.GetTempPath(),
             $"RequestManagement.LabelPrinter-{update.LatestVersion}-{Guid.NewGuid():N}.exe");
@@ -100,6 +108,10 @@ public sealed class AppUpdateService(HttpClient httpClient)
             {
                 response.EnsureSuccessStatusCode();
 
+                long? totalBytes = response.Content.Headers.ContentLength is > 0
+                    ? response.Content.Headers.ContentLength
+                    : null;
+
                 await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
                 await using var destination = new FileStream(
                     downloadPath,
@@ -109,7 +121,37 @@ public sealed class AppUpdateService(HttpClient httpClient)
                     bufferSize: 81920,
                     useAsync: true);
 
-                await source.CopyToAsync(destination, cancellationToken);
+                var buffer = new byte[81920];
+                long bytesReceived = 0;
+
+                progress?.Report(new AppUpdateProgress(
+                    AppUpdateStage.Downloading,
+                    bytesReceived,
+                    totalBytes));
+
+                while (true)
+                {
+                    var bytesRead = await source.ReadAsync(buffer.AsMemory(), cancellationToken);
+                    if (bytesRead == 0)
+                    {
+                        break;
+                    }
+
+                    await destination.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
+                    bytesReceived += bytesRead;
+
+                    progress?.Report(new AppUpdateProgress(
+                        AppUpdateStage.Downloading,
+                        bytesReceived,
+                        totalBytes));
+                }
+
+                await destination.FlushAsync(cancellationToken);
+
+                progress?.Report(new AppUpdateProgress(
+                    AppUpdateStage.Verifying,
+                    bytesReceived,
+                    totalBytes));
             }
 
             var checksumText = await httpClient.GetStringAsync(
@@ -143,6 +185,12 @@ public sealed class AppUpdateService(HttpClient httpClient)
                 throw new InvalidDataException(
                     "Контрольная сумма обновления не совпадает. Установка отменена.");
             }
+
+            var downloadedLength = new FileInfo(downloadPath).Length;
+            progress?.Report(new AppUpdateProgress(
+                AppUpdateStage.Completed,
+                downloadedLength,
+                downloadedLength));
 
             return downloadPath;
         }
@@ -181,6 +229,18 @@ public sealed class AppUpdateService(HttpClient httpClient)
         return null;
     }
 }
+
+public enum AppUpdateStage
+{
+    Downloading,
+    Verifying,
+    Completed
+}
+
+public sealed record AppUpdateProgress(
+    AppUpdateStage Stage,
+    long BytesReceived,
+    long? TotalBytes);
 
 public sealed record AppUpdateInfo(
     Version CurrentVersion,
