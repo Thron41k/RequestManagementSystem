@@ -10,6 +10,8 @@ namespace RequestManagement.LabelPrinter.Services;
 /// </summary>
 public sealed class ServerSettingsStore
 {
+    private const string BuiltInDefaultAddress = "http://192.168.1.176:5000";
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -25,10 +27,14 @@ public sealed class ServerSettingsStore
         ArgumentNullException.ThrowIfNull(configuration);
 
         var configuredAddress = configuration["Server:Address"];
-        if (!TryNormalizeAddress(configuredAddress, out var defaultAddress, out var error))
+        var addressToUse = string.IsNullOrWhiteSpace(configuredAddress)
+            ? BuiltInDefaultAddress
+            : configuredAddress;
+
+        if (!TryNormalizeAddress(addressToUse, out var defaultAddress, out var error))
         {
             throw new InvalidOperationException(
-                $"В appsettings.json указан некорректный адрес сервера. {error}");
+                $"В настройках приложения указан некорректный адрес сервера. {error}");
         }
 
         _defaultAddress = defaultAddress;
