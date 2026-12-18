@@ -2,6 +2,8 @@ using System.Globalization;
 using RequestManagement.Server.Controllers;
 using CommonApplication = RequestManagement.Common.Models.Application;
 using CommonEquipment = RequestManagement.Common.Models.Equipment;
+using CommonDriver = RequestManagement.Common.Models.Driver;
+using CommonWarehouse = RequestManagement.Common.Models.Warehouse;
 using CommonIncoming = RequestManagement.Common.Models.Incoming;
 using CommonNomenclature = RequestManagement.Common.Models.Nomenclature;
 using CommonStock = RequestManagement.Common.Models.Stock;
@@ -16,6 +18,8 @@ internal static class IncomingConverter
         var nomenclatures = response.IncomingNomenclature.ToDictionary(x => x.Id);
         var applications = response.IncomingApplication.ToDictionary(x => x.Id);
         var equipment = response.IncomingEquipment.ToDictionary(x => x.Id);
+        var drivers = response.IncomingDriver.ToDictionary(x => x.Id);
+        var warehouses = response.IncomingWarehouse.ToDictionary(x => x.Id);
 
         var result = new List<CommonIncoming>(response.Incoming.Count);
         foreach (var source in response.Incoming)
@@ -59,6 +63,17 @@ internal static class IncomingConverter
                 incoming.Stock = stock;
             }
 
+            if (source.InWarehouseId > 0 && warehouses.TryGetValue(source.InWarehouseId, out var warehouseSource))
+            {
+                incoming.InWarehouse = new CommonWarehouse
+                {
+                    Id = warehouseSource.Id,
+                    Name = warehouseSource.Name,
+                    Code = warehouseSource.Code,
+                    FinanciallyResponsiblePersonId = warehouseSource.FinanciallyResponsiblePersonId
+                };
+            }
+
             if (source.ApplicationId > 0 &&
                 applications.TryGetValue(source.ApplicationId, out var applicationSource))
             {
@@ -70,6 +85,19 @@ internal static class IncomingConverter
                     ResponsibleId = applicationSource.ResponsibleId,
                     EquipmentId = applicationSource.EquipmentId
                 };
+
+                if (applicationSource.ResponsibleId > 0 &&
+                    drivers.TryGetValue(applicationSource.ResponsibleId, out var driverSource))
+                {
+                    application.Responsible = new CommonDriver
+                    {
+                        Id = driverSource.Id,
+                        FullName = driverSource.FullName,
+                        ShortName = driverSource.ShortName,
+                        Position = driverSource.Position,
+                        Code = driverSource.Code
+                    };
+                }
 
                 if (applicationSource.EquipmentId > 0 &&
                     equipment.TryGetValue(applicationSource.EquipmentId, out var equipmentSource))
