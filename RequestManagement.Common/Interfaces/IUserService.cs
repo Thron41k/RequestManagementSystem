@@ -9,6 +9,11 @@ namespace RequestManagement.Common.Interfaces;
 public interface IUserService
 {
     /// <summary>
+    /// Получает список учетных записей без раскрытия паролей клиенту.
+    /// </summary>
+    Task<List<User>> GetAllUsersAsync();
+
+    /// <summary>
     /// Создает нового пользователя
     /// </summary>
     /// <param name="user">Модель пользователя для создания</param>
