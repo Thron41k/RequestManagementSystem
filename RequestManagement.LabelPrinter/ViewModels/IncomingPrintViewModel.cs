@@ -53,6 +53,7 @@ public partial class IncomingPrintViewModel(
 
         IsBusy = true;
         StatusText = "Загрузка справочников...";
+        var dictionariesLoaded = false;
         try
         {
             var warehousesTask = warehouseService.GetAllAsync();
@@ -62,7 +63,7 @@ public partial class IncomingPrintViewModel(
             Warehouses = new ObservableCollection<Warehouse>(warehousesTask.Result);
             Equipment = new ObservableCollection<Equipment>(equipmentTask.Result);
             _isInitialized = true;
-            SelectedWarehouse = Warehouses.FirstOrDefault();
+            dictionariesLoaded = true;
         }
         catch (Exception exception)
         {
@@ -73,13 +74,11 @@ public partial class IncomingPrintViewModel(
             IsBusy = false;
         }
 
-        if (SelectedWarehouse is not null)
+        if (dictionariesLoaded)
         {
-            await LoadAsync();
-        }
-        else if (!StatusText.StartsWith("Ошибка", StringComparison.Ordinal))
-        {
-            StatusText = "На сервере не найдены склады.";
+            StatusText = Warehouses.Count == 0
+                ? "На сервере не найдены склады."
+                : "Выберите склад.";
         }
     }
 

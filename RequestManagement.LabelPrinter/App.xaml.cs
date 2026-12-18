@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Net.Http;
+using System.Net.Http.Headers;
 using Grpc.Net.ClientFactory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -34,6 +36,14 @@ public partial class App : Application
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(configuration);
         services.AddLogging(logging => logging.AddDebug());
+
+        var updateHttpClient = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+        updateHttpClient.DefaultRequestHeaders.UserAgent.ParseAdd("RequestManagement.LabelPrinter-Updater");
+        updateHttpClient.DefaultRequestHeaders.Accept.Add(
+            new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+        services.AddSingleton(updateHttpClient);
+        services.AddSingleton<AppUpdateService>();
+        services.AddSingleton<UpdateInstaller>();
 
         services.AddSingleton<AuthTokenStore>();
         services.AddSingleton<AuthTokenInterceptor>();
@@ -75,5 +85,70 @@ public partial class App : Application
         var loginWindow = Services.GetRequiredService<LoginWindow>();
         MainWindow = loginWindow;
         loginWindow.Show();
+
+        _ = CheckForUpdatesAsync();
+    }
+
+    private async Task CheckForUpdatesAsync()
+    {
+        var updateService = Services.GetRequiredService<AppUpdateService>();
+        var logger = Services.GetRequiredService<ILogger<App>>();
+
+        AppUpdateInfo? update;
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            update = await updateService.CheckForUpdateAsync(timeout.Token);
+        }
+        catch (Exception exception)
+        {
+            logger.LogDebug(exception, "Не удалось проверить наличие обновлений LabelPrinter.");
+            return;
+        }
+
+        if (update is null)
+        {
+            return;
+        }
+
+        var releaseNotes = string.IsNullOrWhiteSpace(update.ReleaseNotes)
+            ? string.Empty
+            : $"\n\nЧто нового:\n{update.ReleaseNotes.Trim()}";
+
+        if (releaseNotes.Length > 900)
+        {
+            releaseNotes = releaseNotes[..900] + "…";
+        }
+
+        var answer = MessageBox.Show(
+            $"Доступна новая версия RequestManagement.LabelPrinter: {update.LatestVersion}.\n" +
+            $"Текущая версия: {update.CurrentVersion}.\n\n" +
+            $"Загрузить обновление и перезапустить программу?{releaseNotes}",
+            "Доступно обновление",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Information);
+
+        if (answer != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        try
+        {
+            var packagePath = await updateService.DownloadAndVerifyAsync(update);
+            Services.GetRequiredService<UpdateInstaller>()
+                .StartAndExitAfterUpdate(packagePath);
+
+            Shutdown();
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Не удалось установить обновление LabelPrinter.");
+            MessageBox.Show(
+                $"Не удалось загрузить или установить обновление.\n{exception.Message}",
+                "Ошибка обновления",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
     }
 }
