@@ -37,6 +37,11 @@ public partial class IncomingImportViewModel(
         UploadMaterialsCommand.NotifyCanExecuteChanged();
     }
 
+    partial void OnIsBusyChanged(bool value)
+    {
+        UploadMaterialsCommand.NotifyCanExecuteChanged();
+    }
+
     [RelayCommand]
     private async Task SelectDocumentPathAsync()
     {
