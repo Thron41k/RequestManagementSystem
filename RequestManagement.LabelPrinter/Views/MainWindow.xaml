@@ -95,9 +95,23 @@
             </Button>
         </Grid>
 
-        <Button Grid.Row="2" Content="Выйти из учётной записи"
-                HorizontalAlignment="Right" Margin="0,18,0,0"
-                Padding="14,7" Foreground="#263238"
-                Command="{Binding LogoutCommand}"/>
+        <Grid Grid.Row="2" Margin="0,18,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <Button Grid.Column="0" Content="⚙  Настройки"
+                    HorizontalAlignment="Left"
+                    Padding="14,7"
+                    Style="{StaticResource StyledButton}"
+                    Click="OpenSettingsWindow_Click"/>
+
+            <Button Grid.Column="1" Content="Выйти из учётной записи"
+                    HorizontalAlignment="Right"
+                    Padding="14,7" Foreground="#263238"
+                    Style="{StaticResource StyledButton}"
+                    Command="{Binding LogoutCommand}"/>
+        </Grid>
     </Grid>
 </Window>
