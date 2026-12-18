@@ -60,6 +60,7 @@ public partial class IncomingPrintViewModel(
             Warehouses = new ObservableCollection<Warehouse>(warehousesTask.Result);
             Equipment = new ObservableCollection<Equipment>(equipmentTask.Result);
             _isInitialized = true;
+            SelectedWarehouse = Warehouses.FirstOrDefault();
         }
         catch (Exception exception)
         {
@@ -70,9 +71,8 @@ public partial class IncomingPrintViewModel(
             IsBusy = false;
         }
 
-        if (Warehouses.Count > 0)
+        if (SelectedWarehouse is not null)
         {
-            SelectedWarehouse = Warehouses[0];
             await LoadAsync();
         }
         else if (!StatusText.StartsWith("Ошибка", StringComparison.Ordinal))
