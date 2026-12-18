@@ -14,10 +14,6 @@ public sealed partial class LabelQueueItem : ObservableObject
         QrCodeImage = qrCodeImage ?? throw new ArgumentNullException(nameof(qrCodeImage));
         _selectedEquipment = selectedEquipment;
 
-        // Preserve the previous client's quantity semantics:
-        // values below one were rounded away from zero, while larger
-        // fractional quantities produced one label for each whole unit,
-        // effectively rounding up.
         var defaultCopies = incoming.Quantity < 1
             ? Math.Round(incoming.Quantity, MidpointRounding.AwayFromZero)
             : Math.Ceiling(incoming.Quantity);
@@ -30,7 +26,21 @@ public sealed partial class LabelQueueItem : ObservableObject
     public string NomenclatureName => Incoming.Stock.Nomenclature.Name;
     public string Article => Incoming.Stock.Nomenclature.Article ?? string.Empty;
     public decimal IncomingQuantity => Incoming.Quantity;
-    public DateTime IncomingDate => Incoming.Date;
+
+    public DateTime IncomingDate
+    {
+        get => Incoming.Date;
+        set
+        {
+            if (Incoming.Date == value)
+            {
+                return;
+            }
+
+            Incoming.Date = value;
+            OnPropertyChanged();
+        }
+    }
 
     [ObservableProperty]
     private bool _isSelected;
