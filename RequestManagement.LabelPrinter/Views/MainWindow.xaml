@@ -106,7 +106,7 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <Button Grid.Row="0" Grid.Column="0" Content="⚙  Настройки"
+            <Button Grid.Row="0" Grid.Column="0" Content="⚙  Настройки сервера"
                     HorizontalAlignment="Left"
                     Padding="14,7"
                     Style="{StaticResource StyledButton}"
