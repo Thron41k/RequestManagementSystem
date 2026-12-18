@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Microsoft.Win32;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Grpc.Core;
@@ -16,6 +17,9 @@ public partial class MainViewModel : ObservableObject
     private readonly QrCodeService _qrCodeService;
     private readonly ILabelPrintService _printService;
     private readonly AuthTokenStore _tokenStore;
+    private readonly IncomingExcelReader _incomingExcelReader;
+    private MaterialIncoming? _pendingExcelImport;
+    private bool _isInitialized;
 
     [ObservableProperty] private ObservableCollection<Warehouse> _warehouses = [];
     [ObservableProperty] private ObservableCollection<Equipment> _equipment = [];
@@ -28,6 +32,9 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _statusText = "Готово к работе";
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private int _printScale = 84;
+    [ObservableProperty] private string _excelFilePath = string.Empty;
+
+    public bool CanInteract => !IsBusy;
 
     public int SelectedCopiesCount { get; private set; }
 
@@ -39,7 +46,8 @@ public partial class MainViewModel : ObservableObject
         GrpcEquipmentService equipmentService,
         QrCodeService qrCodeService,
         ILabelPrintService printService,
-        AuthTokenStore tokenStore)
+        AuthTokenStore tokenStore,
+        IncomingExcelReader incomingExcelReader)
     {
         _incomingService = incomingService;
         _warehouseService = warehouseService;
@@ -47,6 +55,7 @@ public partial class MainViewModel : ObservableObject
         _qrCodeService = qrCodeService;
         _printService = printService;
         _tokenStore = tokenStore;
+        _incomingExcelReader = incomingExcelReader;
     }
 
     public async Task InitializeAsync()
@@ -63,6 +72,7 @@ public partial class MainViewModel : ObservableObject
             Warehouses = new ObservableCollection<Warehouse>(warehousesTask.Result);
             Equipment = new ObservableCollection<Equipment>(equipmentTask.Result);
             SelectedWarehouse = Warehouses.FirstOrDefault();
+            _isInitialized = true;
 
             if (SelectedWarehouse is not null)
             {
@@ -85,6 +95,33 @@ public partial class MainViewModel : ObservableObject
     }
 
     partial void OnSearchTextChanged(string value) => RefreshPreview();
+
+    partial void OnSelectedWarehouseChanged(Warehouse? value)
+    {
+        UploadExcelCommand.NotifyCanExecuteChanged();
+
+        if (!_isInitialized || value is null || IsBusy)
+        {
+            return;
+        }
+
+        LoadCommand.Execute(null);
+    }
+
+    partial void OnIsBusyChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanInteract));
+        UploadExcelCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool CanUploadExcel() =>
+        _pendingExcelImport is not null &&
+        SelectedWarehouse is not null &&
+        !IsBusy &&
+        string.Equals(
+            _pendingExcelImport.WarehouseName?.Trim(),
+            SelectedWarehouse.Name.Trim(),
+            StringComparison.OrdinalIgnoreCase);
 
     [RelayCommand]
     private async Task LoadAsync()
@@ -159,6 +196,126 @@ public partial class MainViewModel : ObservableObject
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void SelectExcelFile()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Выберите файл поступлений",
+            Filter = "Книги Excel (*.xlsx)|*.xlsx",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        _pendingExcelImport = null;
+        ExcelFilePath = string.Empty;
+        UploadExcelCommand.NotifyCanExecuteChanged();
+
+        try
+        {
+            var materialIncoming = _incomingExcelReader.Read(dialog.FileName);
+            var documentCount = materialIncoming.Items.Count;
+            var materialCount = materialIncoming.Items.Sum(item => item.Items.Count);
+
+            if (documentCount == 0 || materialCount == 0)
+            {
+                throw new InvalidDataException("В выбранном файле не найдены строки поступлений.");
+            }
+
+            _pendingExcelImport = materialIncoming;
+            ExcelFilePath = dialog.FileName;
+            UploadExcelCommand.NotifyCanExecuteChanged();
+
+            var fileWarehouseName = materialIncoming.WarehouseName?.Trim() ?? string.Empty;
+            var summary = $"Excel: {documentCount} документов, {materialCount} позиций. Склад в файле: «{fileWarehouseName}».";
+
+            if (SelectedWarehouse is null)
+            {
+                StatusText = summary + " Выберите склад.";
+            }
+            else if (!string.Equals(
+                         fileWarehouseName,
+                         SelectedWarehouse.Name,
+                         StringComparison.OrdinalIgnoreCase))
+            {
+                StatusText = summary + $" Выбран склад «{SelectedWarehouse.Name}». Выберите склад из файла для импорта.";
+            }
+            else
+            {
+                StatusText = summary + " Нажмите «Импортировать» для отправки на сервер.";
+            }
+        }
+        catch (Exception exception)
+        {
+            _pendingExcelImport = null;
+            ExcelFilePath = string.Empty;
+            UploadExcelCommand.NotifyCanExecuteChanged();
+            StatusText = $"Ошибка чтения Excel: {exception.Message}";
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanUploadExcel))]
+    private async Task UploadExcelAsync()
+    {
+        if (_pendingExcelImport is null || SelectedWarehouse is null)
+        {
+            return;
+        }
+
+        if (!string.Equals(
+                _pendingExcelImport.WarehouseName?.Trim(),
+                SelectedWarehouse.Name,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            StatusText = $"Склад в Excel «{_pendingExcelImport.WarehouseName}» не совпадает с выбранным складом «{SelectedWarehouse.Name}».";
+            return;
+        }
+
+        var documentCount = _pendingExcelImport.Items.Count;
+        var materialCount = _pendingExcelImport.Items.Sum(item => item.Items.Count);
+        var importSummary = $"Импорт завершён: {documentCount} документов, {materialCount} позиций.";
+
+        IsBusy = true;
+        var imported = false;
+
+        try
+        {
+            // Use the selected directory entry as the authoritative destination.
+            _pendingExcelImport.WarehouseName = SelectedWarehouse.Name;
+
+            var success = await _incomingService.UploadAsync(_pendingExcelImport);
+            if (!success)
+            {
+                throw new InvalidOperationException("Сервер не подтвердил загрузку поступлений.");
+            }
+
+            _pendingExcelImport = null;
+            ExcelFilePath = string.Empty;
+            UploadExcelCommand.NotifyCanExecuteChanged();
+            StatusText = importSummary;
+            imported = true;
+        }
+        catch (Exception exception)
+        {
+            HandleException(exception);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        if (imported)
+        {
+            await LoadAsync();
+            StatusText = importSummary + " " + StatusText;
         }
     }
 
