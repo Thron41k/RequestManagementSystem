@@ -23,7 +23,10 @@ public sealed class AuthService : IAuthService
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
     }
 
-    public async Task<User?> AuthenticateAsync(string login, string password, string ipAddress)
+    public async Task<AuthenticatedSession?> AuthenticateAsync(
+        string login,
+        string password,
+        string ipAddress)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(login);
         ArgumentException.ThrowIfNullOrWhiteSpace(password);
@@ -34,11 +37,14 @@ public sealed class AuthService : IAuthService
             return null;
         }
 
-        // Separate logins/devices receive independent refresh tokens.
-        user.RefreshTokens.Add(CreateRefreshToken(ipAddress));
+        // Return the exact token created for this login, rather than reading it
+        // back from a potentially unloaded EF navigation collection.
+        var refreshToken = CreateRefreshToken(ipAddress);
+        user.RefreshTokens.Add(refreshToken);
+
         await _dbContext.SaveChangesAsync();
 
-        return user;
+        return new AuthenticatedSession(user, refreshToken.Token);
     }
 
     public Task<bool> AuthorizeAsync(int userId, UserRole requiredRole) =>

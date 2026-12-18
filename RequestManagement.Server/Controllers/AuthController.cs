@@ -31,12 +31,12 @@ public sealed class AuthController : AuthService.AuthServiceBase
     {
         _logger.LogInformation("Authenticating user {Login}", request.Login);
 
-        var user = await _authService.AuthenticateAsync(
+        var session = await _authService.AuthenticateAsync(
             request.Login,
             request.Password,
             GetClientIp(context));
 
-        if (user is null)
+        if (session is null)
         {
             return new AuthenticateResponse
             {
@@ -48,13 +48,24 @@ public sealed class AuthController : AuthService.AuthServiceBase
             };
         }
 
+        if (string.IsNullOrWhiteSpace(session.RefreshToken))
+        {
+            _logger.LogError(
+                "Authentication succeeded for user {UserId}, but AuthService returned an empty refresh token.",
+                session.User.Id);
+
+            throw new RpcException(new Status(
+                StatusCode.Internal,
+                "Authentication session could not be created."));
+        }
+
         return new AuthenticateResponse
         {
-            UserId = user.Id,
-            Login = user.Login,
-            Role = (int)user.Role,
-            Token = GenerateJwtToken(user),
-            RefreshToken = user.RefreshTokens.Last().Token
+            UserId = session.User.Id,
+            Login = session.User.Login,
+            Role = (int)session.User.Role,
+            Token = GenerateJwtToken(session.User),
+            RefreshToken = session.RefreshToken
         };
     }
 
