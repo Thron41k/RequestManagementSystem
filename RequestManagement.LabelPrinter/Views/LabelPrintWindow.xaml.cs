@@ -9,6 +9,7 @@ namespace RequestManagement.LabelPrinter.Views;
 public partial class LabelPrintWindow : Window
 {
     private readonly IncomingPrintViewModel _viewModel;
+    private bool _isInitialized;
 
     public LabelPrintWindow(IncomingPrintViewModel viewModel)
     {
@@ -21,6 +22,15 @@ public partial class LabelPrintWindow : Window
     private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
         await _viewModel.InitializeAsync();
+        _isInitialized = true;
+    }
+
+    private void FilterDate_SelectedDateChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_isInitialized)
+        {
+            _viewModel.LoadCommand.Execute(null);
+        }
     }
 
     private void IncomingDocuments_MouseDoubleClick(object sender, MouseButtonEventArgs e)
