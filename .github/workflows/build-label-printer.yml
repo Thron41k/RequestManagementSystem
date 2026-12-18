@@ -1,9 +1,6 @@
 name: Build label printer and server
 
 on:
-  push:
-    branches:
-      - feature/label-printer-refresh-tokens
   pull_request:
     branches:
       - master
@@ -12,6 +9,12 @@ on:
       - "RequestManagement.Server/**"
       - "RequestManagement.Common/**"
       - "RequestManagementSystem.sln"
+      - ".github/workflows/build-label-printer.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: label-printer-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
