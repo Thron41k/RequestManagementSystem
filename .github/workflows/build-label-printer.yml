@@ -1,0 +1,40 @@
+name: Build label printer and server
+
+on:
+  push:
+    branches:
+      - feature/label-printer-refresh-tokens
+  pull_request:
+    branches:
+      - master
+    paths:
+      - "RequestManagement.LabelPrinter/**"
+      - "RequestManagement.Server/**"
+      - "RequestManagement.Common/**"
+      - "RequestManagementSystem.sln"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET SDKs
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            9.0.x
+            10.0.x
+
+      - name: Restore label printer
+        run: dotnet restore RequestManagement.LabelPrinter/RequestManagement.LabelPrinter.csproj
+
+      - name: Build label printer
+        run: dotnet build RequestManagement.LabelPrinter/RequestManagement.LabelPrinter.csproj --configuration Release --no-restore
+
+      - name: Restore server
+        run: dotnet restore RequestManagement.Server/RequestManagement.Server.csproj
+
+      - name: Build server
+        run: dotnet build RequestManagement.Server/RequestManagement.Server.csproj --configuration Release --no-restore
