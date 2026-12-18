@@ -23,6 +23,7 @@ public class ServiceConfigurator
 
         // gRPC клиенты
         serviceCollection.AddGrpcClient<AuthService.AuthServiceClient>(o => {o.Address = new Uri($"http://{Vars.Server}:{Vars.Port}"); });
+        serviceCollection.AddGrpcClient<UserManagementService.UserManagementServiceClient>(o => { o.Address = new Uri($"http://{Vars.Server}:{Vars.Port}"); });
         serviceCollection.AddGrpcClient<NomenclatureService.NomenclatureServiceClient>(o => {o.Address = new Uri($"http://{Vars.Server}:{Vars.Port}"); });
         serviceCollection.AddGrpcClient<StockService.StockServiceClient>(o => { o.Address = new Uri($"http://{Vars.Server}:{Vars.Port}"); });
         serviceCollection.AddGrpcClient<ExpenseService.ExpenseServiceClient>(o => { o.Address = new Uri($"http://{Vars.Server}:{Vars.Port}"); });
@@ -42,6 +43,7 @@ public class ServiceConfigurator
         // Сервисы и ViewModel'ы
         serviceCollection.AddSingleton<IPrinterService, PrinterService>();
         serviceCollection.AddSingleton<AuthTokenStore>();
+        serviceCollection.AddScoped<IUserManagementService, GrpcUserManagementService>();
         serviceCollection.AddSingleton<IGrpcClientFactory, GrpcClientFactory>();
         serviceCollection.AddSingleton<IExcelReaderService, ExcelReaderService>();
         serviceCollection.AddSingleton<IExcelWriterService, ExcelWriterService>();
@@ -59,6 +61,7 @@ public class ServiceConfigurator
         serviceCollection.AddSingleton<IExcelPrintService, ExcelPrintService>();
 
         serviceCollection.AddScoped<LoginViewModel>();
+        serviceCollection.AddScoped<UserManagementViewModel>();
         serviceCollection.AddScoped<EquipmentViewModel>();
         serviceCollection.AddScoped<MainMenuViewModel>();
         serviceCollection.AddScoped<DriverViewModel>();
@@ -106,6 +109,7 @@ public class ServiceConfigurator
 
         // Представления
         serviceCollection.AddTransient<MainWindow>();
+        serviceCollection.AddTransient<UserManagementView>();
         serviceCollection.AddTransient<DriverView>();
         serviceCollection.AddTransient<MainMenu>();
         serviceCollection.AddTransient<EquipmentView>();
