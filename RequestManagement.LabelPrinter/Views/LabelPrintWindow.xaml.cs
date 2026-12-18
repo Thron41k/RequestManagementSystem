@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 using Microsoft.Extensions.DependencyInjection;
 using RequestManagement.LabelPrinter.Models;
 using RequestManagement.LabelPrinter.ViewModels;
@@ -36,7 +37,7 @@ public partial class LabelPrintWindow : Window
 
     private void WarehouseTextBox_OnPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource is ButtonBase)
+        if (IsInsideButton(e.OriginalSource as DependencyObject))
         {
             return;
         }
@@ -54,6 +55,31 @@ public partial class LabelPrintWindow : Window
         }
 
         e.Handled = true;
+    }
+
+    private static bool IsInsideButton(DependencyObject? source)
+    {
+        while (source is not null)
+        {
+            if (source is ButtonBase)
+            {
+                return true;
+            }
+
+            DependencyObject? parent = null;
+            try
+            {
+                parent = VisualTreeHelper.GetParent(source);
+            }
+            catch (InvalidOperationException)
+            {
+                // Some template content is not part of the visual tree.
+            }
+
+            source = parent ?? LogicalTreeHelper.GetParent(source);
+        }
+
+        return false;
     }
 
     private void IncomingDocuments_MouseDoubleClick(object sender, MouseButtonEventArgs e)
