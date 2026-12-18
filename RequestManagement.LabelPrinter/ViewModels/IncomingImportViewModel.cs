@@ -26,6 +26,17 @@ public partial class IncomingImportViewModel(
 
     public string SelectedWarehouseName => SelectedWarehouse?.Name ?? string.Empty;
 
+    partial void OnDocumentPathChanged(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value) && _materialIncoming is not null)
+        {
+            _materialIncoming = null;
+            SelectedWarehouse = null;
+            MaterialIncomingCount = 0;
+            UploadMaterialsCommand.NotifyCanExecuteChanged();
+        }
+    }
+
     partial void OnSelectedWarehouseChanged(Warehouse? value)
     {
         if (_materialIncoming is not null)
