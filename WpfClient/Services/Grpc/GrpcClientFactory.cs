@@ -11,6 +11,11 @@ public class GrpcClientFactory(IServiceProvider serviceProvider) : IGrpcClientFa
         return serviceProvider.GetRequiredService<AuthService.AuthServiceClient>();
     }
 
+    public UserManagementService.UserManagementServiceClient CreateUserManagementClient()
+    {
+        return serviceProvider.GetRequiredService<UserManagementService.UserManagementServiceClient>();
+    }
+
     public NomenclatureService.NomenclatureServiceClient CreateNomenclatureClient()
     {
         return serviceProvider.GetRequiredService<NomenclatureService.NomenclatureServiceClient>();
