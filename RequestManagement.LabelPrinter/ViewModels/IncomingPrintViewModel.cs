@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Windows.Data;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -22,6 +23,7 @@ public partial class IncomingPrintViewModel(
     [ObservableProperty] private ObservableCollection<Warehouse> _warehouses = [];
     [ObservableProperty] private ObservableCollection<Equipment> _equipment = [];
     [ObservableProperty] private ObservableCollection<Incoming> _incomingDocuments = [];
+    [ObservableProperty] private CollectionViewSource _incomingDocumentsViewSource = new();
     [ObservableProperty] private ObservableCollection<Incoming> _incomingItems = [];
     [ObservableProperty] private ObservableCollection<LabelQueueItem> _labelQueue = [];
     [ObservableProperty] private Warehouse? _selectedWarehouse;
@@ -105,6 +107,7 @@ public partial class IncomingPrintViewModel(
         {
             _allIncomings = [];
             IncomingDocuments = [];
+            IncomingDocumentsViewSource = new CollectionViewSource { Source = IncomingDocuments };
             IncomingItems = [];
             SelectedIncomingDoc = null;
             SelectedIncomingItem = null;
@@ -167,6 +170,7 @@ public partial class IncomingPrintViewModel(
                     .Where(item => !string.IsNullOrWhiteSpace(item.Code))
                     .DistinctBy(item => item.Code)
                     .OrderByDescending(item => item.Date));
+            IncomingDocumentsViewSource = new CollectionViewSource { Source = IncomingDocuments };
 
             SelectedIncomingDoc = IncomingDocuments.FirstOrDefault();
             StatusText = $"Загружено документов: {IncomingDocuments.Count}. Позиций: {_allIncomings.Count}.";
@@ -194,6 +198,8 @@ public partial class IncomingPrintViewModel(
         {
             incoming.IsSelected = true;
         }
+
+        IncomingDocumentsViewSource.View?.Refresh();
     }
 
     [RelayCommand]
@@ -203,6 +209,8 @@ public partial class IncomingPrintViewModel(
         {
             incoming.IsSelected = false;
         }
+
+        IncomingDocumentsViewSource.View?.Refresh();
     }
 
     [RelayCommand]
@@ -212,6 +220,8 @@ public partial class IncomingPrintViewModel(
         {
             incoming.IsSelected = !incoming.IsSelected;
         }
+
+        IncomingDocumentsViewSource.View?.Refresh();
     }
 
     public IReadOnlyList<LabelQueueItem> CreateQueueItemsForDocument()
