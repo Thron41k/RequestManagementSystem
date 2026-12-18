@@ -197,8 +197,13 @@ public sealed class SavedCredentialsStore
         }
     }
 
-    private static byte[] DecodeBase64(string value, int? expectedLength, string fieldName)
+    private static byte[] DecodeBase64(string? value, int? expectedLength, string fieldName)
     {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            throw new InvalidDataException($"Поле {fieldName} отсутствует.");
+        }
+
         try
         {
             var bytes = Convert.FromBase64String(value);
