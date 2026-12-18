@@ -38,6 +38,7 @@ public partial class App : Application
         services.AddSingleton<AuthTokenStore>();
         services.AddSingleton<AuthTokenInterceptor>();
         services.AddSingleton<QrCodeService>();
+        services.AddSingleton<IncomingExcelReader>();
         services.AddSingleton<ILabelPrintService, LabelPrintService>();
 
         // Auth client deliberately has no interceptor to avoid recursive refresh calls.
