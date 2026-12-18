@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -14,13 +15,27 @@ public partial class IncomingImportViewModel(
 {
     private MaterialIncoming? _materialIncoming;
 
+    [ObservableProperty] private ObservableCollection<Warehouse> _warehouses = [];
+    [ObservableProperty] private Warehouse? _selectedWarehouse;
     [ObservableProperty] private string _documentPath = string.Empty;
-    [ObservableProperty] private string _selectedWarehouseName = string.Empty;
     [ObservableProperty] private int _materialIncomingCount;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private bool _isShowResultDialog;
     [ObservableProperty] private string _resultDialogText = string.Empty;
     [ObservableProperty] private string _statusText = "Выберите Excel-файл с поступлениями.";
+
+    public string SelectedWarehouseName => SelectedWarehouse?.Name ?? string.Empty;
+
+    partial void OnSelectedWarehouseChanged(Warehouse? value)
+    {
+        if (_materialIncoming is not null)
+        {
+            _materialIncoming.WarehouseName = value?.Name ?? string.Empty;
+        }
+
+        OnPropertyChanged(nameof(SelectedWarehouseName));
+        UploadMaterialsCommand.NotifyCanExecuteChanged();
+    }
 
     [RelayCommand]
     private async Task SelectDocumentPathAsync()
@@ -54,27 +69,32 @@ public partial class IncomingImportViewModel(
                 throw new InvalidDataException("В Excel не указано наименование склада.");
             }
 
-            var warehouse = await warehouseService.GetOrCreateAsync(warehouseName);
-            if (warehouse.Id <= 0 || string.IsNullOrWhiteSpace(warehouse.Name))
+            var warehousesTask = warehouseService.GetAllAsync();
+            var warehouseTask = warehouseService.GetOrCreateAsync(warehouseName);
+            await Task.WhenAll(warehousesTask, warehouseTask);
+
+            Warehouses = new ObservableCollection<Warehouse>(warehousesTask.Result);
+            var warehouse = Warehouses.FirstOrDefault(item =>
+                string.Equals(item.Name, warehouseTask.Result.Name, StringComparison.OrdinalIgnoreCase));
+
+            if (warehouse is null)
             {
-                throw new InvalidOperationException($"Не удалось определить склад «{warehouseName}» на сервере.");
+                warehouse = warehouseTask.Result;
+                Warehouses.Add(warehouse);
             }
 
-            parsed.WarehouseName = warehouse.Name;
             _materialIncoming = parsed;
+            SelectedWarehouse = warehouse;
             DocumentPath = dialog.FileName;
-            SelectedWarehouseName = warehouse.Name;
             MaterialIncomingCount = positionsCount;
             StatusText = $"Найдено документов: {parsed.Items.Count}. Позиций: {positionsCount}.";
             ResultDialogText = "Файл успешно прочитан.";
             IsShowResultDialog = true;
+            UploadMaterialsCommand.NotifyCanExecuteChanged();
         }
         catch (Exception exception)
         {
-            _materialIncoming = null;
-            DocumentPath = string.Empty;
-            SelectedWarehouseName = string.Empty;
-            MaterialIncomingCount = 0;
+            ClearImportedFile();
             StatusText = $"Ошибка чтения Excel: {exception.Message}";
             ResultDialogText = StatusText;
             IsShowResultDialog = true;
@@ -85,33 +105,42 @@ public partial class IncomingImportViewModel(
         }
     }
 
-    [RelayCommand]
+    public void SetSelectedWarehouse(Warehouse warehouse)
+    {
+        SelectedWarehouse = warehouse;
+    }
+
+    private bool CanUploadMaterials() =>
+        !IsBusy &&
+        _materialIncoming is not null &&
+        SelectedWarehouse is not null &&
+        _materialIncoming.Items.Count > 0;
+
+    [RelayCommand(CanExecute = nameof(CanUploadMaterials))]
     private async Task UploadMaterialsAsync()
     {
-        if (IsBusy || _materialIncoming is null || string.IsNullOrWhiteSpace(SelectedWarehouseName))
+        if (_materialIncoming is null || SelectedWarehouse is null)
         {
-            StatusText = "Сначала выберите корректный Excel-файл.";
+            StatusText = "Сначала выберите Excel-файл и склад.";
             return;
         }
 
         IsBusy = true;
         try
         {
+            _materialIncoming.WarehouseName = SelectedWarehouse.Name;
+            var documentCount = _materialIncoming.Items.Count;
+
             var success = await incomingService.UploadAsync(_materialIncoming);
             if (!success)
             {
                 throw new InvalidOperationException("Сервер не подтвердил загрузку поступлений.");
             }
 
-            var documents = _materialIncoming.Items.Count;
-            StatusText = $"Загружено документов: {documents}. Позиций: {MaterialIncomingCount}.";
+            StatusText = $"Загружено документов: {documentCount}. Позиций: {MaterialIncomingCount}.";
             ResultDialogText = "Поступления успешно загружены.";
             IsShowResultDialog = true;
-
-            _materialIncoming = null;
-            DocumentPath = string.Empty;
-            SelectedWarehouseName = string.Empty;
-            MaterialIncomingCount = 0;
+            ClearImportedFile();
         }
         catch (Exception exception)
         {
@@ -131,10 +160,23 @@ public partial class IncomingImportViewModel(
     [RelayCommand]
     private void ClearDocumentPath()
     {
+        ClearImportedFile();
+        StatusText = "Выберите Excel-файл с поступлениями.";
+    }
+
+    [RelayCommand]
+    private void ClearWarehouseName()
+    {
+        SelectedWarehouse = null;
+        StatusText = "Выберите склад из справочника.";
+    }
+
+    private void ClearImportedFile()
+    {
         _materialIncoming = null;
         DocumentPath = string.Empty;
-        SelectedWarehouseName = string.Empty;
         MaterialIncomingCount = 0;
-        StatusText = "Выберите Excel-файл с поступлениями.";
+        SelectedWarehouse = null;
+        UploadMaterialsCommand.NotifyCanExecuteChanged();
     }
 }
