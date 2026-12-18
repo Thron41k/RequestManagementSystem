@@ -85,10 +85,10 @@ public partial class App : Application
         MainWindow = loginWindow;
         loginWindow.Show();
 
-        _ = CheckForUpdatesAsync(loginWindow);
+        _ = CheckForUpdatesAsync();
     }
 
-    private async Task CheckForUpdatesAsync(Window owner)
+    private async Task CheckForUpdatesAsync()
     {
         var updateService = Services.GetRequiredService<AppUpdateService>();
         var logger = Services.GetRequiredService<ILogger<App>>();
@@ -105,7 +105,7 @@ public partial class App : Application
             return;
         }
 
-        if (update is null || !owner.IsVisible)
+        if (update is null)
         {
             return;
         }
@@ -120,7 +120,6 @@ public partial class App : Application
         }
 
         var answer = MessageBox.Show(
-            owner,
             $"Доступна новая версия RequestManagement.LabelPrinter: {update.LatestVersion}.\n" +
             $"Текущая версия: {update.CurrentVersion}.\n\n" +
             $"Загрузить обновление и перезапустить программу?{releaseNotes}",
@@ -145,7 +144,6 @@ public partial class App : Application
         {
             logger.LogError(exception, "Не удалось установить обновление LabelPrinter.");
             MessageBox.Show(
-                owner,
                 $"Не удалось загрузить или установить обновление.\n{exception.Message}",
                 "Ошибка обновления",
                 MessageBoxButton.OK,
