@@ -1,5 +1,4 @@
 ﻿using Grpc.Core;
-using Microsoft.Office.Interop.Excel;
 using RequestManagement.Common.Interfaces;
 using RequestManagement.Server.Controllers;
 using RequestManagement.WpfClient.Services.Interfaces;
