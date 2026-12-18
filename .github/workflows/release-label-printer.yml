@@ -38,13 +38,26 @@ jobs:
           }
 
           $executable = "artifacts/label-printer/RequestManagement.LabelPrinter.exe"
+          $appsettings = "artifacts/label-printer/appsettings.json"
+
           if (-not (Test-Path $executable)) {
             throw "Published executable not found: $executable"
+          }
+
+          if (-not (Test-Path $appsettings)) {
+            throw "Published configuration file not found: $appsettings"
           }
 
           $hash = (Get-FileHash -Path $executable -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  RequestManagement.LabelPrinter.exe" |
             Set-Content -Path "$executable.sha256" -Encoding ascii -NoNewline
+
+          $archive = "artifacts/RequestManagement.LabelPrinter-win-x64.zip"
+          Compress-Archive -Path "artifacts/label-printer/*" -DestinationPath $archive -Force
+
+          $archiveHash = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$archiveHash  RequestManagement.LabelPrinter-win-x64.zip" |
+            Set-Content -Path "$archive.sha256" -Encoding ascii -NoNewline
 
           "RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
@@ -56,3 +69,6 @@ jobs:
           files: |
             artifacts/label-printer/RequestManagement.LabelPrinter.exe
             artifacts/label-printer/RequestManagement.LabelPrinter.exe.sha256
+            artifacts/label-printer/appsettings.json
+            artifacts/RequestManagement.LabelPrinter-win-x64.zip
+            artifacts/RequestManagement.LabelPrinter-win-x64.zip.sha256
