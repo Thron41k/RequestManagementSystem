@@ -112,7 +112,7 @@ public partial class App : Application
 
         var releaseNotes = string.IsNullOrWhiteSpace(update.ReleaseNotes)
             ? string.Empty
-            : $"\\n\\nЧто нового:\\n{update.ReleaseNotes.Trim()}";
+            : $"\n\nЧто нового:\n{update.ReleaseNotes.Trim()}";
 
         if (releaseNotes.Length > 900)
         {
@@ -121,8 +121,8 @@ public partial class App : Application
 
         var answer = MessageBox.Show(
             owner,
-            $"Доступна новая версия RequestManagement.LabelPrinter: {update.LatestVersion}.\\n" +
-            $"Текущая версия: {update.CurrentVersion}.\\n\\n" +
+            $"Доступна новая версия RequestManagement.LabelPrinter: {update.LatestVersion}.\n" +
+            $"Текущая версия: {update.CurrentVersion}.\n\n" +
             $"Загрузить обновление и перезапустить программу?{releaseNotes}",
             "Доступно обновление",
             MessageBoxButton.YesNo,
@@ -146,7 +146,7 @@ public partial class App : Application
             logger.LogError(exception, "Не удалось установить обновление LabelPrinter.");
             MessageBox.Show(
                 owner,
-                $"Не удалось загрузить или установить обновление.\\n{exception.Message}",
+                $"Не удалось загрузить или установить обновление.\n{exception.Message}",
                 "Ошибка обновления",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
