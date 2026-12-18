@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+option csharp_namespace = "RequestManagement.Server.Controllers";
+
+package usermanagement;
+
+service UserManagementService {
+    rpc GetUsers (GetUsersRequest) returns (GetUsersResponse);
+    rpc CreateUser (CreateUserRequest) returns (UserMutationResponse);
+    rpc UpdateUser (UpdateUserRequest) returns (UserMutationResponse);
+    rpc DeleteUser (DeleteUserRequest) returns (UserMutationResponse);
+}
+
+message GetUsersRequest {
+}
+
+message ManagedUser {
+    int32 id = 1;
+    string login = 2;
+    int32 role = 3;
+}
+
+message GetUsersResponse {
+    repeated ManagedUser users = 1;
+}
+
+message CreateUserRequest {
+    string login = 1;
+    string password = 2;
+    int32 role = 3;
+}
+
+message UpdateUserRequest {
+    int32 id = 1;
+    string login = 2;
+    string password = 3; // Empty means that the password must not be changed.
+    int32 role = 4;
+}
+
+message DeleteUserRequest {
+    int32 id = 1;
+}
+
+message UserMutationResponse {
+    bool success = 1;
+    int32 user_id = 2;
+}
