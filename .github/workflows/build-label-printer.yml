@@ -51,6 +51,10 @@ jobs:
             throw "Self-contained executable was not produced."
           }
 
+          if (-not (Test-Path (Join-Path $publishPath "appsettings.json"))) {
+            throw "The published appsettings.json configuration file was not produced."
+          }
+
       - name: Restore server
         run: dotnet restore RequestManagement.Server/RequestManagement.Server.csproj
 

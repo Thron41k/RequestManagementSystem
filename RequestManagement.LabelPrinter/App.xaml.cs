@@ -26,15 +26,18 @@ public partial class App : Application
             .AddJsonFile("appsettings.json", optional: true, reloadOnChange: true)
             .Build();
 
-        var endpoint = configuration["Server:Address"];
+        var serverSettingsStore = new ServerSettingsStore(configuration);
+        var endpoint = serverSettingsStore.LoadAddress();
+
         if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var serverAddress))
         {
             throw new InvalidOperationException(
-                "В appsettings.json необходимо указать корректный Server:Address.");
+                "В настройках приложения указан некорректный адрес сервера.");
         }
 
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(configuration);
+        services.AddSingleton(serverSettingsStore);
         services.AddLogging(logging => logging.AddDebug());
 
         var updateHttpClient = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
@@ -73,10 +76,12 @@ public partial class App : Application
         services.AddTransient<GrpcEquipmentService>();
         services.AddTransient<LoginViewModel>();
         services.AddTransient<MainViewModel>();
+        services.AddTransient<ServerSettingsViewModel>();
         services.AddTransient<IncomingImportViewModel>();
         services.AddTransient<IncomingPrintViewModel>();
         services.AddTransient<LoginWindow>();
         services.AddTransient<MainWindow>();
+        services.AddTransient<SettingsWindow>();
         services.AddTransient<IncomingImportWindow>();
         services.AddTransient<LabelPrintWindow>();
 
