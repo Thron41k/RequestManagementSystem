@@ -4,7 +4,49 @@
         Title="Request Management"
         Width="680" Height="390" MinWidth="680" MinHeight="390"
         MaxWidth="680" MaxHeight="390"
-        WindowStartupLocation="CenterScreen" ResizeMode="NoResize">
+        WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
+        Background="#FFF7F8FA">
+    <Window.Resources>
+        <Style x:Key="LauncherActionButton" TargetType="Button">
+            <Setter Property="Foreground" Value="#263238"/>
+            <Setter Property="Background" Value="#FFFFFFFF"/>
+            <Setter Property="BorderBrush" Value="#9AA6B2"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="18"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Surface"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}"
+                                              RecognizesAccessKey="True"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="#FFEAF0F7"/>
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="#526D82"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="#FFDCE5EF"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.55"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
     <Grid Margin="28">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -13,8 +55,10 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Margin="4,0,4,22">
-            <TextBlock Text="Request Management" FontSize="26" FontWeight="SemiBold"/>
-            <TextBlock Text="Выберите действие" FontSize="14" Foreground="Gray" Margin="0,5,0,0"/>
+            <TextBlock Text="Request Management" FontSize="26" FontWeight="SemiBold"
+                       Foreground="#263238"/>
+            <TextBlock Text="Выберите действие" FontSize="14" Foreground="#65727D"
+                       Margin="0,5,0,0"/>
         </StackPanel>
 
         <Grid Grid.Row="1">
@@ -25,34 +69,35 @@
             </Grid.ColumnDefinitions>
 
             <Button Grid.Column="0" Click="OpenImportWindow_Click"
-                    Background="#FFF4F6FA" BorderBrush="#9AA6B2" BorderThickness="1"
-                    Padding="18" Cursor="Hand">
+                    Style="{StaticResource LauncherActionButton}">
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="⇧" FontSize="48" HorizontalAlignment="Center"
                                Foreground="#34495E" Margin="0,0,0,10"/>
                     <TextBlock Text="Загрузить приходы" FontSize="20" FontWeight="SemiBold"
-                               TextAlignment="Center" TextWrapping="Wrap"/>
+                               Foreground="#263238" TextAlignment="Center"
+                               TextWrapping="Wrap"/>
                     <TextBlock Text="Импорт поступлений из Excel" FontSize="12"
-                               Foreground="Gray" TextAlignment="Center" Margin="0,8,0,0"/>
+                               Foreground="#65727D" TextAlignment="Center" Margin="0,8,0,0"/>
                 </StackPanel>
             </Button>
 
             <Button Grid.Column="2" Click="OpenPrintWindow_Click"
-                    Background="#FFF4F6FA" BorderBrush="#9AA6B2" BorderThickness="1"
-                    Padding="18" Cursor="Hand">
+                    Style="{StaticResource LauncherActionButton}">
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="▤" FontSize="48" HorizontalAlignment="Center"
                                Foreground="#34495E" Margin="0,0,0,10"/>
                     <TextBlock Text="Печать этикеток" FontSize="20" FontWeight="SemiBold"
-                               TextAlignment="Center" TextWrapping="Wrap"/>
+                               Foreground="#263238" TextAlignment="Center"
+                               TextWrapping="Wrap"/>
                     <TextBlock Text="Выбор поступлений и печать" FontSize="12"
-                               Foreground="Gray" TextAlignment="Center" Margin="0,8,0,0"/>
+                               Foreground="#65727D" TextAlignment="Center" Margin="0,8,0,0"/>
                 </StackPanel>
             </Button>
         </Grid>
 
         <Button Grid.Row="2" Content="Выйти из учётной записи"
                 HorizontalAlignment="Right" Margin="0,18,0,0"
-                Padding="14,7" Command="{Binding LogoutCommand}"/>
+                Padding="14,7" Foreground="#263238"
+                Command="{Binding LogoutCommand}"/>
     </Grid>
 </Window>
