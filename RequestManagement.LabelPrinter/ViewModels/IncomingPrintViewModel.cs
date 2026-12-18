@@ -29,7 +29,7 @@ public partial class IncomingPrintViewModel(
     [ObservableProperty] private Warehouse? _selectedWarehouse;
     [ObservableProperty] private Incoming? _selectedIncomingDoc;
     [ObservableProperty] private Incoming? _selectedIncomingItem;
-    [ObservableProperty] private DateTime _fromDate = DateTime.Today.AddDays(-30);
+    [ObservableProperty] private DateTime _fromDate = DateTime.Today;
     [ObservableProperty] private DateTime _toDate = DateTime.Today;
     [ObservableProperty] private string _searchText = string.Empty;
     [ObservableProperty] private bool _isBusy;
