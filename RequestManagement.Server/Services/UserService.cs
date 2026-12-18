@@ -113,6 +113,7 @@ public sealed class UserService(ApplicationDbContext dbContext) : IUserService
             .BeginTransactionAsync(IsolationLevel.Serializable);
 
         var user = await _dbContext.Users
+            .Include(existing => existing.RefreshTokens)
             .FirstOrDefaultAsync(existing => existing.Id == userId);
 
         if (user is null)
@@ -125,6 +126,9 @@ public sealed class UserService(ApplicationDbContext dbContext) : IUserService
             await EnsureAnotherAdministratorExistsAsync();
         }
 
+        // RefreshToken.UserId is a restrictive FK in the existing database schema.
+        // Remove the dependent token rows explicitly before deleting the user.
+        _dbContext.Set<RefreshToken>().RemoveRange(user.RefreshTokens);
         _dbContext.Users.Remove(user);
         await _dbContext.SaveChangesAsync();
         await transaction.CommitAsync();
