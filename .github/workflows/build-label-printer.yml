@@ -5,6 +5,7 @@ on:
     branches:
       - master
     paths:
+      - "WpfClient/**"
       - "RequestManagement.LabelPrinter/**"
       - "RequestManagement.GrpcClient/**"
       - "RequestManagement.Server/**"
@@ -60,3 +61,9 @@ jobs:
 
       - name: Build server
         run: dotnet build RequestManagement.Server/RequestManagement.Server.csproj --configuration Release --no-restore
+
+      - name: Restore main WPF client
+        run: dotnet restore WpfClient/RequestManagement.WpfClient.csproj
+
+      - name: Build main WPF client
+        run: dotnet build WpfClient/RequestManagement.WpfClient.csproj --configuration Release --no-restore
