@@ -41,15 +41,19 @@ public sealed class UpdateInstaller
             $logPath = Join-Path $logDirectory 'update.log'
             $backupCreated = $false
 
-            New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
-
             function Write-UpdateLog {
                 param([string]$Message)
-                Add-Content -LiteralPath $logPath -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] $Message" -Encoding UTF8
+                try {
+                    Add-Content -LiteralPath $logPath -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] $Message" -Encoding UTF8
+                }
+                catch {
+                }
             }
 
             try {
+                New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
                 Write-UpdateLog "Начата установка версии $expectedVersion."
+
                 while (Get-Process -Id $processIdToWait -ErrorAction SilentlyContinue) {
                     Start-Sleep -Milliseconds 400
                 }
@@ -63,22 +67,45 @@ public sealed class UpdateInstaller
                     throw 'Размер загруженного файла слишком мал. Файл обновления повреждён.'
                 }
 
-                Copy-Item -LiteralPath $packagePath -Destination $stagedPath -ErrorAction Stop
+                $installed = $false
+                $lastInstallError = $null
 
-                if ((Get-Item -LiteralPath $stagedPath).Length -ne $packageLength) {
-                    throw 'Не удалось полностью скопировать файл обновления.'
-                }
+                for ($attempt = 0; $attempt -lt 15; $attempt++) {
+                    try {
+                        if (Test-Path -LiteralPath $stagedPath) {
+                            Remove-Item -LiteralPath $stagedPath -Force
+                        }
 
-                if (Test-Path -LiteralPath $targetPath -PathType Leaf) {
-                    if (Test-Path -LiteralPath $backupPath) {
-                        Remove-Item -LiteralPath $backupPath -Force
+                        Copy-Item -LiteralPath $packagePath -Destination $stagedPath -ErrorAction Stop
+
+                        if ((Get-Item -LiteralPath $stagedPath).Length -ne $packageLength) {
+                            throw 'Не удалось полностью скопировать файл обновления.'
+                        }
+
+                        if (Test-Path -LiteralPath $targetPath -PathType Leaf) {
+                            if (Test-Path -LiteralPath $backupPath) {
+                                Remove-Item -LiteralPath $backupPath -Force
+                            }
+
+                            [System.IO.File]::Replace($stagedPath, $targetPath, $backupPath, $true)
+                            $backupCreated = $true
+                        }
+                        else {
+                            Move-Item -LiteralPath $stagedPath -Destination $targetPath -Force
+                        }
+
+                        $installed = $true
+                        break
                     }
-
-                    [System.IO.File]::Replace($stagedPath, $targetPath, $backupPath, $true)
-                    $backupCreated = $true
+                    catch {
+                        $lastInstallError = $_.Exception.Message
+                        Remove-Item -LiteralPath $stagedPath -Force -ErrorAction SilentlyContinue
+                        Start-Sleep -Seconds 1
+                    }
                 }
-                else {
-                    Move-Item -LiteralPath $stagedPath -Destination $targetPath -Force
+
+                if (-not $installed) {
+                    throw "Не удалось заменить файл приложения после нескольких попыток: $lastInstallError"
                 }
 
                 $installedLength = (Get-Item -LiteralPath $targetPath).Length
@@ -130,7 +157,12 @@ public sealed class UpdateInstaller
                 )
 
                 if (Test-Path -LiteralPath $targetPath -PathType Leaf) {
-                    Start-Process -FilePath $targetPath -WorkingDirectory $workingDirectory
+                    try {
+                        Start-Process -FilePath $targetPath -WorkingDirectory $workingDirectory
+                    }
+                    catch {
+                        Write-UpdateLog "Не удалось повторно запустить приложение: $($_.Exception.Message)"
+                    }
                 }
             }
             finally {
