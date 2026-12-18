@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using RequestManagement.LabelPrinter.ViewModels;
@@ -47,52 +46,6 @@ public partial class MainWindow : Window
         _printWindow.Owner = this;
         _printWindow.Closed += (_, _) => _printWindow = null;
         _printWindow.Show();
-    }
-
-    private void OpenSettingsWindow_Click(object sender, RoutedEventArgs e)
-    {
-        var settingsWindow = ((App)Application.Current).Services
-            .GetRequiredService<SettingsWindow>();
-        settingsWindow.Owner = this;
-
-        if (settingsWindow.ShowDialog() != true)
-        {
-            return;
-        }
-
-        var restart = MessageBox.Show(
-            "Адрес сервера сохранён. Для подключения к новому серверу необходимо перезапустить приложение.\n\nПерезапустить сейчас?",
-            "Настройки сохранены",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Information);
-
-        if (restart != MessageBoxResult.Yes)
-        {
-            return;
-        }
-
-        try
-        {
-            var executablePath = Environment.ProcessPath
-                ?? throw new InvalidOperationException("Не удалось определить путь к приложению.");
-
-            _ = Process.Start(new ProcessStartInfo
-            {
-                FileName = executablePath,
-                WorkingDirectory = AppContext.BaseDirectory,
-                UseShellExecute = true
-            }) ?? throw new InvalidOperationException("Не удалось запустить приложение повторно.");
-
-            Application.Current.Shutdown();
-        }
-        catch (Exception exception)
-        {
-            MessageBox.Show(
-                $"Настройки сохранены, но не удалось перезапустить приложение.\n{exception.Message}\n\nЗакройте и запустите программу вручную, чтобы применить новый адрес сервера.",
-                "Ошибка перезапуска",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
-        }
     }
 
     private void OnLogoutRequested(object? sender, EventArgs e)
