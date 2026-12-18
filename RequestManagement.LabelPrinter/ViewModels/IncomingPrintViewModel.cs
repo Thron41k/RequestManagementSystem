@@ -1,11 +1,11 @@
 using System.Collections.ObjectModel;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Grpc.Core;
 using RequestManagement.Common.Models;
 using RequestManagement.LabelPrinter.Models;
 using RequestManagement.LabelPrinter.Services;
-using System.Windows.Threading;
 
 namespace RequestManagement.LabelPrinter.ViewModels;
 
@@ -17,8 +17,6 @@ public partial class IncomingPrintViewModel(
 {
     private List<Incoming> _allIncomings = [];
     private bool _isInitialized;
-    private bool _isQueueCollectionSubscribed;
-    private bool _isSearchTimerConfigured;
     private readonly DispatcherTimer _searchTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
 
     [ObservableProperty] private ObservableCollection<Warehouse> _warehouses = [];
@@ -44,21 +42,12 @@ public partial class IncomingPrintViewModel(
             return;
         }
 
-        if (!_isQueueCollectionSubscribed)
+        LabelQueue.CollectionChanged += (_, _) => OnPropertyChanged(nameof(QueueLabelsCount));
+        _searchTimer.Tick += async (_, _) =>
         {
-            LabelQueue.CollectionChanged += (_, _) => OnPropertyChanged(nameof(QueueLabelsCount));
-            _isQueueCollectionSubscribed = true;
-        }
-
-        if (!_isSearchTimerConfigured)
-        {
-            _searchTimer.Tick += async (_, _) =>
-            {
-                _searchTimer.Stop();
-                await LoadAsync();
-            };
-            _isSearchTimerConfigured = true;
-        }
+            _searchTimer.Stop();
+            await LoadAsync();
+        };
 
         IsBusy = true;
         StatusText = "Загрузка справочников...";
@@ -70,7 +59,6 @@ public partial class IncomingPrintViewModel(
 
             Warehouses = new ObservableCollection<Warehouse>(warehousesTask.Result);
             Equipment = new ObservableCollection<Equipment>(equipmentTask.Result);
-            SelectedWarehouse = Warehouses.FirstOrDefault();
             _isInitialized = true;
         }
         catch (Exception exception)
@@ -82,11 +70,12 @@ public partial class IncomingPrintViewModel(
             IsBusy = false;
         }
 
-        if (SelectedWarehouse is not null)
+        if (Warehouses.Count > 0)
         {
+            SelectedWarehouse = Warehouses[0];
             await LoadAsync();
         }
-        else if (string.IsNullOrWhiteSpace(StatusText) || StatusText == "Загрузка справочников...")
+        else if (!StatusText.StartsWith("Ошибка", StringComparison.Ordinal))
         {
             StatusText = "На сервере не найдены склады.";
         }
@@ -105,11 +94,28 @@ public partial class IncomingPrintViewModel(
 
     partial void OnSelectedWarehouseChanged(Warehouse? value)
     {
-        if (_isInitialized && value is not null && !IsBusy)
+        OnPropertyChanged(nameof(SelectedWarehouseName));
+
+        if (!_isInitialized || IsBusy)
         {
-            LoadCommand.Execute(null);
+            return;
         }
+
+        if (value is null)
+        {
+            _allIncomings = [];
+            IncomingDocuments = [];
+            IncomingItems = [];
+            SelectedIncomingDoc = null;
+            SelectedIncomingItem = null;
+            StatusText = "Выберите склад.";
+            return;
+        }
+
+        LoadCommand.Execute(null);
     }
+
+    public string SelectedWarehouseName => SelectedWarehouse?.Name ?? string.Empty;
 
     partial void OnSelectedIncomingDocChanged(Incoming? value)
     {
@@ -119,6 +125,11 @@ public partial class IncomingPrintViewModel(
 
         IncomingItems = new ObservableCollection<Incoming>(items);
         SelectedIncomingItem = IncomingItems.FirstOrDefault();
+    }
+
+    public void SetSelectedWarehouse(Warehouse warehouse)
+    {
+        SelectedWarehouse = warehouse;
     }
 
     [RelayCommand]
@@ -170,6 +181,39 @@ public partial class IncomingPrintViewModel(
         }
     }
 
+    [RelayCommand]
+    private void ClearSelectedWarehouse() => SelectedWarehouse = null;
+
+    [RelayCommand]
+    private void ClearSearchText() => SearchText = string.Empty;
+
+    [RelayCommand]
+    private void SelectAll()
+    {
+        foreach (var incoming in IncomingDocuments)
+        {
+            incoming.IsSelected = true;
+        }
+    }
+
+    [RelayCommand]
+    private void DeselectAll()
+    {
+        foreach (var incoming in IncomingDocuments)
+        {
+            incoming.IsSelected = false;
+        }
+    }
+
+    [RelayCommand]
+    private void InvertSelected()
+    {
+        foreach (var incoming in IncomingDocuments)
+        {
+            incoming.IsSelected = !incoming.IsSelected;
+        }
+    }
+
     public IReadOnlyList<LabelQueueItem> CreateQueueItemsForDocument()
     {
         if (SelectedIncomingDoc is null)
@@ -177,16 +221,11 @@ public partial class IncomingPrintViewModel(
             return [];
         }
 
-        return CreateQueueItems(_allIncomings.Where(
-            item => item.Code == SelectedIncomingDoc.Code));
+        return CreateQueueItems(_allIncomings.Where(item => item.Code == SelectedIncomingDoc.Code));
     }
 
-    public IReadOnlyList<LabelQueueItem> CreateQueueItemsForSelectedItem()
-    {
-        return SelectedIncomingItem is null
-            ? []
-            : CreateQueueItems([SelectedIncomingItem]);
-    }
+    public IReadOnlyList<LabelQueueItem> CreateQueueItemsForSelectedItem() =>
+        SelectedIncomingItem is null ? [] : CreateQueueItems([SelectedIncomingItem]);
 
     private IReadOnlyList<LabelQueueItem> CreateQueueItems(IEnumerable<Incoming> incomings)
     {
@@ -228,12 +267,6 @@ public partial class IncomingPrintViewModel(
 
         OnPropertyChanged(nameof(QueueLabelsCount));
         StatusText = $"В очереди этикеток: {QueueLabelsCount}.";
-    }
-
-    public void RemoveFromQueue(LabelQueueItem item)
-    {
-        LabelQueue.Remove(item);
-        OnPropertyChanged(nameof(QueueLabelsCount));
     }
 
     private void HandleException(Exception exception)
