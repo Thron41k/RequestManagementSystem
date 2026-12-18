@@ -60,15 +60,12 @@
         <WrapPanel Grid.Row="2" Margin="0,0,0,12">
             <Button Content="Добавить учетную запись"
                     Command="{Binding AddUserCommand}"
-                    IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}"
                     Padding="14,7" Margin="0,0,8,0"/>
             <Button Content="Сохранить изменения"
                     Command="{Binding UpdateUserCommand}"
-                    IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}"
                     Padding="14,7" Margin="0,0,8,0"/>
             <Button Content="Удалить"
                     Command="{Binding DeleteUserCommand}"
-                    IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}"
                     Padding="14,7" Margin="0,0,8,0"/>
             <Button Content="Очистить поля"
                     Command="{Binding ClearEditorCommand}"
