@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.IO;
-using System.Security.Cryptography;
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using RequestManagement.LabelPrinter.Services;
@@ -32,84 +30,29 @@ public partial class LoginWindow : Window
 
     private void QuickLoginButton_OnClick(object sender, RoutedEventArgs e)
     {
-        for (var attempt = 1; attempt <= 3; attempt++)
-        {
-            var pinWindow = new PinCodeWindow(PinCodeMode.Enter) { Owner = this };
-            if (pinWindow.ShowDialog() != true)
-            {
-                return;
-            }
-
-            try
-            {
-                var credentials = _savedCredentialsStore.Load(pinWindow.Pin);
-                _viewModel.Login = credentials.Login;
-                PasswordInput.Password = credentials.Password;
-                LoginInput.Focus();
-                LoginInput.SelectAll();
-                return;
-            }
-            catch (CryptographicException)
-            {
-                MessageBox.Show(
-                    attempt < 3
-                        ? $"Неверный PIN-код. Осталось попыток: {3 - attempt}."
-                        : "PIN-код введён неверно. Повторите быстрый ввод.",
-                    "Быстрый ввод",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
-            }
-            catch (InvalidDataException exception)
-            {
-                MessageBox.Show(
-                    $"Не удалось прочитать сохранённые данные входа. Удалите их и сохраните заново.\n\n{exception.Message}",
-                    "Ошибка сохранённых данных",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
-                return;
-            }
-            catch (Exception exception)
-            {
-                MessageBox.Show(
-                    $"Не удалось получить сохранённые данные входа.\n{exception.Message}",
-                    "Ошибка быстрого ввода",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
-                return;
-            }
-        }
-    }
-
-    private void DeleteSavedCredentialsButton_OnClick(object sender, RoutedEventArgs e)
-    {
-        var answer = MessageBox.Show(
-            "Удалить сохранённые логин и пароль с этого компьютера?",
-            "Удаление сохранённых данных",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-
-        if (answer != MessageBoxResult.Yes)
-        {
-            return;
-        }
-
         try
         {
-            _savedCredentialsStore.Delete();
-            RememberCredentialsCheckBox.IsChecked = false;
-            RefreshSavedCredentialsControls();
+            var accountsWindow = new SavedAccountsWindow(_savedCredentialsStore)
+            {
+                Owner = this
+            };
 
-            MessageBox.Show(
-                "Сохранённые данные входа удалены.",
-                "Готово",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
+            if (accountsWindow.ShowDialog() != true ||
+                accountsWindow.SelectedCredentials is not { } credentials)
+            {
+                return;
+            }
+
+            _viewModel.Login = credentials.Login;
+            PasswordInput.Password = credentials.Password;
+            LoginInput.Focus();
+            LoginInput.SelectAll();
         }
         catch (Exception exception)
         {
             MessageBox.Show(
-                $"Не удалось удалить сохранённые данные.\n{exception.Message}",
-                "Ошибка удаления",
+                $"Не удалось открыть список сохранённых учётных записей.\n{exception.Message}",
+                "Ошибка быстрого ввода",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
         }
@@ -180,20 +123,6 @@ public partial class LoginWindow : Window
             return;
         }
 
-        if (_savedCredentialsStore.HasSavedCredentials)
-        {
-            var replace = MessageBox.Show(
-                "На этом компьютере уже сохранены данные входа. Заменить их текущей парой логина и пароля?",
-                "Обновление сохранённых данных",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Question);
-
-            if (replace != MessageBoxResult.Yes)
-            {
-                return;
-            }
-        }
-
         var pinWindow = new PinCodeWindow(PinCodeMode.Create) { Owner = this };
         if (pinWindow.ShowDialog() != true)
         {
@@ -202,11 +131,32 @@ public partial class LoginWindow : Window
 
         try
         {
-            _savedCredentialsStore.Save(credentials.Login, credentials.Password, pinWindow.Pin);
+            var existingAccount = _savedCredentialsStore.FindByName(pinWindow.AccountName);
+            if (existingAccount is not null)
+            {
+                var replace = MessageBox.Show(
+                    $"Профиль «{existingAccount.Name}» уже существует. Заменить сохранённые для него логин, пароль и PIN-код?",
+                    "Обновление учётной записи",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+
+                if (replace != MessageBoxResult.Yes)
+                {
+                    return;
+                }
+            }
+
+            _savedCredentialsStore.Save(
+                pinWindow.AccountName,
+                credentials.Login,
+                credentials.Password,
+                pinWindow.Pin,
+                existingAccount?.Id);
+
             RefreshSavedCredentialsControls();
 
             MessageBox.Show(
-                "Данные входа сохранены. Для быстрого заполнения логина и пароля на следующем запуске используйте кнопку «Быстрый ввод» и введите PIN-код.",
+                "Учётная запись сохранена. Для быстрого заполнения логина и пароля выберите её в списке и введите назначенный ей PIN-код.",
                 "Данные сохранены",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
@@ -214,7 +164,7 @@ public partial class LoginWindow : Window
         catch (Exception exception)
         {
             MessageBox.Show(
-                $"Не удалось сохранить данные входа. Авторизация выполнена, но быстрый ввод недоступен.\n{exception.Message}",
+                $"Не удалось сохранить данные входа. Авторизация выполнена, но быстрый ввод для этой учётной записи недоступен.\n{exception.Message}",
                 "Ошибка сохранения",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
@@ -223,9 +173,9 @@ public partial class LoginWindow : Window
 
     private void RefreshSavedCredentialsControls()
     {
-        var hasSavedCredentials = _savedCredentialsStore.HasSavedCredentials;
-        QuickLoginButton.Visibility = hasSavedCredentials ? Visibility.Visible : Visibility.Collapsed;
-        DeleteSavedCredentialsButton.Visibility = hasSavedCredentials ? Visibility.Visible : Visibility.Collapsed;
+        QuickLoginButton.Visibility = _savedCredentialsStore.HasSavedCredentials
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     protected override void OnClosed(EventArgs e)

@@ -1,5 +1,4 @@
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Input;
 using RequestManagement.LabelPrinter.Services;
 
@@ -25,25 +24,38 @@ public partial class PinCodeWindow : Window
 
         if (mode == PinCodeMode.Create)
         {
-            Title = "Создание PIN-кода";
-            HeadingText.Text = "Создайте PIN-код";
+            Title = "Сохранение учётной записи";
+            HeadingText.Text = "Сохранить учётную запись";
             DescriptionText.Text =
-                $"Придумайте PIN из {SavedCredentialsStore.MinimumPinLength}–{SavedCredentialsStore.MaximumPinLength} цифр. Он будет защищать сохранённые логин и пароль.";
+                $"Укажите название профиля и создайте отдельный PIN из {SavedCredentialsStore.MinimumPinLength}–{SavedCredentialsStore.MaximumPinLength} цифр.";
+            AccountNamePanel.Visibility = Visibility.Visible;
             ConfirmationPanel.Visibility = Visibility.Visible;
-            Height = 300;
+            Height = 370;
         }
         else
         {
-            Title = "Быстрый ввод";
+            Title = "Проверка PIN-кода";
             HeadingText.Text = "Введите PIN-код";
-            DescriptionText.Text = "PIN-код разблокирует сохранённую пару логина и пароля.";
-            Height = 230;
+            DescriptionText.Text = "PIN-код разблокирует выбранную учётную запись.";
+            Height = 260;
         }
 
-        Loaded += (_, _) => PinInput.Focus();
+        Loaded += (_, _) =>
+        {
+            if (mode == PinCodeMode.Create)
+            {
+                AccountNameInput.Focus();
+            }
+            else
+            {
+                PinInput.Focus();
+            }
+        };
     }
 
     public string Pin => PinInput.Password;
+
+    public string AccountName => AccountNameInput.Text.Trim();
 
     private void PinInput_OnPreviewTextInput(object sender, TextCompositionEventArgs e)
     {
@@ -62,6 +74,15 @@ public partial class PinCodeWindow : Window
 
     private void ContinueButton_OnClick(object sender, RoutedEventArgs e)
     {
+        if (_mode == PinCodeMode.Create &&
+            !SavedCredentialsStore.IsValidAccountName(AccountName))
+        {
+            ErrorText.Text =
+                $"Введите название длиной до {SavedCredentialsStore.MaximumAccountNameLength} символов.";
+            AccountNameInput.Focus();
+            return;
+        }
+
         if (!SavedCredentialsStore.IsValidPin(PinInput.Password))
         {
             ErrorText.Text =
