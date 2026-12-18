@@ -42,7 +42,7 @@ jobs:
         shell: pwsh
         run: |
           $publishPath = Join-Path $env:RUNNER_TEMP "label-printer-publish"
-          dotnet publish RequestManagement.LabelPrinter/RequestManagement.LabelPrinter.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:Version=1.1.4 -p:DebugType=None -p:DebugSymbols=false --output $publishPath
+          dotnet publish RequestManagement.LabelPrinter/RequestManagement.LabelPrinter.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:Version=1.1.5 -p:DebugType=None -p:DebugSymbols=false --output $publishPath
 
           if ($LASTEXITCODE -ne 0) {
             throw "Self-contained publish failed with exit code $LASTEXITCODE"
