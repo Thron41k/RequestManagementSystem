@@ -130,6 +130,11 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
                 .HasMaxLength(256);
             entity.HasIndex(e => e.Login)
                 .IsUnique();
+
+            entity.HasMany(e => e.RefreshTokens)
+                .WithOne()
+                .HasForeignKey("UserId")
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 

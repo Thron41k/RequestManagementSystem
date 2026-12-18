@@ -1,77 +1,108 @@
-﻿using Grpc.Core;
-using RequestManagement.Common.Interfaces;
-using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using Grpc.Core;
+using Microsoft.IdentityModel.Tokens;
+using RequestManagement.Common.Interfaces;
 using RequestManagement.Common.Models.Enums;
 
 namespace RequestManagement.Server.Controllers;
 
-/// <summary>
-/// gRPC-контроллер для аутентификации
-/// </summary>
-public class AuthController : AuthService.AuthServiceBase
+/// <summary>gRPC authentication endpoints.</summary>
+public sealed class AuthController : AuthService.AuthServiceBase
 {
     private readonly IAuthService _authService;
     private readonly ILogger<AuthController> _logger;
     private readonly IConfiguration _configuration;
 
-    public AuthController(IAuthService authService, ILogger<AuthController> logger, IConfiguration configuration)
+    public AuthController(
+        IAuthService authService,
+        ILogger<AuthController> logger,
+        IConfiguration configuration)
     {
-        _authService = authService;
-        _logger = logger;
-        _configuration = configuration;
+        _authService = authService ?? throw new ArgumentNullException(nameof(authService));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
     }
 
-    /// <summary>
-    /// Аутентифицирует пользователя и возвращает JWT-токен
-    /// </summary>
-    public override async Task<AuthenticateResponse> Authenticate(AuthenticateRequest request, ServerCallContext context)
+    public override async Task<AuthenticateResponse> Authenticate(
+        AuthenticateRequest request,
+        ServerCallContext context)
     {
-        _logger.LogInformation("Authenticating user with login: {Login}", request.Login);
+        _logger.LogInformation("Authenticating user {Login}", request.Login);
 
-        var user = await _authService.AuthenticateAsync(request.Login, request.Password);
-        if (user == null)
+        var user = await _authService.AuthenticateAsync(
+            request.Login,
+            request.Password,
+            GetClientIp(context));
+
+        if (user is null)
         {
             return new AuthenticateResponse
             {
                 UserId = 0,
-                Login = "",
+                Login = string.Empty,
                 Role = 0,
-                Token = ""
+                Token = string.Empty,
+                RefreshToken = string.Empty
             };
         }
-
-        // Генерация JWT-токена
-        var token = GenerateJwtToken(user);
 
         return new AuthenticateResponse
         {
             UserId = user.Id,
             Login = user.Login,
             Role = (int)user.Role,
-            Token = token
+            Token = GenerateJwtToken(user),
+            RefreshToken = user.RefreshTokens.Last().Token
         };
     }
 
-    /// <summary>
-    /// Проверяет права доступа пользователя
-    /// </summary>
-    public override async Task<AuthorizeResponse> Authorize(AuthorizeRequest request, ServerCallContext context)
+    public override async Task<AuthorizeResponse> Authorize(
+        AuthorizeRequest request,
+        ServerCallContext context)
     {
-        _logger.LogInformation("Authorizing user {UserId} for role {Role}", request.UserId, request.RequiredRole);
+        var isAuthorized = await _authService.AuthorizeAsync(
+            request.UserId,
+            (UserRole)request.RequiredRole);
 
-        var isAuthorized = await _authService.AuthorizeAsync(request.UserId, (UserRole)request.RequiredRole);
         return new AuthorizeResponse { IsAuthorized = isAuthorized };
     }
 
-    /// <summary>
-    /// Генерирует JWT-токен для пользователя
-    /// </summary>
+    public override async Task<RefreshTokenResponse> RefreshToken(
+        RefreshTokenRequest request,
+        ServerCallContext context)
+    {
+        try
+        {
+            // Ignore request.IpAddress: the server determines the remote address.
+            var user = await _authService.RefreshTokenAsync(request.Token, GetClientIp(context));
+            var usedToken = user.RefreshTokens.Single(x => x.Token == request.Token);
+
+            return new RefreshTokenResponse
+            {
+                UserId = user.Id,
+                Login = user.Login,
+                Role = (int)user.Role,
+                Token = GenerateJwtToken(user),
+                RefreshToken = usedToken.ReplacedByToken
+            };
+        }
+        catch (SecurityTokenException exception)
+        {
+            _logger.LogWarning("Refresh token rejected: {Reason}", exception.Message);
+            throw new RpcException(new Status(
+                StatusCode.Unauthenticated,
+                "The refresh token is invalid or expired."));
+        }
+    }
+
     private string GenerateJwtToken(RequestManagement.Common.Models.User user)
     {
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]));
+        var secret = _configuration["Jwt:Key"]
+            ?? throw new InvalidOperationException("Jwt:Key is not configured.");
+
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
         var claims = new[]
@@ -86,25 +117,13 @@ public class AuthController : AuthService.AuthServiceBase
             issuer: _configuration["Jwt:Issuer"],
             audience: _configuration["Jwt:Audience"],
             claims: claims,
-            expires: DateTime.Now.AddHours(1), // Токен действителен 1 час
-            signingCredentials: credentials
-        );
+            notBefore: DateTime.UtcNow,
+            expires: DateTime.UtcNow.AddHours(1),
+            signingCredentials: credentials);
 
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    public override async Task<RefreshTokenResponse> RefreshToken(RefreshTokenRequest request, ServerCallContext context)
-    {
-        var user = await _authService.RefreshTokenAsync(request.Token, request.IpAddress);
-        var jwtToken = GenerateJwtToken(user);
-
-        return new RefreshTokenResponse
-        {
-            UserId = user.Id,
-            Login = user.Login,
-            Role = (int)user.Role,
-            Token = jwtToken,
-            RefreshToken = user.RefreshTokens[^1].Token
-        };
-    }
+    private static string GetClientIp(ServerCallContext context) =>
+        context.GetHttpContext().Connection.RemoteIpAddress?.ToString() ?? string.Empty;
 }

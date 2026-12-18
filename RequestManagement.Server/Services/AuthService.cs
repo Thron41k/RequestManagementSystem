@@ -1,80 +1,91 @@
-﻿using Microsoft.EntityFrameworkCore;
+using System.Data;
+using System.Security.Cryptography;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using RequestManagement.Common.Interfaces;
 using RequestManagement.Common.Models;
 using RequestManagement.Common.Models.Enums;
 using RequestManagement.Server.Data;
-using System.Security.Cryptography;
-using Microsoft.IdentityModel.Tokens;
 
 namespace RequestManagement.Server.Services;
 
-/// <summary>
-/// Сервис авторизации
-/// </summary>
-public class AuthService : IAuthService
+/// <summary>Authentication and rotating refresh-token management.</summary>
+public sealed class AuthService : IAuthService
 {
+    private static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(7);
+
     private readonly IUserService _userService;
     private readonly ApplicationDbContext _dbContext;
 
-    public AuthService(IUserService userService)
+    public AuthService(IUserService userService, ApplicationDbContext dbContext)
     {
         _userService = userService ?? throw new ArgumentNullException(nameof(userService));
+        _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
     }
 
-    /// <summary>
-    /// Аутентифицирует пользователя по логину и паролю
-    /// </summary>
-    public async Task<User> AuthenticateAsync(string login, string password)
+    public async Task<User?> AuthenticateAsync(string login, string password, string ipAddress)
     {
-        if (string.IsNullOrWhiteSpace(login))
-            throw new ArgumentException("Login cannot be null or empty", nameof(login));
-        if (string.IsNullOrWhiteSpace(password))
-            throw new ArgumentException("Password cannot be null or empty", nameof(password));
-        //var tmp_pass = BCrypt.Net.BCrypt.HashPassword(password);
-        //Console.WriteLine(tmp_pass);
+        ArgumentException.ThrowIfNullOrWhiteSpace(login);
+        ArgumentException.ThrowIfNullOrWhiteSpace(password);
+
         var user = await _userService.GetUserByLoginAsync(login);
-        if (user == null || !BCrypt.Net.BCrypt.Verify(password, user.Password))
+        if (user is null || !BCrypt.Net.BCrypt.Verify(password, user.Password))
+        {
             return null;
+        }
+
+        // Separate logins/devices receive independent refresh tokens.
+        user.RefreshTokens.Add(CreateRefreshToken(ipAddress));
+        await _dbContext.SaveChangesAsync();
 
         return user;
     }
 
-    /// <summary>
-    /// Проверяет, имеет ли пользователь права на выполнение действия
-    /// </summary>
-    public async Task<bool> AuthorizeAsync(int userId, UserRole requiredRole)
+    public Task<bool> AuthorizeAsync(int userId, UserRole requiredRole) =>
+        _userService.HasRoleAsync(userId, requiredRole);
+
+    public async Task<User> RefreshTokenAsync(string token, string ipAddress)
     {
-        return await _userService.HasRoleAsync(userId, requiredRole);
+        ArgumentException.ThrowIfNullOrWhiteSpace(token);
+
+        // A serializable transaction prevents two concurrent calls from
+        // successfully rotating the same one-time refresh token.
+        await using var transaction = await _dbContext.Database
+            .BeginTransactionAsync(IsolationLevel.Serializable);
+
+        var user = await _dbContext.Users
+            .Include(x => x.RefreshTokens)
+            .SingleOrDefaultAsync(x => x.RefreshTokens.Any(refresh => refresh.Token == token));
+
+        var refreshToken = user?.RefreshTokens.SingleOrDefault(x => x.Token == token);
+        if (user is null || refreshToken is not { IsActive: true })
+        {
+            throw new SecurityTokenException("The refresh token is invalid, expired or already used.");
+        }
+
+        var now = DateTime.UtcNow;
+        var replacement = CreateRefreshToken(ipAddress, now);
+
+        refreshToken.Revoked = now;
+        refreshToken.RevokedByIp = ipAddress ?? string.Empty;
+        refreshToken.ReplacedByToken = replacement.Token;
+        user.RefreshTokens.Add(replacement);
+
+        await _dbContext.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        return user;
     }
-    private RefreshToken GenerateRefreshToken(string ipAddress)
+
+    private static RefreshToken CreateRefreshToken(string ipAddress, DateTime? createdAt = null)
     {
+        var now = createdAt ?? DateTime.UtcNow;
         return new RefreshToken
         {
             Token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64)),
-            Expires = DateTime.UtcNow.AddDays(1),
-            Created = DateTime.UtcNow,
-            CreatedByIp = ipAddress
+            Created = now,
+            Expires = now.Add(RefreshTokenLifetime),
+            CreatedByIp = ipAddress ?? string.Empty
         };
     }
-    public async Task<User> RefreshTokenAsync(string token, string ipAddress)
-    {
-        var user = await _dbContext.Users.Include(u => u.RefreshTokens)
-            .SingleOrDefaultAsync(u => u.RefreshTokens.Any(t => t.Token == token));
-
-        var refreshToken = user?.RefreshTokens.SingleOrDefault(rt => rt.Token == token);
-
-        if (user == null || refreshToken is not { IsActive: true })
-            throw new SecurityTokenException("Invalid refresh token");
-
-        // Генерируем новые токены
-        var newRefreshToken = GenerateRefreshToken(ipAddress);
-        refreshToken.Revoked = DateTime.UtcNow;
-        refreshToken.RevokedByIp = ipAddress;
-        refreshToken.ReplacedByToken = newRefreshToken.Token;
-
-        user.RefreshTokens.Add(newRefreshToken);
-        await _dbContext.SaveChangesAsync();
-        return user;
-    }
-
 }
