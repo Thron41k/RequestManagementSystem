@@ -25,11 +25,11 @@
 
             <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal">
                 <TextBlock Text="Период: с" FontSize="14" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                <DatePicker SelectedDate="{Binding FromDate}"
+                <DatePicker SelectedDate="{Binding FromDate}" SelectedDateChanged="FilterDate_SelectedDateChanged"
                             Style="{StaticResource MaterialDesignOutlinedDatePicker}"
                             Width="140" FontSize="14"/>
                 <TextBlock Text="по" FontSize="14" VerticalAlignment="Center" Margin="8,0,6,0"/>
-                <DatePicker SelectedDate="{Binding ToDate}"
+                <DatePicker SelectedDate="{Binding ToDate}" SelectedDateChanged="FilterDate_SelectedDateChanged"
                             Style="{StaticResource MaterialDesignOutlinedDatePicker}"
                             Width="140" FontSize="14"/>
             </StackPanel>
