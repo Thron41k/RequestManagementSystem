@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using RequestManagement.Common.Interfaces;
 using RequestManagement.Common.Models;
 using RequestManagement.Common.Models.Enums;
+using RequestManagement.Server.Services;
 
 namespace RequestManagement.Server.Controllers;
 
