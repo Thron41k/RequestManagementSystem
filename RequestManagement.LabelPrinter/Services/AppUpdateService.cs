@@ -14,6 +14,7 @@ public sealed class AppUpdateService(HttpClient httpClient)
     private const string ExecutableAssetName = "RequestManagement.LabelPrinter.exe";
     private const string ArchiveAssetName = "RequestManagement.LabelPrinter-win-x64.zip";
     private const string ChecksumAssetName = $"{ArchiveAssetName}.sha256";
+    private const long MaximumArchiveDownloadSize = 512L * 1024 * 1024;
     private const int MaximumArchiveEntries = 1_000;
     private const long MaximumUncompressedArchiveSize = 1024L * 1024 * 1024;
 
@@ -119,6 +120,11 @@ public sealed class AppUpdateService(HttpClient httpClient)
                     ? response.Content.Headers.ContentLength
                     : null;
 
+                if (totalBytes is > MaximumArchiveDownloadSize)
+                {
+                    throw new InvalidDataException("Размер ZIP-архива превышает допустимый предел 512 МБ.");
+                }
+
                 await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
                 await using var destination = new FileStream(
                     archivePath,
@@ -144,8 +150,13 @@ public sealed class AppUpdateService(HttpClient httpClient)
                         break;
                     }
 
-                    await destination.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
                     downloadedBytes += bytesRead;
+                    if (downloadedBytes > MaximumArchiveDownloadSize)
+                    {
+                        throw new InvalidDataException("Размер ZIP-архива превышает допустимый предел 512 МБ.");
+                    }
+
+                    await destination.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
 
                     progress?.Report(new AppUpdateProgress(
                         AppUpdateStage.Downloading,
@@ -201,6 +212,11 @@ public sealed class AppUpdateService(HttpClient httpClient)
                         "Контрольная сумма ZIP-архива не совпадает. Установка отменена.");
                 }
             }
+
+            progress?.Report(new AppUpdateProgress(
+                AppUpdateStage.Extracting,
+                downloadedBytes,
+                downloadedBytes));
 
             ExtractAndValidateArchive(archivePath, packageDirectory, executablePath);
 
@@ -332,6 +348,7 @@ public enum AppUpdateStage
 {
     Downloading,
     Verifying,
+    Extracting,
     Completed
 }
 
