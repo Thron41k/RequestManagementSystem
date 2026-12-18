@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Controls.Primitives;
 using Microsoft.Extensions.DependencyInjection;
 using RequestManagement.LabelPrinter.Models;
 using RequestManagement.LabelPrinter.ViewModels;
@@ -31,6 +32,28 @@ public partial class LabelPrintWindow : Window
         {
             _viewModel.LoadCommand.Execute(null);
         }
+    }
+
+    private void WarehouseTextBox_OnPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is ButtonBase)
+        {
+            return;
+        }
+
+        var picker = new WarehousePickerWindow(
+            _viewModel.Warehouses,
+            _viewModel.SelectedWarehouse)
+        {
+            Owner = this
+        };
+
+        if (picker.ShowDialog() == true && picker.SelectedWarehouse is not null)
+        {
+            _viewModel.SetSelectedWarehouse(picker.SelectedWarehouse);
+        }
+
+        e.Handled = true;
     }
 
     private void IncomingDocuments_MouseDoubleClick(object sender, MouseButtonEventArgs e)
