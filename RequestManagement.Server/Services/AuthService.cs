@@ -46,7 +46,10 @@ public sealed class AuthService : IAuthService
 
     public async Task<User> RefreshTokenAsync(string token, string ipAddress)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(token);
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            throw new SecurityTokenException("The refresh token is missing.");
+        }
 
         // A serializable transaction prevents two concurrent calls from
         // successfully rotating the same one-time refresh token.
