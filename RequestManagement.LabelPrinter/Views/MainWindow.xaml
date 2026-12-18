@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:RequestManagement.LabelPrinter.Views"
         Title="Request Management — Печать этикеток"
-        Width="1540" Height="900" MinWidth="1180" MinHeight="700"
+        Width="1540" Height="900" MinWidth="1380" MinHeight="700"
         WindowStartupLocation="CenterScreen" Loaded="Window_Loaded">
     <Grid Margin="14">
         <Grid.RowDefinitions>
@@ -22,12 +22,13 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="2*"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="240"/>
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0" Margin="0,0,12,0">
                     <TextBlock Text="Склад" Margin="0,0,0,4"/>
                     <ComboBox ItemsSource="{Binding Warehouses}" SelectedItem="{Binding SelectedWarehouse}"
-                              DisplayMemberPath="Name" Height="32"/>
+                              DisplayMemberPath="Name" Height="32" IsEnabled="{Binding CanInteract}"/>
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Margin="0,0,12,0">
@@ -59,6 +60,17 @@
                 <StackPanel Grid.Column="5" VerticalAlignment="Bottom">
                     <Button Content="Загрузить" Width="105" Height="32"
                             Command="{Binding LoadCommand}"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="6" VerticalAlignment="Bottom">
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Выбрать Excel" Width="112" Height="32" Margin="0,0,6,0"
+                                Command="{Binding SelectExcelFileCommand}" IsEnabled="{Binding CanInteract}"/>
+                        <Button Content="Импортировать" Width="122" Height="32"
+                                Command="{Binding UploadExcelCommand}"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding ExcelFilePath}" ToolTip="{Binding ExcelFilePath}"
+                               FontSize="10" TextTrimming="CharacterEllipsis" Margin="2,3,2,0"/>
                 </StackPanel>
             </Grid>
         </Border>
