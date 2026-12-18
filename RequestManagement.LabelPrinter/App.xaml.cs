@@ -171,7 +171,7 @@ public partial class App : Application
 
             logger.LogError(exception, "Не удалось установить обновление LabelPrinter.");
             MessageBox.Show(
-                $"Не удалось загрузить или установить обновление.\\n{exception.Message}",
+                $"Не удалось загрузить или установить обновление.\n{exception.Message}",
                 "Ошибка обновления",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
