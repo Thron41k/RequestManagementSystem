@@ -1,7 +1,8 @@
 <Window x:Class="RequestManagement.LabelPrinter.Views.LoginWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Вход в систему" Height="250" Width="300"
+        xmlns:services="clr-namespace:RequestManagement.LabelPrinter.Services"
+        Title="Вход в систему" Height="285" Width="300"
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
         Background="White">
     <Grid Margin="20">
@@ -11,6 +12,8 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
@@ -29,5 +32,12 @@
         <TextBlock Grid.Row="5" Text="{Binding ErrorMessage}"
                    Foreground="Red" Margin="0,10,0,0"
                    TextAlignment="Center" TextWrapping="Wrap"/>
+
+        <TextBlock Grid.Row="7"
+                   Text="{x:Static services:ApplicationVersion.Display}"
+                   Foreground="#7A858E"
+                   FontSize="11"
+                   HorizontalAlignment="Center"
+                   Margin="0,10,0,0"/>
     </Grid>
 </Window>

@@ -13,10 +13,7 @@ public sealed class AppUpdateService(HttpClient httpClient)
     private const string ExecutableAssetName = "RequestManagement.LabelPrinter.exe";
     private const string ChecksumAssetName = $"{ExecutableAssetName}.sha256";
 
-    public Version CurrentVersion =>
-        typeof(App).Assembly.GetName().Version is { } version
-            ? new Version(version.Major, version.Minor, Math.Max(version.Build, 0))
-            : new Version(1, 0, 0);
+    public Version CurrentVersion => ApplicationVersion.Current;
 
     public async Task<AppUpdateInfo?> CheckForUpdateAsync(
         CancellationToken cancellationToken = default)

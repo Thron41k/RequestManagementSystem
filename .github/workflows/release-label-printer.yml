@@ -1,4 +1,4 @@
-name: Publish LabelPrinter release
+name: Публикация обновления LabelPrinter
 
 on:
   push:
@@ -12,41 +12,54 @@ jobs:
   publish:
     runs-on: windows-latest
     steps:
-      - name: Checkout
+      - name: Получение исходного кода
         uses: actions/checkout@v4
 
-      - name: Set up .NET SDKs
+      - name: Установка .NET SDK
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: |
             9.0.x
             10.0.x
 
-      - name: Publish self-contained executable
+      - name: Сборка автономного приложения
         shell: pwsh
         run: |
           $tag = $env:GITHUB_REF_NAME
           if ($tag -notmatch '^labelprinter-v(?<version>\d+\.\d+\.\d+)$') {
-            throw "Unexpected release tag: $tag"
+            throw "Недопустимый тег релиза: $tag"
           }
 
           $version = $Matches.version
           dotnet publish RequestManagement.LabelPrinter/RequestManagement.LabelPrinter.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:Version=$version -p:DebugType=None -p:DebugSymbols=false --output artifacts/label-printer
 
           if ($LASTEXITCODE -ne 0) {
-            throw "dotnet publish failed with exit code $LASTEXITCODE"
+            throw "Сборка приложения завершилась с кодом $LASTEXITCODE"
           }
 
           $executable = "artifacts/label-printer/RequestManagement.LabelPrinter.exe"
           $appsettings = "artifacts/label-printer/appsettings.json"
 
           if (-not (Test-Path $executable)) {
-            throw "Published executable not found: $executable"
+            throw "Не найден исполняемый файл: $executable"
           }
 
           if (-not (Test-Path $appsettings)) {
-            throw "Published configuration file not found: $appsettings"
+            throw "Не найден файл настроек: $appsettings"
           }
+
+          $changelog = Get-Content CHANGELOG.md -Raw
+          $escapedVersion = [Regex]::Escape($version)
+          $pattern = "(?ms)^## \[$escapedVersion\][^\r\n]*\r?\n(?<body>.*?)(?=^## \[|\z)"
+          $match = [Regex]::Match($changelog, $pattern)
+
+          if (-not $match.Success -or [string]::IsNullOrWhiteSpace($match.Groups["body"].Value)) {
+            throw "В CHANGELOG.md отсутствует описание изменений для версии $version"
+          }
+
+          New-Item -ItemType Directory -Path artifacts -Force | Out-Null
+          $releaseNotes = $match.Groups["body"].Value.Trim()
+          Set-Content -Path "artifacts/release-notes.md" -Value $releaseNotes -Encoding utf8
 
           $hash = (Get-FileHash -Path $executable -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  RequestManagement.LabelPrinter.exe" |
@@ -61,11 +74,12 @@ jobs:
 
           "RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: Create GitHub release
+      - name: Создание релиза GitHub
         uses: softprops/action-gh-release@v2
         with:
           name: LabelPrinter v${{ env.RELEASE_VERSION }}
-          generate_release_notes: true
+          generate_release_notes: false
+          body_path: artifacts/release-notes.md
           files: |
             artifacts/label-printer/RequestManagement.LabelPrinter.exe
             artifacts/label-printer/RequestManagement.LabelPrinter.exe.sha256

@@ -1,6 +1,6 @@
-using System.Windows;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Windows;
 using Grpc.Net.ClientFactory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -158,7 +158,7 @@ public partial class App : Application
             progressWindow = null;
 
             Services.GetRequiredService<UpdateInstaller>()
-                .StartAndExitAfterUpdate(packagePath);
+                .StartAndExitAfterUpdate(packagePath, update.LatestVersion);
 
             Shutdown();
         }
