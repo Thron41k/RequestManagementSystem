@@ -35,6 +35,9 @@ public partial class LabelQueueViewModel : ObservableObject
 
     partial void OnFastSearchTextChanged(string value) => Refresh();
 
+    [RelayCommand]
+    private void ClearFastSearchText() => FastSearchText = string.Empty;
+
     private void SubscribeToItems()
     {
         foreach (var item in Items)

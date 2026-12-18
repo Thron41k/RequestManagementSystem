@@ -5,7 +5,7 @@
         xmlns:views="clr-namespace:RequestManagement.LabelPrinter.Views"
         Title="Список этикеток" Width="1500" Height="820"
         MinWidth="1200" MinHeight="700"
-        WindowStartupLocation="CenterOwner">
+        WindowStartupLocation="CenterOwner" Background="White">
     <Grid Margin="0,0,20,0">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*"/>
@@ -14,26 +14,31 @@
 
         <Grid Grid.Column="0" Margin="10,15,0,20">
             <Grid.RowDefinitions>
-                <RowDefinition Height="45"/>
-                <RowDefinition Height="75"/>
+                <RowDefinition Height="40"/>
+                <RowDefinition Height="85"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="13,0,0,0">
-                <TextBlock Text="Масштаб при печати:" FontSize="16"
-                           VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <materialDesign:NumericUpDown Value="{Binding PrintScale}"
-                                              Minimum="20" Maximum="100" ValueStep="1"
-                                              Width="90" FontSize="16"
-                                              materialDesign:TextFieldAssist.SuffixText="%"
-                                              Style="{StaticResource MaterialDesignFloatingHintNumericUpDown}"/>
-                <Button Content="Печать" Margin="15,0,0,0" Padding="18,7"
-                        Command="{Binding PrintCommand}"/>
+                <Label FontSize="16" Margin="0,9,1,0" Content="Масштаб при печати:"/>
+                <materialDesign:NumericUpDown
+                    Value="{Binding PrintScale, UpdateSourceTrigger=PropertyChanged}"
+                    Minimum="0" Maximum="100" ValueStep="1"
+                    HorizontalAlignment="Left" VerticalAlignment="Center"
+                    BorderBrush="Black" FontSize="16"
+                    materialDesign:TextFieldAssist.SuffixText="%"
+                    HorizontalContentAlignment="Right"
+                    Style="{StaticResource MaterialDesignFloatingHintNumericUpDown}"
+                    Foreground="Black"/>
+                <Button Content="Печать" Margin="15,7,0,0"
+                        Command="{Binding PrintCommand}" Style="{StaticResource StyledButton}"/>
             </StackPanel>
 
-            <TextBox Grid.Row="1" Text="{Binding FastSearchText, UpdateSourceTrigger=PropertyChanged}"
-                     Height="52" Margin="10,12,0,0" FontSize="16"
+            <TextBox Grid.Row="1"
+                     Text="{Binding FastSearchText, UpdateSourceTrigger=PropertyChanged}"
+                     Tag="{Binding ClearFastSearchTextCommand}"
+                     Height="56" Margin="10,24,0,0" FontSize="16"
                      Style="{StaticResource MaterialDesignOutlinedTextBox}"
                      materialDesign:HintAssist.Hint="Быстрый поиск"
                      materialDesign:TextFieldAssist.HasClearButton="True"/>
@@ -45,8 +50,9 @@
                     <DataGridTemplateColumn Header="" Width="85">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <Button Content="Удалить"
-                                        Command="{Binding DataContext.DeleteItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                <Button VerticalAlignment="Top" Content="Удалить"
+                                        Style="{StaticResource StyledButton}"
+                                        Command="{Binding DataContext.DeleteItemCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                         CommandParameter="{Binding}"/>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
@@ -54,9 +60,9 @@
                     <DataGridTextColumn Header="Наименование" Binding="{Binding NomenclatureName}"
                                         IsReadOnly="True" Width="*"/>
                     <DataGridTextColumn Header="Артикул" Binding="{Binding Article}"
-                                        IsReadOnly="True" Width="220"/>
+                                        IsReadOnly="True" Width="250"/>
                     <DataGridTextColumn Header="Кол-во" Binding="{Binding Copies, UpdateSourceTrigger=PropertyChanged}"
-                                        Width="90"/>
+                                        Width="80"/>
                 </DataGrid.Columns>
             </DataGrid>
 

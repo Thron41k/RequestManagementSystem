@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 using Microsoft.Extensions.DependencyInjection;
 using RequestManagement.LabelPrinter.Models;
 using RequestManagement.LabelPrinter.ViewModels;
@@ -31,6 +33,53 @@ public partial class LabelPrintWindow : Window
         {
             _viewModel.LoadCommand.Execute(null);
         }
+    }
+
+    private void WarehouseTextBox_OnPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (IsInsideButton(e.OriginalSource as DependencyObject))
+        {
+            return;
+        }
+
+        var picker = new WarehousePickerWindow(
+            _viewModel.Warehouses,
+            _viewModel.SelectedWarehouse)
+        {
+            Owner = this
+        };
+
+        if (picker.ShowDialog() == true && picker.SelectedWarehouse is not null)
+        {
+            _viewModel.SetSelectedWarehouse(picker.SelectedWarehouse);
+        }
+
+        e.Handled = true;
+    }
+
+    private static bool IsInsideButton(DependencyObject? source)
+    {
+        while (source is not null)
+        {
+            if (source is ButtonBase)
+            {
+                return true;
+            }
+
+            DependencyObject? parent = null;
+            try
+            {
+                parent = VisualTreeHelper.GetParent(source);
+            }
+            catch (InvalidOperationException)
+            {
+                // Some template content is not part of the visual tree.
+            }
+
+            source = parent ?? LogicalTreeHelper.GetParent(source);
+        }
+
+        return false;
     }
 
     private void IncomingDocuments_MouseDoubleClick(object sender, MouseButtonEventArgs e)

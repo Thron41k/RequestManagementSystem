@@ -1,11 +1,15 @@
 using System.Collections.ObjectModel;
-using RequestManagement.LabelPrinter.Models;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using RequestManagement.Common.Models;
+using RequestManagement.LabelPrinter.Models;
 
 namespace RequestManagement.LabelPrinter.ViewModels;
 
-public sealed class LabelSelectionViewModel
+public partial class LabelSelectionViewModel : ObservableObject
 {
+    [ObservableProperty] private LabelQueueItem? _selectedIncoming;
+
     public LabelSelectionViewModel(
         IEnumerable<LabelQueueItem> items,
         IEnumerable<Equipment> equipment)
@@ -16,4 +20,12 @@ public sealed class LabelSelectionViewModel
 
     public ObservableCollection<LabelQueueItem> Items { get; }
     public ObservableCollection<Equipment> Equipment { get; }
+
+    public event Action<LabelQueueItem>? EquipmentSelectionRequested;
+
+    [RelayCommand]
+    private void SelectEquipment(LabelQueueItem item)
+    {
+        EquipmentSelectionRequested?.Invoke(item);
+    }
 }
