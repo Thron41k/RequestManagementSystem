@@ -1,0 +1,217 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Grpc.Core;
+using RequestManagement.Common.Models;
+using RequestManagement.LabelPrinter.Models;
+using RequestManagement.LabelPrinter.Services;
+
+namespace RequestManagement.LabelPrinter.ViewModels;
+
+public partial class IncomingPrintViewModel(
+    GrpcIncomingService incomingService,
+    GrpcWarehouseService warehouseService,
+    GrpcEquipmentService equipmentService,
+    QrCodeService qrCodeService) : ObservableObject
+{
+    private List<Incoming> _allIncomings = [];
+    private bool _isInitialized;
+
+    [ObservableProperty] private ObservableCollection<Warehouse> _warehouses = [];
+    [ObservableProperty] private ObservableCollection<Equipment> _equipment = [];
+    [ObservableProperty] private ObservableCollection<Incoming> _incomingDocuments = [];
+    [ObservableProperty] private ObservableCollection<Incoming> _incomingItems = [];
+    [ObservableProperty] private ObservableCollection<LabelQueueItem> _labelQueue = [];
+    [ObservableProperty] private Warehouse? _selectedWarehouse;
+    [ObservableProperty] private Incoming? _selectedIncomingDoc;
+    [ObservableProperty] private Incoming? _selectedIncomingItem;
+    [ObservableProperty] private DateTime _fromDate = DateTime.Today.AddDays(-30);
+    [ObservableProperty] private DateTime _toDate = DateTime.Today;
+    [ObservableProperty] private string _searchText = string.Empty;
+    [ObservableProperty] private bool _isBusy;
+    [ObservableProperty] private string _statusText = "Готово к работе";
+
+    public int QueueLabelsCount => LabelQueue.Sum(item => item.Copies);
+
+    public async Task InitializeAsync()
+    {
+        if (_isInitialized)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        StatusText = "Загрузка справочников...";
+        try
+        {
+            var warehousesTask = warehouseService.GetAllAsync();
+            var equipmentTask = equipmentService.GetAllAsync();
+            await Task.WhenAll(warehousesTask, equipmentTask);
+
+            Warehouses = new ObservableCollection<Warehouse>(warehousesTask.Result);
+            Equipment = new ObservableCollection<Equipment>(equipmentTask.Result);
+            SelectedWarehouse = Warehouses.FirstOrDefault();
+            _isInitialized = true;
+
+            if (SelectedWarehouse is not null)
+            {
+                await LoadAsync();
+            }
+            else
+            {
+                StatusText = "На сервере не найдены склады.";
+            }
+        }
+        catch (Exception exception)
+        {
+            HandleException(exception);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    partial void OnSelectedWarehouseChanged(Warehouse? value)
+    {
+        if (_isInitialized && value is not null && !IsBusy)
+        {
+            LoadCommand.Execute(null);
+        }
+    }
+
+    partial void OnSelectedIncomingDocChanged(Incoming? value)
+    {
+        var items = value is null
+            ? []
+            : _allIncomings.Where(item => item.Code == value.Code).ToList();
+
+        IncomingItems = new ObservableCollection<Incoming>(items);
+        SelectedIncomingItem = IncomingItems.FirstOrDefault();
+    }
+
+    partial void OnLabelQueueChanged(ObservableCollection<LabelQueueItem> value)
+    {
+        value.CollectionChanged += (_, _) => OnPropertyChanged(nameof(QueueLabelsCount));
+        OnPropertyChanged(nameof(QueueLabelsCount));
+    }
+
+    [RelayCommand]
+    private async Task LoadAsync()
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        if (SelectedWarehouse is null)
+        {
+            StatusText = "Выберите склад.";
+            return;
+        }
+
+        if (FromDate > ToDate)
+        {
+            StatusText = "Дата начала периода не может быть позже даты окончания.";
+            return;
+        }
+
+        IsBusy = true;
+        StatusText = "Загрузка поступлений...";
+        try
+        {
+            _allIncomings = (await incomingService.GetAllAsync(
+                SearchText.Trim(),
+                SelectedWarehouse.Id,
+                FromDate,
+                ToDate)).ToList();
+
+            IncomingDocuments = new ObservableCollection<Incoming>(
+                _allIncomings
+                    .Where(item => !string.IsNullOrWhiteSpace(item.Code))
+                    .DistinctBy(item => item.Code)
+                    .OrderByDescending(item => item.Date));
+
+            SelectedIncomingDoc = IncomingDocuments.FirstOrDefault();
+            StatusText = $"Загружено документов: {IncomingDocuments.Count}. Позиций: {_allIncomings.Count}.";
+        }
+        catch (Exception exception)
+        {
+            HandleException(exception);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public IReadOnlyList<LabelQueueItem> CreateQueueItemsForDocument()
+    {
+        if (SelectedIncomingDoc is null)
+        {
+            return [];
+        }
+
+        return CreateQueueItems(_allIncomings.Where(
+            item => item.Code == SelectedIncomingDoc.Code));
+    }
+
+    public IReadOnlyList<LabelQueueItem> CreateQueueItemsForSelectedItem()
+    {
+        return SelectedIncomingItem is null
+            ? []
+            : CreateQueueItems([SelectedIncomingItem]);
+    }
+
+    private IReadOnlyList<LabelQueueItem> CreateQueueItems(IEnumerable<Incoming> incomings)
+    {
+        return incomings
+            .Where(item => item.Stock?.Nomenclature is not null)
+            .Select(item =>
+            {
+                var equipmentItem = item.Application?.Equipment;
+                if (equipmentItem is not null)
+                {
+                    equipmentItem = Equipment.FirstOrDefault(candidate => candidate.Id == equipmentItem.Id)
+                                    ?? equipmentItem;
+                }
+
+                return new LabelQueueItem(
+                    item,
+                    qrCodeService.CreateForIncoming(item.Id),
+                    equipmentItem)
+                {
+                    IsSelected = true
+                };
+            })
+            .ToList();
+    }
+
+    public void AddToQueue(IEnumerable<LabelQueueItem> items)
+    {
+        foreach (var item in items)
+        {
+            LabelQueue.Add(item);
+        }
+
+        OnPropertyChanged(nameof(QueueLabelsCount));
+        StatusText = $"В очереди этикеток: {QueueLabelsCount}.";
+    }
+
+    public void RemoveFromQueue(LabelQueueItem item)
+    {
+        LabelQueue.Remove(item);
+        OnPropertyChanged(nameof(QueueLabelsCount));
+    }
+
+    private void HandleException(Exception exception)
+    {
+        if (exception is RpcException { StatusCode: StatusCode.Unauthenticated })
+        {
+            StatusText = "Сессия завершена. Закройте окно и выполните вход повторно.";
+            return;
+        }
+
+        StatusText = $"Ошибка обращения к серверу: {exception.Message}";
+    }
+}
