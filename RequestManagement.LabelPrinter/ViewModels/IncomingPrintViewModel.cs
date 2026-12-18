@@ -18,6 +18,7 @@ public partial class IncomingPrintViewModel(
     private List<Incoming> _allIncomings = [];
     private bool _isInitialized;
     private bool _isQueueCollectionSubscribed;
+    private bool _isSearchTimerConfigured;
     private readonly DispatcherTimer _searchTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
 
     [ObservableProperty] private ObservableCollection<Warehouse> _warehouses = [];
@@ -49,14 +50,14 @@ public partial class IncomingPrintViewModel(
             _isQueueCollectionSubscribed = true;
         }
 
-        if (_searchTimer.Tag is null)
+        if (!_isSearchTimerConfigured)
         {
             _searchTimer.Tick += async (_, _) =>
             {
                 _searchTimer.Stop();
                 await LoadAsync();
             };
-            _searchTimer.Tag = true;
+            _isSearchTimerConfigured = true;
         }
 
         IsBusy = true;
