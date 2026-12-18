@@ -8,7 +8,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>RequestManagement.LabelPrinter</RootNamespace>
     <AssemblyName>RequestManagement.LabelPrinter</AssemblyName>
-    <Version>1.1.4</Version>
+    <Version>1.1.5</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>
