@@ -29,8 +29,8 @@ public sealed class UpdateInstaller
             $targetPath = {{ToPowerShellLiteral(targetPath)}}
             $packagePath = {{ToPowerShellLiteral(Path.GetFullPath(downloadedExecutablePath))}}
             $workingDirectory = [System.IO.Path]::GetDirectoryName($targetPath)
-            $stagedPath = "$targetPath.update"
-            $backupPath = "$targetPath.previous"
+            $stagedPath = "${targetPath}.update"
+            $backupPath = "${targetPath}.previous"
             $updated = $false
 
             try {
