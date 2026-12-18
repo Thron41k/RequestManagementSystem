@@ -11,7 +11,7 @@ public partial class LoginViewModel(GrpcAuthService authService) : ObservableObj
     [ObservableProperty] private string _errorMessage = string.Empty;
     [ObservableProperty] private bool _isBusy;
 
-    public event EventHandler? LoginSucceeded;
+    public event EventHandler<LoginSucceededEventArgs>? LoginSucceeded;
 
     [RelayCommand]
     private async Task LoginAsync()
@@ -32,15 +32,18 @@ public partial class LoginViewModel(GrpcAuthService authService) : ObservableObj
 
         try
         {
-            var authenticated = await authService.AuthenticateAsync(Login, Password);
+            var login = Login;
+            var password = Password;
+            var authenticated = await authService.AuthenticateAsync(login, password);
             if (!authenticated)
             {
                 ErrorMessage = "Неверный логин или пароль.";
                 return;
             }
 
+            var credentials = new LoginSucceededEventArgs(login, password);
             Password = string.Empty;
-            LoginSucceeded?.Invoke(this, EventArgs.Empty);
+            LoginSucceeded?.Invoke(this, credentials);
         }
         catch (Exception exception)
         {
