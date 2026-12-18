@@ -3,9 +3,11 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
 using RequestManagement.Common.Models;
+using RequestManagement.Common.Models.Enums;
 using RequestManagement.Common.Models.Interfaces;
 using RequestManagement.WpfClient.Messages;
 using RequestManagement.WpfClient.Models;
+using RequestManagement.WpfClient.Services;
 using RequestManagement.WpfClient.Services.Interfaces;
 using RequestManagement.WpfClient.Views;
 
@@ -37,6 +39,10 @@ public partial class MainMenuViewModel : BaseViewModel
     private readonly LabelCountSelectorViewModel _labelCountSelectorViewModel;
     private readonly LabelPrintListViewModel _labelPrintListViewModel;
     private readonly IMessageBus _messageBus;
+    private readonly UserManagementViewModel _userManagementViewModel;
+    private readonly AuthTokenStore _authTokenStore;
+
+    public bool IsAdminVisible => _authTokenStore.GetRole() == UserRole.Administrator;
     public UserControl StockControlProperty { get; }
     public ICommand ShowEquipmentCommand { get; }
     public ICommand ShowDriverCommand { get; }
@@ -80,7 +86,9 @@ public partial class MainMenuViewModel : BaseViewModel
         MaterialsInUseLoadViewModel materialsInUseLoadViewModel,
         MaterialInUseListViewModel materialInUseListViewModel,
         AddMaterialsInUseToOffViewModel addMaterialsInUseToOffViewModel,
-        ReasonsForWritingOffMaterialsFromOperationViewModel reasonsForWritingOffMaterialsFromOperationViewModel)
+        ReasonsForWritingOffMaterialsFromOperationViewModel reasonsForWritingOffMaterialsFromOperationViewModel,
+        UserManagementViewModel userManagementViewModel,
+        AuthTokenStore authTokenStore)
     {
         _sparePartsOwnershipViewModel = sparePartsOwnershipViewModel;
         _equipmentViewModel = equipmentViewModel;
@@ -107,6 +115,8 @@ public partial class MainMenuViewModel : BaseViewModel
         _materialInUseListViewModel = materialInUseListViewModel;
         _addMaterialsInUseToOffViewModel = addMaterialsInUseToOffViewModel;
         _reasonsForWritingOffMaterialsFromOperationViewModel = reasonsForWritingOffMaterialsFromOperationViewModel;
+        _userManagementViewModel = userManagementViewModel;
+        _authTokenStore = authTokenStore;
         StockControlProperty = new StockView(_stockViewModel, true);
         _messageBus.Subscribe<SelectTaskMessage>(OnSelect);
         _messageBus.Subscribe<ShowTaskMessage>(OnShowDialog);
@@ -132,6 +142,31 @@ public partial class MainMenuViewModel : BaseViewModel
         ShowMaterialsInUseLoadingCommand = new RelayCommand(ShowMaterialsInUseLoading);
         ShowMaterialInUseListCommand = new RelayCommand(ShowMaterialInUseList);
         ShowReasonsForWritingOffMaterialsFromOperationCommand = new RelayCommand(ShowReasonsForWritingOffMaterialsFromOperation);
+    }
+
+    [RelayCommand]
+    private async Task ShowUserManagement()
+    {
+        if (!IsAdminVisible)
+        {
+            return;
+        }
+
+        await _userManagementViewModel.LoadAsync();
+
+        var window = new Window
+        {
+            Content = new UserManagementView(_userManagementViewModel),
+            Title = "Учетные записи",
+            Width = 960,
+            Height = 680,
+            MinWidth = 850,
+            MinHeight = 560,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Owner = Application.Current.MainWindow
+        };
+
+        window.ShowDialog();
     }
 
     [RelayCommand]
