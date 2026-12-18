@@ -24,11 +24,33 @@ public partial class LabelQueueViewModel : ObservableObject
     {
         _items = items ?? throw new ArgumentNullException(nameof(items));
         _printService = printService ?? throw new ArgumentNullException(nameof(printService));
-        Items.CollectionChanged += (_, _) => Refresh();
+        Items.CollectionChanged += (_, _) =>
+        {
+            SubscribeToItems();
+            Refresh();
+        };
+        SubscribeToItems();
         Refresh();
     }
 
     partial void OnFastSearchTextChanged(string value) => Refresh();
+
+    private void SubscribeToItems()
+    {
+        foreach (var item in Items)
+        {
+            item.PropertyChanged -= OnItemPropertyChanged;
+            item.PropertyChanged += OnItemPropertyChanged;
+        }
+    }
+
+    private void OnItemPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(LabelQueueItem.Copies))
+        {
+            OnPropertyChanged(nameof(SelectedCopiesCount));
+        }
+    }
 
     private void Refresh()
     {
