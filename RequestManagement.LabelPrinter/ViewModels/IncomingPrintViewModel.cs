@@ -52,15 +52,6 @@ public partial class IncomingPrintViewModel(
             Equipment = new ObservableCollection<Equipment>(equipmentTask.Result);
             SelectedWarehouse = Warehouses.FirstOrDefault();
             _isInitialized = true;
-
-            if (SelectedWarehouse is not null)
-            {
-                await LoadAsync();
-            }
-            else
-            {
-                StatusText = "На сервере не найдены склады.";
-            }
         }
         catch (Exception exception)
         {
@@ -69,6 +60,15 @@ public partial class IncomingPrintViewModel(
         finally
         {
             IsBusy = false;
+        }
+
+        if (SelectedWarehouse is not null)
+        {
+            await LoadAsync();
+        }
+        else if (string.IsNullOrWhiteSpace(StatusText) || StatusText == "Загрузка справочников...")
+        {
+            StatusText = "На сервере не найдены склады.";
         }
     }
 
@@ -82,18 +82,12 @@ public partial class IncomingPrintViewModel(
 
     partial void OnSelectedIncomingDocChanged(Incoming? value)
     {
-        var items = value is null
+        List<Incoming> items = value is null
             ? []
             : _allIncomings.Where(item => item.Code == value.Code).ToList();
 
         IncomingItems = new ObservableCollection<Incoming>(items);
         SelectedIncomingItem = IncomingItems.FirstOrDefault();
-    }
-
-    partial void OnLabelQueueChanged(ObservableCollection<LabelQueueItem> value)
-    {
-        value.CollectionChanged += (_, _) => OnPropertyChanged(nameof(QueueLabelsCount));
-        OnPropertyChanged(nameof(QueueLabelsCount));
     }
 
     [RelayCommand]
@@ -191,6 +185,13 @@ public partial class IncomingPrintViewModel(
     {
         foreach (var item in items)
         {
+            item.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(LabelQueueItem.Copies))
+                {
+                    OnPropertyChanged(nameof(QueueLabelsCount));
+                }
+            };
             LabelQueue.Add(item);
         }
 
