@@ -63,8 +63,12 @@ public partial class App : Application
         services.AddTransient<GrpcEquipmentService>();
         services.AddTransient<LoginViewModel>();
         services.AddTransient<MainViewModel>();
+        services.AddTransient<IncomingImportViewModel>();
+        services.AddTransient<IncomingPrintViewModel>();
         services.AddTransient<LoginWindow>();
         services.AddTransient<MainWindow>();
+        services.AddTransient<IncomingImportWindow>();
+        services.AddTransient<LabelPrintWindow>();
 
         Services = services.BuildServiceProvider();
 

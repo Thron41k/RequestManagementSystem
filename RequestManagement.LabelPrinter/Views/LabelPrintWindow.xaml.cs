@@ -1,0 +1,83 @@
+using System.Windows;
+using System.Windows.Input;
+using Microsoft.Extensions.DependencyInjection;
+using RequestManagement.LabelPrinter.Models;
+using RequestManagement.LabelPrinter.ViewModels;
+
+namespace RequestManagement.LabelPrinter.Views;
+
+public partial class LabelPrintWindow : Window
+{
+    private readonly IncomingPrintViewModel _viewModel;
+    private bool _isInitialized;
+
+    public LabelPrintWindow(IncomingPrintViewModel viewModel)
+    {
+        InitializeComponent();
+        _viewModel = viewModel;
+        DataContext = viewModel;
+        Loaded += Window_Loaded;
+    }
+
+    private async void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        await _viewModel.InitializeAsync();
+        _isInitialized = true;
+    }
+
+    private void FilterDate_SelectedDateChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_isInitialized)
+        {
+            _viewModel.LoadCommand.Execute(null);
+        }
+    }
+
+    private void IncomingDocuments_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        var items = _viewModel.CreateQueueItemsForDocument();
+        ShowSelectionDialog(items);
+    }
+
+    private void IncomingItems_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        var items = _viewModel.CreateQueueItemsForSelectedItem();
+        ShowSelectionDialog(items);
+    }
+
+    private void ShowSelectionDialog(IReadOnlyList<LabelQueueItem> items)
+    {
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        var dialog = new LabelSelectionWindow(items, _viewModel.Equipment)
+        {
+            Owner = this
+        };
+
+        if (dialog.ShowDialog() == true)
+        {
+            _viewModel.AddToQueue(items);
+        }
+    }
+
+    private void OpenQueueWindow_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.LabelQueue.Count == 0)
+        {
+            MessageBox.Show(this, "Сначала добавьте поступления в список этикеток двойным щелчком.",
+                "Печать этикеток", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var printService = ((App)Application.Current).Services
+            .GetRequiredService<RequestManagement.LabelPrinter.Services.ILabelPrintService>();
+        var window = new LabelQueueWindow(_viewModel.LabelQueue, printService)
+        {
+            Owner = this
+        };
+        window.ShowDialog();
+    }
+}
