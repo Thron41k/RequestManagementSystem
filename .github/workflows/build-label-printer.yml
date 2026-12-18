@@ -6,6 +6,7 @@ on:
       - master
     paths:
       - "RequestManagement.LabelPrinter/**"
+      - "RequestManagement.GrpcClient/**"
       - "RequestManagement.Server/**"
       - "RequestManagement.Common/**"
       - "RequestManagementSystem.sln"
@@ -35,6 +36,20 @@ jobs:
 
       - name: Build label printer
         run: dotnet build RequestManagement.LabelPrinter/RequestManagement.LabelPrinter.csproj --configuration Release --no-restore
+
+      - name: Publish label printer (self-contained win-x64)
+        shell: pwsh
+        run: |
+          $publishPath = Join-Path $env:RUNNER_TEMP "label-printer-publish"
+          dotnet publish RequestManagement.LabelPrinter/RequestManagement.LabelPrinter.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:Version=1.0.0 -p:DebugType=None -p:DebugSymbols=false --output $publishPath
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Self-contained publish failed with exit code $LASTEXITCODE"
+          }
+
+          if (-not (Test-Path (Join-Path $publishPath "RequestManagement.LabelPrinter.exe"))) {
+            throw "Self-contained executable was not produced."
+          }
 
       - name: Restore server
         run: dotnet restore RequestManagement.Server/RequestManagement.Server.csproj
