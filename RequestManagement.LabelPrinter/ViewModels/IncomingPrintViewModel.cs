@@ -5,6 +5,7 @@ using Grpc.Core;
 using RequestManagement.Common.Models;
 using RequestManagement.LabelPrinter.Models;
 using RequestManagement.LabelPrinter.Services;
+using System.Windows.Threading;
 
 namespace RequestManagement.LabelPrinter.ViewModels;
 
@@ -16,6 +17,8 @@ public partial class IncomingPrintViewModel(
 {
     private List<Incoming> _allIncomings = [];
     private bool _isInitialized;
+    private bool _isQueueCollectionSubscribed;
+    private readonly DispatcherTimer _searchTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
 
     [ObservableProperty] private ObservableCollection<Warehouse> _warehouses = [];
     [ObservableProperty] private ObservableCollection<Equipment> _equipment = [];
@@ -38,6 +41,22 @@ public partial class IncomingPrintViewModel(
         if (_isInitialized)
         {
             return;
+        }
+
+        if (!_isQueueCollectionSubscribed)
+        {
+            LabelQueue.CollectionChanged += (_, _) => OnPropertyChanged(nameof(QueueLabelsCount));
+            _isQueueCollectionSubscribed = true;
+        }
+
+        if (_searchTimer.Tag is null)
+        {
+            _searchTimer.Tick += async (_, _) =>
+            {
+                _searchTimer.Stop();
+                await LoadAsync();
+            };
+            _searchTimer.Tag = true;
         }
 
         IsBusy = true;
@@ -70,6 +89,17 @@ public partial class IncomingPrintViewModel(
         {
             StatusText = "На сервере не найдены склады.";
         }
+    }
+
+    partial void OnSearchTextChanged(string value)
+    {
+        if (!_isInitialized)
+        {
+            return;
+        }
+
+        _searchTimer.Stop();
+        _searchTimer.Start();
     }
 
     partial void OnSelectedWarehouseChanged(Warehouse? value)
