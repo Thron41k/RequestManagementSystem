@@ -1,4 +1,5 @@
 using System.IO;
+using System.IO.Compression;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -11,7 +12,11 @@ public sealed class AppUpdateService(HttpClient httpClient)
         "https://api.github.com/repos/Thron41k/RequestManagementSystem/releases?per_page=50";
     private const string ReleaseTagPrefix = "labelprinter-v";
     private const string ExecutableAssetName = "RequestManagement.LabelPrinter.exe";
-    private const string ChecksumAssetName = $"{ExecutableAssetName}.sha256";
+    private const string ArchiveAssetName = "RequestManagement.LabelPrinter-win-x64.zip";
+    private const string ChecksumAssetName = $"{ArchiveAssetName}.sha256";
+    private const long MaximumArchiveDownloadSize = 512L * 1024 * 1024;
+    private const int MaximumArchiveEntries = 1_000;
+    private const long MaximumUncompressedArchiveSize = 1024L * 1024 * 1024;
 
     public Version CurrentVersion => ApplicationVersion.Current;
 
@@ -52,10 +57,10 @@ public sealed class AppUpdateService(HttpClient httpClient)
             }
 
             var assets = release.GetProperty("assets");
-            var executableUrl = FindAssetUrl(assets, ExecutableAssetName);
+            var archiveUrl = FindAssetUrl(assets, ArchiveAssetName);
             var checksumUrl = FindAssetUrl(assets, ChecksumAssetName);
 
-            if (executableUrl is null || checksumUrl is null)
+            if (archiveUrl is null || checksumUrl is null)
             {
                 continue;
             }
@@ -72,7 +77,7 @@ public sealed class AppUpdateService(HttpClient httpClient)
                 CurrentVersion,
                 releaseVersion,
                 releaseUrl ?? "https://github.com/Thron41k/RequestManagementSystem/releases",
-                executableUrl,
+                archiveUrl,
                 checksumUrl,
                 releaseNotes);
         }
@@ -92,12 +97,18 @@ public sealed class AppUpdateService(HttpClient httpClient)
     {
         ArgumentNullException.ThrowIfNull(update);
 
-        var downloadPath = Path.Combine(
+        var packageDirectory = Path.Combine(
             Path.GetTempPath(),
-            $"RequestManagement.LabelPrinter-{update.LatestVersion}-{Guid.NewGuid():N}.exe");
+            $"RequestManagement.LabelPrinter-{update.LatestVersion}-{Guid.NewGuid():N}");
+        var archivePath = Path.Combine(packageDirectory, ArchiveAssetName);
+        var executablePath = Path.Combine(packageDirectory, ExecutableAssetName);
+
+        Directory.CreateDirectory(packageDirectory);
 
         try
         {
+            long downloadedBytes;
+
             using (var response = await httpClient.GetAsync(
                        update.DownloadUrl,
                        HttpCompletionOption.ResponseHeadersRead,
@@ -109,9 +120,14 @@ public sealed class AppUpdateService(HttpClient httpClient)
                     ? response.Content.Headers.ContentLength
                     : null;
 
+                if (totalBytes is > MaximumArchiveDownloadSize)
+                {
+                    throw new InvalidDataException("Размер ZIP-архива превышает допустимый предел 512 МБ.");
+                }
+
                 await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
                 await using var destination = new FileStream(
-                    downloadPath,
+                    archivePath,
                     FileMode.CreateNew,
                     FileAccess.Write,
                     FileShare.None,
@@ -119,11 +135,11 @@ public sealed class AppUpdateService(HttpClient httpClient)
                     useAsync: true);
 
                 var buffer = new byte[81920];
-                long bytesReceived = 0;
+                downloadedBytes = 0;
 
                 progress?.Report(new AppUpdateProgress(
                     AppUpdateStage.Downloading,
-                    bytesReceived,
+                    downloadedBytes,
                     totalBytes));
 
                 while (true)
@@ -134,22 +150,32 @@ public sealed class AppUpdateService(HttpClient httpClient)
                         break;
                     }
 
+                    downloadedBytes += bytesRead;
+                    if (downloadedBytes > MaximumArchiveDownloadSize)
+                    {
+                        throw new InvalidDataException("Размер ZIP-архива превышает допустимый предел 512 МБ.");
+                    }
+
                     await destination.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
-                    bytesReceived += bytesRead;
 
                     progress?.Report(new AppUpdateProgress(
                         AppUpdateStage.Downloading,
-                        bytesReceived,
+                        downloadedBytes,
                         totalBytes));
                 }
 
                 await destination.FlushAsync(cancellationToken);
-
-                progress?.Report(new AppUpdateProgress(
-                    AppUpdateStage.Verifying,
-                    bytesReceived,
-                    totalBytes));
             }
+
+            if (downloadedBytes == 0)
+            {
+                throw new InvalidDataException("Скачанный ZIP-архив обновления пуст.");
+            }
+
+            progress?.Report(new AppUpdateProgress(
+                AppUpdateStage.Verifying,
+                downloadedBytes,
+                downloadedBytes));
 
             var checksumText = await httpClient.GetStringAsync(
                 update.ChecksumUrl,
@@ -161,7 +187,7 @@ public sealed class AppUpdateService(HttpClient httpClient)
 
             if (expectedHashText is null || expectedHashText.Length != 64)
             {
-                throw new InvalidDataException("Файл контрольной суммы имеет неверный формат.");
+                throw new InvalidDataException("Файл контрольной суммы ZIP-архива имеет неверный формат.");
             }
 
             byte[] expectedHash;
@@ -171,34 +197,110 @@ public sealed class AppUpdateService(HttpClient httpClient)
             }
             catch (FormatException exception)
             {
-                throw new InvalidDataException("Файл контрольной суммы содержит неверный SHA-256.", exception);
+                throw new InvalidDataException(
+                    "Файл контрольной суммы ZIP-архива содержит неверный SHA-256.",
+                    exception);
             }
 
-            await using var downloadedFile = File.OpenRead(downloadPath);
-            var actualHash = await SHA256.HashDataAsync(downloadedFile, cancellationToken);
+            await using (var downloadedArchive = File.OpenRead(archivePath))
+            {
+                var actualHash = await SHA256.HashDataAsync(downloadedArchive, cancellationToken);
 
-            if (!CryptographicOperations.FixedTimeEquals(expectedHash, actualHash))
+                if (!CryptographicOperations.FixedTimeEquals(expectedHash, actualHash))
+                {
+                    throw new InvalidDataException(
+                        "Контрольная сумма ZIP-архива не совпадает. Установка отменена.");
+                }
+            }
+
+            progress?.Report(new AppUpdateProgress(
+                AppUpdateStage.Extracting,
+                downloadedBytes,
+                downloadedBytes));
+
+            ExtractAndValidateArchive(archivePath, packageDirectory, executablePath);
+
+            var extractedLength = new FileInfo(executablePath).Length;
+            if (extractedLength < 1_000_000)
             {
                 throw new InvalidDataException(
-                    "Контрольная сумма обновления не совпадает. Установка отменена.");
+                    $"Размер исполняемого файла в архиве слишком мал: {extractedLength} байт.");
             }
 
-            var downloadedLength = new FileInfo(downloadPath).Length;
             progress?.Report(new AppUpdateProgress(
                 AppUpdateStage.Completed,
-                downloadedLength,
-                downloadedLength));
+                downloadedBytes,
+                downloadedBytes));
 
-            return downloadPath;
+            return executablePath;
         }
         catch
         {
-            if (File.Exists(downloadPath))
+            TryDeleteDirectory(packageDirectory);
+            throw;
+        }
+    }
+
+    private static void ExtractAndValidateArchive(
+        string archivePath,
+        string destinationDirectory,
+        string executablePath)
+    {
+        using (var archive = ZipFile.OpenRead(archivePath))
+        {
+            if (archive.Entries.Count is 0 or > MaximumArchiveEntries)
             {
-                File.Delete(downloadPath);
+                throw new InvalidDataException("ZIP-архив содержит недопустимое количество файлов.");
             }
 
-            throw;
+            long totalUncompressedSize = 0;
+            var executableCount = 0;
+
+            foreach (var entry in archive.Entries)
+            {
+                var normalizedPath = entry.FullName.Replace('\\', '/');
+                var pathSegments = normalizedPath.Split('/');
+
+                if (string.IsNullOrWhiteSpace(normalizedPath) ||
+                    Path.IsPathRooted(entry.FullName) ||
+                    normalizedPath.StartsWith("/", StringComparison.Ordinal) ||
+                    normalizedPath.Contains(':') ||
+                    pathSegments.Any(segment => segment is "." or ".."))
+                {
+                    throw new InvalidDataException("ZIP-архив содержит небезопасный путь к файлу.");
+                }
+
+                var unixFileType = (entry.ExternalAttributes >> 16) & 0xF000;
+                if (unixFileType == 0xA000)
+                {
+                    throw new InvalidDataException("ZIP-архив содержит символическую ссылку.");
+                }
+
+                totalUncompressedSize = checked(totalUncompressedSize + entry.Length);
+                if (totalUncompressedSize > MaximumUncompressedArchiveSize)
+                {
+                    throw new InvalidDataException("Распакованный размер ZIP-архива превышает допустимый предел.");
+                }
+
+                if (string.Equals(entry.FullName, Path.GetFileName(executablePath), StringComparison.OrdinalIgnoreCase))
+                {
+                    executableCount++;
+                }
+            }
+
+            if (executableCount != 1)
+            {
+                throw new InvalidDataException(
+                    $"В ZIP-архиве должен находиться ровно один файл {Path.GetFileName(executablePath)} в корне архива.");
+            }
+        }
+
+        ZipFile.ExtractToDirectory(archivePath, destinationDirectory, overwriteFiles: false);
+
+        if (!File.Exists(executablePath))
+        {
+            throw new InvalidDataException(
+                $"После распаковки не найден файл {Path.GetFileName(executablePath)}.");
         }
     }
 
@@ -225,12 +327,28 @@ public sealed class AppUpdateService(HttpClient httpClient)
 
         return null;
     }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                Directory.Delete(path, recursive: true);
+            }
+        }
+        catch
+        {
+            // Cleanup must not hide the original download or extraction error.
+        }
+    }
 }
 
 public enum AppUpdateStage
 {
     Downloading,
     Verifying,
+    Extracting,
     Completed
 }
 
