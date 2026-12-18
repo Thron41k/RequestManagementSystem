@@ -138,9 +138,25 @@ public partial class App : Application
             return;
         }
 
+        UpdateProgressWindow? progressWindow = null;
+
         try
         {
-            var packagePath = await updateService.DownloadAndVerifyAsync(update);
+            progressWindow = new UpdateProgressWindow
+            {
+                Owner = MainWindow
+            };
+            progressWindow.Show();
+
+            var progress = new Progress<AppUpdateProgress>(progressWindow.ReportProgress);
+            var packagePath = await updateService.DownloadAndVerifyAsync(update, progress);
+
+            await progressWindow.Dispatcher.InvokeAsync(progressWindow.ShowInstalling);
+            await Task.Delay(500);
+
+            progressWindow.Close();
+            progressWindow = null;
+
             Services.GetRequiredService<UpdateInstaller>()
                 .StartAndExitAfterUpdate(packagePath);
 
@@ -148,6 +164,11 @@ public partial class App : Application
         }
         catch (Exception exception)
         {
+            if (progressWindow is { IsVisible: true })
+            {
+                progressWindow.Close();
+            }
+
             logger.LogError(exception, "Не удалось установить обновление LabelPrinter.");
             MessageBox.Show(
                 $"Не удалось загрузить или установить обновление.\n{exception.Message}",
