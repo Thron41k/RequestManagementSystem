@@ -238,9 +238,15 @@ public sealed class UpdateInstaller
         // Windows PowerShell 5.1 requires a UTF-8 BOM to reliably read non-ASCII paths and messages.
         File.WriteAllText(scriptPath, script, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
 
+        var logPath = GetUpdateLogPath();
+        TryWriteUpdateLog(logPath, $"Подготовлен установщик версии {targetVersion}. PID приложения: {Environment.ProcessId}.");
+
         try
         {
             var requiresElevation = RequiresElevation(targetDirectory);
+            TryWriteUpdateLog(logPath, requiresElevation
+                ? "Для замены файла потребуются повышенные права."
+                : "Папка приложения доступна для записи без повышения прав.");
             var startInfo = new ProcessStartInfo
             {
                 FileName = "powershell.exe",
@@ -266,11 +272,43 @@ public sealed class UpdateInstaller
 
             using var installerProcess = Process.Start(startInfo)
                 ?? throw new InvalidOperationException("Не удалось запустить установщик обновления.");
+
+            TryWriteUpdateLog(logPath, $"Процесс установщика запущен. PID: {installerProcess.Id}.");
+        }
+        catch (Exception exception)
+        {
+            TryWriteUpdateLog(logPath, $"Не удалось запустить установщик: {exception}");
+            File.Delete(scriptPath);
+            throw;
+        }
+    }
+
+    private static string GetUpdateLogPath()
+    {
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var root = string.IsNullOrWhiteSpace(localAppData) ? Path.GetTempPath() : localAppData;
+
+        return Path.Combine(root, "RequestManagement", "LabelPrinter", "update.log");
+    }
+
+    private static void TryWriteUpdateLog(string logPath, string message)
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(logPath);
+            if (!string.IsNullOrWhiteSpace(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            File.AppendAllText(
+                logPath,
+                $"[{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss.fff}] {message}{Environment.NewLine}",
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
         }
         catch
         {
-            File.Delete(scriptPath);
-            throw;
+            // Diagnostics must never prevent an update from starting.
         }
     }
 
