@@ -6,6 +6,10 @@ namespace RequestManagement.LabelPrinter.Services;
 
 public sealed class UpdateInstaller
 {
+    private const int ParentProcessTimeoutSeconds = 180;
+    private const int ReplacementAttempts = 20;
+    private const int NewProcessStartupTimeoutSeconds = 10;
+
     public void StartAndExitAfterUpdate(string downloadedExecutablePath, Version targetVersion)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(downloadedExecutablePath);
@@ -14,9 +18,10 @@ public sealed class UpdateInstaller
         var targetPath = Environment.ProcessPath
             ?? throw new InvalidOperationException("Не удалось определить путь к исполняемому файлу.");
 
-        if (!File.Exists(downloadedExecutablePath))
+        var packagePath = Path.GetFullPath(downloadedExecutablePath);
+        if (!File.Exists(packagePath))
         {
-            throw new FileNotFoundException("Загруженный файл обновления не найден.", downloadedExecutablePath);
+            throw new FileNotFoundException("Загруженный файл обновления не найден.", packagePath);
         }
 
         var targetDirectory = Path.GetDirectoryName(targetPath)
@@ -24,103 +29,154 @@ public sealed class UpdateInstaller
 
         var scriptPath = Path.Combine(
             Path.GetTempPath(),
-            "RequestManagement.LabelPrinter.Update-" + Guid.NewGuid().ToString("N") + ".ps1");
+            $"RequestManagement.LabelPrinter.Update-{Guid.NewGuid():N}.ps1");
 
         var script = $$"""
             $ErrorActionPreference = 'Stop'
-            Add-Type -AssemblyName PresentationFramework
-
             $processIdToWait = {{Environment.ProcessId}}
             $targetPath = {{ToPowerShellLiteral(targetPath)}}
-            $packagePath = {{ToPowerShellLiteral(Path.GetFullPath(downloadedExecutablePath))}}
+            $packagePath = {{ToPowerShellLiteral(packagePath)}}
             $expectedVersion = {{ToPowerShellLiteral(targetVersion.ToString(3))}}
+            $logRoot = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
+
+            if ([string]::IsNullOrWhiteSpace($logRoot)) {
+                $logRoot = [System.IO.Path]::GetTempPath()
+            }
+
+            $logDirectory = Join-Path $logRoot 'RequestManagement\LabelPrinter'
+            $logPath = Join-Path $logDirectory 'update.log'
             $workingDirectory = [System.IO.Path]::GetDirectoryName($targetPath)
             $stagedPath = Join-Path $workingDirectory ('.RequestManagement.LabelPrinter-' + [guid]::NewGuid().ToString('N') + '.update')
             $backupPath = "$targetPath.previous"
-            $logDirectory = Join-Path $env:LOCALAPPDATA 'RequestManagement\LabelPrinter'
-            $logPath = Join-Path $logDirectory 'update.log'
             $backupCreated = $false
+            $newProcess = $null
 
             function Write-UpdateLog {
                 param([string]$Message)
                 try {
-                    Add-Content -LiteralPath $logPath -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] $Message" -Encoding UTF8
+                    $timestamp = Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff'
+                    Add-Content -LiteralPath $logPath -Value "[$timestamp] $Message" -Encoding UTF8
                 }
                 catch {
                 }
             }
 
-            try {
-                New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
-                Write-UpdateLog "Начата установка версии $expectedVersion."
-
-                while (Get-Process -Id $processIdToWait -ErrorAction SilentlyContinue) {
-                    Start-Sleep -Milliseconds 400
+            function Show-UpdateError {
+                param([string]$Message)
+                try {
+                    Add-Type -AssemblyName PresentationFramework -ErrorAction Stop
+                    [void][System.Windows.MessageBox]::Show(
+                        $Message,
+                        'Обновление Request Management',
+                        [System.Windows.MessageBoxButton]::OK,
+                        [System.Windows.MessageBoxImage]::Error)
+                    return
+                }
+                catch {
+                    Write-UpdateLog "Не удалось показать WPF-диалог: $($_.Exception.Message)"
                 }
 
+                try {
+                    $shell = New-Object -ComObject WScript.Shell
+                    [void]$shell.Popup($Message, 0, 'Обновление Request Management', 16)
+                }
+                catch {
+                    Write-UpdateLog "Не удалось показать системное сообщение: $($_.Exception.Message)"
+                }
+            }
+
+            try {
+                New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
+                Write-UpdateLog "Установщик запущен. Версия: $expectedVersion."
+                Write-UpdateLog "Приложение: $targetPath."
+                Write-UpdateLog "Файл обновления: $packagePath."
+                Write-UpdateLog "PID приложения, которое нужно закрыть: $processIdToWait."
+
+                $parentDeadline = (Get-Date).AddSeconds({{ParentProcessTimeoutSeconds}})
+                while (Get-Process -Id $processIdToWait -ErrorAction SilentlyContinue) {
+                    if ((Get-Date) -ge $parentDeadline) {
+                        throw "Приложение не завершилось за {{ParentProcessTimeoutSeconds}} секунд."
+                    }
+                    Start-Sleep -Milliseconds 300
+                }
+
+                Write-UpdateLog 'Исходный процесс приложения завершён.'
+
                 if (-not (Test-Path -LiteralPath $packagePath -PathType Leaf)) {
-                    throw 'Загруженный файл обновления не найден.'
+                    throw "Не найден загруженный файл обновления: $packagePath"
                 }
 
                 $packageLength = (Get-Item -LiteralPath $packagePath).Length
                 if ($packageLength -lt 1000000) {
-                    throw 'Размер загруженного файла слишком мал. Файл обновления повреждён.'
+                    throw "Размер загруженного файла слишком мал: $packageLength байт."
                 }
 
+                Write-UpdateLog "Размер пакета: $packageLength байт. Копирование во временный файл."
                 Copy-Item -LiteralPath $packagePath -Destination $stagedPath -ErrorAction Stop
 
                 if ((Get-Item -LiteralPath $stagedPath).Length -ne $packageLength) {
-                    throw 'Не удалось полностью скопировать файл обновления.'
+                    throw 'Размер временного файла не совпадает с размером загруженного пакета.'
                 }
 
                 $installed = $false
                 $lastInstallError = $null
 
-                for ($attempt = 0; $attempt -lt 15; $attempt++) {
+                for ($attempt = 1; $attempt -le {{ReplacementAttempts}}; $attempt++) {
                     try {
                         if (Test-Path -LiteralPath $targetPath -PathType Leaf) {
                             if (Test-Path -LiteralPath $backupPath) {
-                                Remove-Item -LiteralPath $backupPath -Force
+                                Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
                             }
 
                             [System.IO.File]::Replace($stagedPath, $targetPath, $backupPath, $true)
-                            $backupCreated = $true
+                            $backupCreated = Test-Path -LiteralPath $backupPath -PathType Leaf
                         }
                         else {
-                            Move-Item -LiteralPath $stagedPath -Destination $targetPath -Force
+                            Move-Item -LiteralPath $stagedPath -Destination $targetPath -Force -ErrorAction Stop
                         }
 
                         $installed = $true
+                        Write-UpdateLog "Файл приложения заменён (попытка $attempt)."
                         break
                     }
                     catch {
                         $lastInstallError = $_.Exception.Message
+                        Write-UpdateLog "Попытка замены $attempt завершилась ошибкой: $lastInstallError"
                         Start-Sleep -Seconds 1
                     }
                 }
 
                 if (-not $installed) {
-                    throw "Не удалось заменить файл приложения после нескольких попыток: $lastInstallError"
+                    throw "Не удалось заменить файл приложения после {{ReplacementAttempts}} попыток: $lastInstallError"
                 }
 
                 $installedLength = (Get-Item -LiteralPath $targetPath).Length
                 if ($installedLength -ne $packageLength) {
-                    throw 'Размер установленного файла не совпадает с размером загруженного обновления.'
+                    throw "Размер установленного файла ($installedLength) не совпадает с размером пакета ($packageLength)."
                 }
 
                 $installedFileVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($targetPath).FileVersion
-                Write-UpdateLog "Файл версии $expectedVersion установлен. FileVersion=$installedFileVersion."
+                Write-UpdateLog "Проверка файла пройдена. Ожидаемая версия: $expectedVersion; FileVersion: $installedFileVersion."
 
-                $newProcess = Start-Process -FilePath $targetPath -WorkingDirectory $workingDirectory -PassThru
-                Start-Sleep -Seconds 5
+                Write-UpdateLog 'Запуск обновлённого приложения.'
+                $newProcess = Start-Process -FilePath $targetPath -WorkingDirectory $workingDirectory -PassThru -ErrorAction Stop
+                Write-UpdateLog "Обновлённое приложение запущено. PID: $($newProcess.Id)."
+
+                Start-Sleep -Seconds {{NewProcessStartupTimeoutSeconds}}
                 $newProcess.Refresh()
 
                 if ($newProcess.HasExited) {
-                    throw "Новая версия завершилась сразу после запуска (код $($newProcess.ExitCode))."
+                    throw "Обновлённое приложение завершилось сразу после запуска. Код выхода: $($newProcess.ExitCode)."
                 }
 
-                if ($backupCreated -and (Test-Path -LiteralPath $backupPath)) {
-                    Remove-Item -LiteralPath $backupPath -Force
+                if ($backupCreated -and (Test-Path -LiteralPath $backupPath -PathType Leaf)) {
+                    try {
+                        Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
+                        Write-UpdateLog 'Резервная копия предыдущей версии удалена.'
+                    }
+                    catch {
+                        Write-UpdateLog "Не удалось удалить резервную копию: $($_.Exception.Message)"
+                    }
                 }
 
                 Remove-Item -LiteralPath $packagePath -Force -ErrorAction SilentlyContinue
@@ -128,12 +184,24 @@ public sealed class UpdateInstaller
             }
             catch {
                 $errorMessage = $_.Exception.Message
-                Write-UpdateLog "Ошибка установки версии $($expectedVersion): $errorMessage"
+                $errorDetails = ($_ | Out-String).Trim()
+                Write-UpdateLog "ОШИБКА установки версии $($expectedVersion): $errorMessage"
+                Write-UpdateLog "Подробности ошибки: $errorDetails"
 
-                if ($backupCreated -and (Test-Path -LiteralPath $backupPath)) {
+                if ($newProcess -and -not $newProcess.HasExited) {
                     try {
-                        Copy-Item -LiteralPath $backupPath -Destination $targetPath -Force
-                        Write-UpdateLog 'Предыдущая версия восстановлена.'
+                        Stop-Process -Id $newProcess.Id -Force -ErrorAction Stop
+                        Write-UpdateLog 'Процесс неудачного запуска остановлен перед восстановлением.'
+                    }
+                    catch {
+                        Write-UpdateLog "Не удалось остановить новый процесс: $($_.Exception.Message)"
+                    }
+                }
+
+                if ($backupCreated -and (Test-Path -LiteralPath $backupPath -PathType Leaf)) {
+                    try {
+                        Copy-Item -LiteralPath $backupPath -Destination $targetPath -Force -ErrorAction Stop
+                        Write-UpdateLog 'Предыдущая версия приложения восстановлена.'
                     }
                     catch {
                         Write-UpdateLog "Не удалось восстановить резервную копию: $($_.Exception.Message)"
@@ -142,62 +210,61 @@ public sealed class UpdateInstaller
 
                 $message = 'Не удалось установить обновление.' + [Environment]::NewLine +
                     [Environment]::NewLine + $errorMessage + [Environment]::NewLine +
-                    [Environment]::NewLine + 'Подробности: ' + $logPath
+                    [Environment]::NewLine + 'Подробный журнал: ' + $logPath
 
-                [void][System.Windows.MessageBox]::Show(
-                    $message,
-                    'Обновление Request Management',
-                    [System.Windows.MessageBoxButton]::OK,
-                    [System.Windows.MessageBoxImage]::Error
-                )
+                Show-UpdateError -Message $message
 
                 if (Test-Path -LiteralPath $targetPath -PathType Leaf) {
                     try {
-                        Start-Process -FilePath $targetPath -WorkingDirectory $workingDirectory
+                        Start-Process -FilePath $targetPath -WorkingDirectory $workingDirectory -ErrorAction Stop
+                        Write-UpdateLog 'Исходная версия приложения повторно запущена.'
                     }
                     catch {
                         Write-UpdateLog "Не удалось повторно запустить приложение: $($_.Exception.Message)"
+                        Show-UpdateError -Message ("Не удалось запустить приложение после ошибки обновления. Обратитесь к журналу: " + $logPath)
                     }
                 }
             }
             finally {
-                Remove-Item -LiteralPath $stagedPath -Force -ErrorAction SilentlyContinue
-                Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue
+                if ($stagedPath -and (Test-Path -LiteralPath $stagedPath)) {
+                    Remove-Item -LiteralPath $stagedPath -Force -ErrorAction SilentlyContinue
+                }
+                if ($MyInvocation.MyCommand.Path -and (Test-Path -LiteralPath $MyInvocation.MyCommand.Path)) {
+                    Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue
+                }
             }
             """;
 
-        File.WriteAllText(scriptPath, script, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        // Windows PowerShell 5.1 requires a UTF-8 BOM to reliably read non-ASCII paths and messages.
+        File.WriteAllText(scriptPath, script, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
 
         try
         {
             var requiresElevation = RequiresElevation(targetDirectory);
-            var arguments = string.Join(" ", new[]
-            {
-                "-NoProfile",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-WindowStyle",
-                "Hidden",
-                "-File",
-                QuoteArgument(scriptPath)
-            });
-
             var startInfo = new ProcessStartInfo
             {
                 FileName = "powershell.exe",
-                Arguments = arguments,
                 WorkingDirectory = targetDirectory,
                 UseShellExecute = requiresElevation,
                 CreateNoWindow = !requiresElevation,
                 WindowStyle = ProcessWindowStyle.Hidden
             };
 
+            startInfo.ArgumentList.Add("-NoProfile");
+            startInfo.ArgumentList.Add("-ExecutionPolicy");
+            startInfo.ArgumentList.Add("Bypass");
+            startInfo.ArgumentList.Add("-STA");
+            startInfo.ArgumentList.Add("-WindowStyle");
+            startInfo.ArgumentList.Add("Hidden");
+            startInfo.ArgumentList.Add("-File");
+            startInfo.ArgumentList.Add(scriptPath);
+
             if (requiresElevation)
             {
                 startInfo.Verb = "runas";
             }
 
-            _ = Process.Start(startInfo)
+            using var installerProcess = Process.Start(startInfo)
                 ?? throw new InvalidOperationException("Не удалось запустить установщик обновления.");
         }
         catch
@@ -211,7 +278,7 @@ public sealed class UpdateInstaller
     {
         var probePath = Path.Combine(
             directory,
-            ".labelprinter-update-check-" + Guid.NewGuid().ToString("N") + ".tmp");
+            $".labelprinter-update-check-{Guid.NewGuid():N}.tmp");
 
         try
         {
@@ -230,9 +297,6 @@ public sealed class UpdateInstaller
             return true;
         }
     }
-
-    private static string QuoteArgument(string value) =>
-        "\"" + value.Replace("\"", "\\\"", StringComparison.Ordinal) + "\"";
 
     private static string ToPowerShellLiteral(string value) =>
         "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
