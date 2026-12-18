@@ -13,7 +13,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
@@ -36,6 +36,7 @@
         <Button Grid.Row="6"
                 Content="⚙  Настройки сервера"
                 HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
                 Margin="0,8,0,0"
                 Padding="8,4"
                 FontSize="12"
