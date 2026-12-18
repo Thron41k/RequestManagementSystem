@@ -1,0 +1,92 @@
+<Window x:Class="RequestManagement.LabelPrinter.Views.LabelQueueWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+        xmlns:views="clr-namespace:RequestManagement.LabelPrinter.Views"
+        Title="Список этикеток" Width="1500" Height="820"
+        MinWidth="1200" MinHeight="700"
+        WindowStartupLocation="CenterOwner">
+    <Grid Margin="0,0,20,0">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="411"/>
+        </Grid.ColumnDefinitions>
+
+        <Grid Grid.Column="0" Margin="10,15,0,20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="45"/>
+                <RowDefinition Height="75"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="13,0,0,0">
+                <TextBlock Text="Масштаб при печати:" FontSize="16"
+                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <materialDesign:NumericUpDown Value="{Binding PrintScale}"
+                                              Minimum="20" Maximum="100" ValueStep="1"
+                                              Width="90" FontSize="16"
+                                              materialDesign:TextFieldAssist.SuffixText="%"
+                                              Style="{StaticResource MaterialDesignFloatingHintNumericUpDown}"/>
+                <Button Content="Печать" Margin="15,0,0,0" Padding="18,7"
+                        Command="{Binding PrintCommand}"/>
+            </StackPanel>
+
+            <TextBox Grid.Row="1" Text="{Binding FastSearchText, UpdateSourceTrigger=PropertyChanged}"
+                     Height="52" Margin="10,12,0,0" FontSize="16"
+                     Style="{StaticResource MaterialDesignOutlinedTextBox}"
+                     materialDesign:HintAssist.Hint="Быстрый поиск"
+                     materialDesign:TextFieldAssist.HasClearButton="True"/>
+
+            <DataGrid Grid.Row="2" ItemsSource="{Binding VisibleItems}"
+                      AutoGenerateColumns="False" CanUserAddRows="False"
+                      Margin="10,10,0,0" SelectionMode="Single" SelectionUnit="FullRow">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="" Width="85">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Button Content="Удалить"
+                                        Command="{Binding DataContext.DeleteItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="{Binding}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Наименование" Binding="{Binding NomenclatureName}"
+                                        IsReadOnly="True" Width="*"/>
+                    <DataGridTextColumn Header="Артикул" Binding="{Binding Article}"
+                                        IsReadOnly="True" Width="220"/>
+                    <DataGridTextColumn Header="Кол-во" Binding="{Binding Copies, UpdateSourceTrigger=PropertyChanged}"
+                                        Width="90"/>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <TextBlock Grid.Row="3" Text="{Binding StatusText}" Margin="12,8,0,0"
+                       Foreground="Gray" TextWrapping="Wrap"/>
+        </Grid>
+
+        <Grid Grid.Column="1" Margin="10,0,0,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          CanContentScroll="True">
+                <ItemsControl ItemsSource="{Binding VisibleItems}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel Orientation="Vertical"
+                                                    IsVirtualizing="True"
+                                                    VirtualizationMode="Recycling"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Width="356" Height="203" Margin="2">
+                                <Viewbox Stretch="Fill">
+                                    <views:LabelTemplateView DataContext="{Binding}"/>
+                                </Viewbox>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</Window>
