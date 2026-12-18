@@ -163,7 +163,7 @@ public partial class MainMenuViewModel : BaseViewModel
             MinWidth = 850,
             MinHeight = 560,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Owner = Application.Current.MainWindow
+            Owner = System.Windows.Application.Current.MainWindow
         };
 
         window.ShowDialog();
