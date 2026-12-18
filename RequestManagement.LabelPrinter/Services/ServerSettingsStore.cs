@@ -24,11 +24,13 @@ public sealed class ServerSettingsStore
         ArgumentNullException.ThrowIfNull(configuration);
 
         var configuredAddress = configuration["Server:Address"];
-        if (!TryNormalizeAddress(configuredAddress, out _defaultAddress, out var error))
+        if (!TryNormalizeAddress(configuredAddress, out var defaultAddress, out var error))
         {
             throw new InvalidOperationException(
                 $"В appsettings.json указан некорректный адрес сервера. {error}");
         }
+
+        _defaultAddress = defaultAddress;
 
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if (string.IsNullOrWhiteSpace(localAppData))
@@ -120,7 +122,7 @@ public sealed class ServerSettingsStore
         var value = address?.Trim();
         if (string.IsNullOrWhiteSpace(value) ||
             !Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
-            uri.Scheme is not (Uri.UriSchemeHttp or Uri.UriSchemeHttps) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
             string.IsNullOrWhiteSpace(uri.Host) ||
             !string.IsNullOrEmpty(uri.UserInfo) ||
             !string.IsNullOrEmpty(uri.Query) ||
