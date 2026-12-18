@@ -101,24 +101,14 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
 
-            <Button Grid.Row="0" Grid.Column="0" Content="⚙  Настройки"
-                    HorizontalAlignment="Left"
-                    Padding="14,7"
-                    Style="{StaticResource StyledButton}"
-                    Click="OpenSettingsWindow_Click"/>
-
-            <Button Grid.Row="0" Grid.Column="1" Content="Выйти из учётной записи"
+            <Button Grid.Row="0" Content="Выйти из учётной записи"
                     HorizontalAlignment="Right"
                     Padding="14,7" Foreground="#263238"
                     Style="{StaticResource StyledButton}"
                     Command="{Binding LogoutCommand}"/>
 
-            <TextBlock Grid.Row="1" Grid.ColumnSpan="2"
+            <TextBlock Grid.Row="1"
                        Text="{x:Static services:ApplicationVersion.Display}"
                        Foreground="#7A858E"
                        FontSize="11"
