@@ -87,7 +87,7 @@
             </Grid.RowDefinitions>
 
             <DataGrid Grid.Row="0"
-                      ItemsSource="{Binding IncomingDocuments}"
+                      ItemsSource="{Binding IncomingDocumentsViewSource.View}"
                       SelectedItem="{Binding SelectedIncomingDoc, Mode=TwoWay}"
                       AutoGenerateColumns="False" CanUserAddRows="False"
                       Margin="10,10,0,0" SelectionMode="Single"
