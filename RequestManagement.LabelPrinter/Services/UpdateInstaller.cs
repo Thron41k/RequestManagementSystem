@@ -1,14 +1,15 @@
-using System.IO;
 using System.Diagnostics;
+using System.IO;
 using System.Text;
 
 namespace RequestManagement.LabelPrinter.Services;
 
 public sealed class UpdateInstaller
 {
-    public void StartAndExitAfterUpdate(string downloadedExecutablePath)
+    public void StartAndExitAfterUpdate(string downloadedExecutablePath, Version targetVersion)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(downloadedExecutablePath);
+        ArgumentNullException.ThrowIfNull(targetVersion);
 
         var targetPath = Environment.ProcessPath
             ?? throw new InvalidOperationException("Не удалось определить путь к исполняемому файлу.");
@@ -18,9 +19,12 @@ public sealed class UpdateInstaller
             throw new FileNotFoundException("Загруженный файл обновления не найден.", downloadedExecutablePath);
         }
 
+        var targetDirectory = Path.GetDirectoryName(targetPath)
+            ?? throw new InvalidOperationException("Не удалось определить папку приложения.");
+
         var scriptPath = Path.Combine(
             Path.GetTempPath(),
-            $"RequestManagement.LabelPrinter.Update-{Guid.NewGuid():N}.ps1");
+            "RequestManagement.LabelPrinter.Update-" + Guid.NewGuid().ToString("N") + ".ps1");
 
         var script = $$"""
             $ErrorActionPreference = 'Stop'
@@ -29,76 +33,108 @@ public sealed class UpdateInstaller
             $processIdToWait = {{Environment.ProcessId}}
             $targetPath = {{ToPowerShellLiteral(targetPath)}}
             $packagePath = {{ToPowerShellLiteral(Path.GetFullPath(downloadedExecutablePath))}}
+            $expectedVersion = {{ToPowerShellLiteral(targetVersion.ToString(3))}}
             $workingDirectory = [System.IO.Path]::GetDirectoryName($targetPath)
-            $stagedPath = "${targetPath}.update"
-            $backupPath = "${targetPath}.previous"
-            $updated = $false
+            $stagedPath = Join-Path $workingDirectory ('.RequestManagement.LabelPrinter-' + [guid]::NewGuid().ToString('N') + '.update')
+            $backupPath = "$targetPath.previous"
+            $logDirectory = Join-Path $env:LOCALAPPDATA 'RequestManagement\LabelPrinter'
+            $logPath = Join-Path $logDirectory 'update.log'
+            $backupCreated = $false
+
+            New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
+
+            function Write-UpdateLog {
+                param([string]$Message)
+                Add-Content -LiteralPath $logPath -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] $Message" -Encoding UTF8
+            }
 
             try {
+                Write-UpdateLog "Начата установка версии $expectedVersion."
                 while (Get-Process -Id $processIdToWait -ErrorAction SilentlyContinue) {
                     Start-Sleep -Milliseconds 400
                 }
 
-                for ($attempt = 0; $attempt -lt 30; $attempt++) {
-                    try {
-                        if (Test-Path -LiteralPath $stagedPath) {
-                            Remove-Item -LiteralPath $stagedPath -Force
-                        }
-
-                        Copy-Item -LiteralPath $packagePath -Destination $stagedPath -Force
-
-                        if (Test-Path -LiteralPath $targetPath) {
-                            if (Test-Path -LiteralPath $backupPath) {
-                                Remove-Item -LiteralPath $backupPath -Force
-                            }
-
-                            [System.IO.File]::Replace($stagedPath, $targetPath, $backupPath, $true)
-                        }
-                        else {
-                            Move-Item -LiteralPath $stagedPath -Destination $targetPath -Force
-                        }
-
-                        $updated = $true
-                        break
-                    }
-                    catch {
-                        Start-Sleep -Seconds 1
-                    }
+                if (-not (Test-Path -LiteralPath $packagePath -PathType Leaf)) {
+                    throw 'Загруженный файл обновления не найден.'
                 }
 
-                if (-not $updated) {
-                    throw 'Не удалось заменить файл программы. Проверьте права на запись в папку приложения.'
+                $packageLength = (Get-Item -LiteralPath $packagePath).Length
+                if ($packageLength -lt 1000000) {
+                    throw 'Размер загруженного файла слишком мал. Файл обновления повреждён.'
                 }
 
-                try {
-                    Start-Process -FilePath $targetPath -WorkingDirectory $workingDirectory
+                Copy-Item -LiteralPath $packagePath -Destination $stagedPath -ErrorAction Stop
+
+                if ((Get-Item -LiteralPath $stagedPath).Length -ne $packageLength) {
+                    throw 'Не удалось полностью скопировать файл обновления.'
                 }
-                catch {
+
+                if (Test-Path -LiteralPath $targetPath -PathType Leaf) {
                     if (Test-Path -LiteralPath $backupPath) {
-                        Copy-Item -LiteralPath $backupPath -Destination $targetPath -Force
+                        Remove-Item -LiteralPath $backupPath -Force
                     }
 
-                    throw
+                    [System.IO.File]::Replace($stagedPath, $targetPath, $backupPath, $true)
+                    $backupCreated = $true
+                }
+                else {
+                    Move-Item -LiteralPath $stagedPath -Destination $targetPath -Force
+                }
+
+                $installedLength = (Get-Item -LiteralPath $targetPath).Length
+                if ($installedLength -ne $packageLength) {
+                    throw 'Размер установленного файла не совпадает с размером загруженного обновления.'
+                }
+
+                $installedFileVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($targetPath).FileVersion
+                Write-UpdateLog "Файл версии $expectedVersion установлен. FileVersion=$installedFileVersion."
+
+                $newProcess = Start-Process -FilePath $targetPath -WorkingDirectory $workingDirectory -PassThru
+                Start-Sleep -Seconds 5
+                $newProcess.Refresh()
+
+                if ($newProcess.HasExited) {
+                    throw "Новая версия завершилась сразу после запуска (код $($newProcess.ExitCode))."
+                }
+
+                if ($backupCreated -and (Test-Path -LiteralPath $backupPath)) {
+                    Remove-Item -LiteralPath $backupPath -Force
                 }
 
                 Remove-Item -LiteralPath $packagePath -Force -ErrorAction SilentlyContinue
-                Remove-Item -LiteralPath $stagedPath -Force -ErrorAction SilentlyContinue
+                Write-UpdateLog "Установка версии $expectedVersion завершена успешно."
             }
             catch {
+                $errorMessage = $_.Exception.Message
+                Write-UpdateLog "Ошибка установки версии $($expectedVersion): $errorMessage"
+
+                if ($backupCreated -and (Test-Path -LiteralPath $backupPath)) {
+                    try {
+                        Copy-Item -LiteralPath $backupPath -Destination $targetPath -Force
+                        Write-UpdateLog 'Предыдущая версия восстановлена.'
+                    }
+                    catch {
+                        Write-UpdateLog "Не удалось восстановить резервную копию: $($_.Exception.Message)"
+                    }
+                }
+
                 $message = 'Не удалось установить обновление.' + [Environment]::NewLine +
-                    [Environment]::NewLine + $_.Exception.Message
+                    [Environment]::NewLine + $errorMessage + [Environment]::NewLine +
+                    [Environment]::NewLine + 'Подробности: ' + $logPath
+
                 [void][System.Windows.MessageBox]::Show(
                     $message,
-                    'Обновление RequestManagement.LabelPrinter',
+                    'Обновление Request Management',
                     [System.Windows.MessageBoxButton]::OK,
                     [System.Windows.MessageBoxImage]::Error
                 )
 
-                if (Test-Path -LiteralPath $targetPath) {
+                if (Test-Path -LiteralPath $targetPath -PathType Leaf) {
                     Start-Process -FilePath $targetPath -WorkingDirectory $workingDirectory
                 }
             }
             finally {
+                Remove-Item -LiteralPath $stagedPath -Force -ErrorAction SilentlyContinue
                 Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue
             }
             """;
@@ -107,21 +143,32 @@ public sealed class UpdateInstaller
 
         try
         {
+            var requiresElevation = RequiresElevation(targetDirectory);
+            var arguments = string.Join(" ", new[]
+            {
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-WindowStyle",
+                "Hidden",
+                "-File",
+                QuoteArgument(scriptPath)
+            });
+
             var startInfo = new ProcessStartInfo
             {
                 FileName = "powershell.exe",
-                UseShellExecute = false,
-                CreateNoWindow = true
+                Arguments = arguments,
+                WorkingDirectory = targetDirectory,
+                UseShellExecute = requiresElevation,
+                CreateNoWindow = !requiresElevation,
+                WindowStyle = ProcessWindowStyle.Hidden
             };
 
-            startInfo.ArgumentList.Add("-NoProfile");
-            startInfo.ArgumentList.Add("-NonInteractive");
-            startInfo.ArgumentList.Add("-ExecutionPolicy");
-            startInfo.ArgumentList.Add("Bypass");
-            startInfo.ArgumentList.Add("-WindowStyle");
-            startInfo.ArgumentList.Add("Hidden");
-            startInfo.ArgumentList.Add("-File");
-            startInfo.ArgumentList.Add(scriptPath);
+            if (requiresElevation)
+            {
+                startInfo.Verb = "runas";
+            }
 
             _ = Process.Start(startInfo)
                 ?? throw new InvalidOperationException("Не удалось запустить установщик обновления.");
@@ -133,6 +180,33 @@ public sealed class UpdateInstaller
         }
     }
 
+    private static bool RequiresElevation(string directory)
+    {
+        var probePath = Path.Combine(
+            directory,
+            ".labelprinter-update-check-" + Guid.NewGuid().ToString("N") + ".tmp");
+
+        try
+        {
+            using var probe = new FileStream(
+                probePath,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 1,
+                options: FileOptions.DeleteOnClose);
+
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
+    private static string QuoteArgument(string value) =>
+        "\"" + value.Replace("\"", "\\\"", StringComparison.Ordinal) + "\"";
+
     private static string ToPowerShellLiteral(string value) =>
-        $"'{value.Replace("'", "''", StringComparison.Ordinal)}'";
+        "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
 }
