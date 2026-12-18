@@ -1,7 +1,6 @@
 <Window x:Class="RequestManagement.LabelPrinter.Views.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
         Title="Настройки" Width="540" Height="310"
         MinWidth="500" MinHeight="290"
         WindowStartupLocation="CenterOwner"
@@ -28,16 +27,39 @@
                    FontWeight="SemiBold" Foreground="#263238"
                    Margin="0,0,0,8"/>
 
-        <TextBox Grid.Row="2"
-                 Text="{Binding ServerAddress, UpdateSourceTrigger=PropertyChanged}"
-                 FontSize="14" MinHeight="54"
-                 VerticalContentAlignment="Center"
-                 Style="{StaticResource MaterialDesignOutlinedTextBox}"
-                 materialDesign:HintAssist.Hint="Адрес сервера"
-                 materialDesign:TextFieldAssist.HasClearButton="True"/>
+        <Border Grid.Row="2"
+                MinHeight="54"
+                Padding="12,0"
+                Background="White"
+                BorderBrush="#87939C"
+                BorderThickness="1"
+                CornerRadius="4">
+            <DockPanel LastChildFill="True" VerticalAlignment="Center">
+                <TextBlock DockPanel.Dock="Left"
+                           Text="http://"
+                           FontSize="14"
+                           Foreground="#65727D"
+                           VerticalAlignment="Center"
+                           Margin="0,0,2,0"/>
+                <TextBlock DockPanel.Dock="Right"
+                           Text=":5000"
+                           FontSize="14"
+                           Foreground="#65727D"
+                           VerticalAlignment="Center"
+                           Margin="2,0,0,0"/>
+                <TextBox Text="{Binding ServerHost, UpdateSourceTrigger=PropertyChanged}"
+                         FontSize="14"
+                         MinHeight="40"
+                         Padding="0"
+                         BorderThickness="0"
+                         Background="Transparent"
+                         VerticalContentAlignment="Center"
+                         ToolTip="Введите IP-адрес или имя сервера"/>
+            </DockPanel>
+        </Border>
 
         <StackPanel Grid.Row="3" Margin="0,10,0,0">
-            <TextBlock Text="Например: http://192.168.1.176:5000"
+            <TextBlock Text="Укажите IP-адрес или имя сервера, например 192.168.1.176"
                        FontSize="12" Foreground="#65727D"/>
             <TextBlock Text="{Binding ErrorMessage}"
                        FontSize="12" Foreground="#C62828"
