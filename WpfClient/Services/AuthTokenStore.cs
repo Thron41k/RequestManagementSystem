@@ -10,7 +10,7 @@ public sealed class AuthTokenStore
 
     public void SetToken(string token) => _token = token;
 
-    public string? GetToken() => _token;
+    public string GetToken() => _token ?? string.Empty;
 
     public void SetUser(int userId, UserRole role)
     {
