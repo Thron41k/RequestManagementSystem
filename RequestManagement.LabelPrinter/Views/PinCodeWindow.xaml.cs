@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using RequestManagement.LabelPrinter.Services;
 
 namespace RequestManagement.LabelPrinter.Views;
 
@@ -27,7 +28,7 @@ public partial class PinCodeWindow : Window
             Title = "Создание PIN-кода";
             HeadingText.Text = "Создайте PIN-код";
             DescriptionText.Text =
-                $"Придумайте PIN из {Services.SavedCredentialsStore.MinimumPinLength}–{Services.SavedCredentialsStore.MaximumPinLength} цифр. Он будет защищать сохранённые логин и пароль.";
+                $"Придумайте PIN из {SavedCredentialsStore.MinimumPinLength}–{Services.SavedCredentialsStore.MaximumPinLength} цифр. Он будет защищать сохранённые логин и пароль.";
             ConfirmationPanel.Visibility = Visibility.Visible;
             Height = 300;
         }
