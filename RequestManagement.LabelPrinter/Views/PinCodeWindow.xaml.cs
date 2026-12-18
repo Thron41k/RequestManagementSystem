@@ -28,7 +28,7 @@ public partial class PinCodeWindow : Window
             Title = "Создание PIN-кода";
             HeadingText.Text = "Создайте PIN-код";
             DescriptionText.Text =
-                $"Придумайте PIN из {SavedCredentialsStore.MinimumPinLength}–{Services.SavedCredentialsStore.MaximumPinLength} цифр. Он будет защищать сохранённые логин и пароль.";
+                $"Придумайте PIN из {SavedCredentialsStore.MinimumPinLength}–{SavedCredentialsStore.MaximumPinLength} цифр. Он будет защищать сохранённые логин и пароль.";
             ConfirmationPanel.Visibility = Visibility.Visible;
             Height = 300;
         }
@@ -62,10 +62,10 @@ public partial class PinCodeWindow : Window
 
     private void ContinueButton_OnClick(object sender, RoutedEventArgs e)
     {
-        if (!Services.SavedCredentialsStore.IsValidPin(PinInput.Password))
+        if (!SavedCredentialsStore.IsValidPin(PinInput.Password))
         {
             ErrorText.Text =
-                $"PIN-код должен содержать от {Services.SavedCredentialsStore.MinimumPinLength} до {Services.SavedCredentialsStore.MaximumPinLength} цифр.";
+                $"PIN-код должен содержать от {SavedCredentialsStore.MinimumPinLength} до {SavedCredentialsStore.MaximumPinLength} цифр.";
             PinInput.Focus();
             return;
         }
