@@ -43,6 +43,12 @@ public partial class UpdateProgressWindow : Window
                 DetailText.Text = "Проверяем контрольную сумму SHA-256";
                 break;
 
+            case AppUpdateStage.Extracting:
+                StatusText.Text = "Распаковка обновления...";
+                UpdateProgressBar.IsIndeterminate = true;
+                DetailText.Text = "Извлекаем файлы из ZIP-архива";
+                break;
+
             case AppUpdateStage.Completed:
                 UpdateProgressBar.IsIndeterminate = false;
                 UpdateProgressBar.Value = 100;
