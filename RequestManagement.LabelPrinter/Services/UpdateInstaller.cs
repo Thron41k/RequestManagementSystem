@@ -37,7 +37,11 @@ public sealed class UpdateInstaller
             $targetPath = {{ToPowerShellLiteral(targetPath)}}
             $packagePath = {{ToPowerShellLiteral(packagePath)}}
             $expectedVersion = {{ToPowerShellLiteral(targetVersion.ToString(3))}}
-            $logRoot = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
+            $logRoot = $env:LOCALAPPDATA
+
+            if ([string]::IsNullOrWhiteSpace($logRoot)) {
+                $logRoot = $env:TEMP
+            }
 
             if ([string]::IsNullOrWhiteSpace($logRoot)) {
                 $logRoot = [System.IO.Path]::GetTempPath()
