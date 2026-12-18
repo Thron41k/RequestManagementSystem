@@ -36,6 +36,7 @@
   </ItemGroup>
   <ItemGroup>
     <Protobuf Include="Protos\auth.proto" GrpcServices="Server" />
+    <Protobuf Include="Protos\usermanagement.proto" GrpcServices="Server" />
     <Protobuf Include="Protos\nomenclature.proto" GrpcServices="Server" />
     <Protobuf Include="Protos\stock.proto" GrpcServices="Server" />
     <Protobuf Include="Protos\expense.proto" GrpcServices="Server" />

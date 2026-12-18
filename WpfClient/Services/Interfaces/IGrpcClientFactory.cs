@@ -5,6 +5,7 @@ namespace RequestManagement.WpfClient.Services.Interfaces;
 public interface IGrpcClientFactory
 {
     AuthService.AuthServiceClient CreateAuthClient();
+    UserManagementService.UserManagementServiceClient CreateUserManagementClient();
     NomenclatureService.NomenclatureServiceClient CreateNomenclatureClient();
     StockService.StockServiceClient CreateStockClient();
     ExpenseService.ExpenseServiceClient CreateExpenseClient();

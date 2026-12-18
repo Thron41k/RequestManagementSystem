@@ -35,7 +35,9 @@
                     <MenuItem Header="Расходы" Command="{Binding ShowExpensesCommand}"/>
                     <MenuItem Header="Материалы в эксплуатации" Command="{Binding ShowMaterialInUseListCommand}"/>
                 </MenuItem>
-                <MenuItem Header="Администратирование">
+                <MenuItem Header="Администрирование"
+                          Visibility="{Binding IsAdminVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <MenuItem Header="Учетные записи" Command="{Binding ShowUserManagementCommand}"/>
                     <MenuItem Header="Загрузка начальных остатков" Command="{Binding ShowStartDataLoadingCommand}"/>
                     <MenuItem Header="Загрузка расходов" Command="{Binding ShowExpensesDataLoadingCommand}"/>
                     <MenuItem Header="Загрузка приходов" Command="{Binding ShowIncomingDataLoadingCommand}"/>

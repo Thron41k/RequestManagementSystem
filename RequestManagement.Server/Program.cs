@@ -10,17 +10,17 @@ using Microsoft.AspNetCore.Server.Kestrel.Core;
 var builder = WebApplication.CreateBuilder(args);
 
 
-//// Регистрация контекста БД
+//// ГђГҐГЈГЁГ±ГІГ°Г Г¶ГЁГї ГЄГ®Г­ГІГҐГЄГ±ГІГ  ГЃГ„
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 //builder.Services.AddDbContext<ApplicationDbContext>(options =>
 //    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"))
-//        .LogTo(Console.WriteLine, LogLevel.Information) // вывод всех SQL в консоль
-//        .EnableSensitiveDataLogging() // покажет реальные параметры
+//        .LogTo(Console.WriteLine, LogLevel.Information) // ГўГ»ГўГ®Г¤ ГўГ±ГҐГµ SQL Гў ГЄГ®Г­Г±Г®Г«Гј
+//        .EnableSensitiveDataLogging() // ГЇГ®ГЄГ Г¦ГҐГІ Г°ГҐГ Г«ГјГ­Г»ГҐ ГЇГ Г°Г Г¬ГҐГІГ°Г»
 //        .EnableDetailedErrors());
 
-// Регистрация сервисов
+// ГђГҐГЈГЁГ±ГІГ°Г Г¶ГЁГї Г±ГҐГ°ГўГЁГ±Г®Гў
 builder.Services.AddScoped<INomenclatureService, NomenclatureService>();
 builder.Services.AddScoped<IStockService, StockService>();
 builder.Services.AddScoped<IUserService, UserService>();
@@ -86,6 +86,11 @@ app.MapGrpcService<RequestManagement.Server.Controllers.StockController>().Enabl
 app.MapGrpcService<RequestManagement.Server.Controllers.StockController>().RequireHost("*:5000");
 app.MapGrpcService<RequestManagement.Server.Controllers.AuthController>().EnableGrpcWeb().RequireHost("*:5001");
 app.MapGrpcService<RequestManagement.Server.Controllers.AuthController>().RequireHost("*:5000");
+
+app.MapGrpcService<RequestManagement.Server.Controllers.UserManagementController>()
+    .EnableGrpcWeb().RequireHost("*:5001").RequireAuthorization();
+app.MapGrpcService<RequestManagement.Server.Controllers.UserManagementController>()
+    .RequireHost("*:5000").RequireAuthorization();
 app.MapGrpcService<RequestManagement.Server.Controllers.ExpenseController>().EnableGrpcWeb().RequireHost("*:5001");
 app.MapGrpcService<RequestManagement.Server.Controllers.ExpenseController>().RequireHost("*:5000");
 app.MapGrpcService<RequestManagement.Server.Controllers.IncomingController>().EnableGrpcWeb().RequireHost("*:5001");
