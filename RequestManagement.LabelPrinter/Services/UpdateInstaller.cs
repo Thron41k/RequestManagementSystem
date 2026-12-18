@@ -67,21 +67,17 @@ public sealed class UpdateInstaller
                     throw 'Размер загруженного файла слишком мал. Файл обновления повреждён.'
                 }
 
+                Copy-Item -LiteralPath $packagePath -Destination $stagedPath -ErrorAction Stop
+
+                if ((Get-Item -LiteralPath $stagedPath).Length -ne $packageLength) {
+                    throw 'Не удалось полностью скопировать файл обновления.'
+                }
+
                 $installed = $false
                 $lastInstallError = $null
 
                 for ($attempt = 0; $attempt -lt 15; $attempt++) {
                     try {
-                        if (Test-Path -LiteralPath $stagedPath) {
-                            Remove-Item -LiteralPath $stagedPath -Force
-                        }
-
-                        Copy-Item -LiteralPath $packagePath -Destination $stagedPath -ErrorAction Stop
-
-                        if ((Get-Item -LiteralPath $stagedPath).Length -ne $packageLength) {
-                            throw 'Не удалось полностью скопировать файл обновления.'
-                        }
-
                         if (Test-Path -LiteralPath $targetPath -PathType Leaf) {
                             if (Test-Path -LiteralPath $backupPath) {
                                 Remove-Item -LiteralPath $backupPath -Force
@@ -99,7 +95,6 @@ public sealed class UpdateInstaller
                     }
                     catch {
                         $lastInstallError = $_.Exception.Message
-                        Remove-Item -LiteralPath $stagedPath -Force -ErrorAction SilentlyContinue
                         Start-Sleep -Seconds 1
                     }
                 }
