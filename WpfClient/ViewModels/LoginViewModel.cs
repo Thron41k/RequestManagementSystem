@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
 using RequestManagement.Common.Models.Enums;
@@ -15,10 +15,13 @@ public class LoginViewModel
     private readonly AuthTokenStore _authTokenStore;
 
     public string Login { get; set; } = "admin";
-    public string Password { get; set; } = "12345";
+    public string Password { get; set; } = string.Empty;
     public ICommand LoginCommand { get; }
 
-    public LoginViewModel(GrpcAuthService authService, MainMenuViewModel mainMenuViewModel,AuthTokenStore authTokenStore)
+    public LoginViewModel(
+        GrpcAuthService authService,
+        MainMenuViewModel mainMenuViewModel,
+        AuthTokenStore authTokenStore)
     {
         _authService = authService;
         _mainMenuViewModel = mainMenuViewModel;
@@ -28,25 +31,37 @@ public class LoginViewModel
 
     private async Task LoginAsync()
     {
-        var passwordBox = (Application.Current.MainWindow as MainWindow)?.passwordBox;
-        if (passwordBox == null || string.IsNullOrWhiteSpace(Login))// || string.IsNullOrWhiteSpace(passwordBox.Password))
+        if (string.IsNullOrWhiteSpace(Login) || string.IsNullOrWhiteSpace(Password))
         {
             MessageBox.Show("Введите логин и пароль.");
             return;
         }
 
-        var token = await _authService.AuthenticateAsync(Login,"12345");// passwordBox.Password);
-        if (token != null && !string.IsNullOrEmpty(token.Token))
+        try
         {
-            _authTokenStore.SetToken(token.Token);
-            _authTokenStore.SetRole((UserRole)token.Role);
+            var session = await _authService.AuthenticateAsync(Login.Trim(), Password);
+            if (session is null || string.IsNullOrWhiteSpace(session.Token))
+            {
+                MessageBox.Show("Ошибка входа. Проверьте логин и пароль.");
+                return;
+            }
+
+            _authTokenStore.SetToken(session.Token);
+            _authTokenStore.SetUser(session.UserId, (UserRole)session.Role);
+
             var mainMenu = new MainMenu(_mainMenuViewModel);
             mainMenu.Show();
-            Application.Current.MainWindow.Close();
+
+            Application.Current.MainWindow = mainMenu;
+            (Application.Current.Windows.OfType<MainWindow>().FirstOrDefault())?.Close();
         }
-        else
+        catch (Exception exception)
         {
-            MessageBox.Show("Ошибка входа. Проверьте логин и пароль.");
+            MessageBox.Show(
+                $"Не удалось выполнить вход.\n{exception.Message}",
+                "Ошибка авторизации",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
         }
     }
 }
