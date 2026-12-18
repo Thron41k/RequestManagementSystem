@@ -25,7 +25,7 @@ public sealed class AuthTokenInterceptor(
 
         return new AsyncUnaryCall<TResponse>(
             responseTask,
-            GetResponseHeadersAsync,
+            GetResponseHeadersAsync(),
             () => activeCall.GetStatus(),
             () => activeCall.GetTrailers(),
             () => activeCall.Dispose());
