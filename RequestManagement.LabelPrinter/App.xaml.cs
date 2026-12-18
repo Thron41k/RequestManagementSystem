@@ -38,6 +38,7 @@ public partial class App : Application
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(configuration);
         services.AddSingleton(serverSettingsStore);
+        services.AddSingleton<SavedCredentialsStore>();
         services.AddLogging(logging => logging.AddDebug());
 
         var updateHttpClient = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
