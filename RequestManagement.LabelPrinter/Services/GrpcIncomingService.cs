@@ -1,11 +1,11 @@
-using RequestManagement.Common.Models;
 using RequestManagement.Server.Controllers;
+using CommonIncoming = RequestManagement.Common.Models.Incoming;
 
 namespace RequestManagement.LabelPrinter.Services;
 
 public sealed class GrpcIncomingService(IncomingService.IncomingServiceClient client)
 {
-    public async Task<IReadOnlyList<Incoming>> GetAllAsync(
+    public async Task<IReadOnlyList<CommonIncoming>> GetAllAsync(
         string filter,
         int warehouseId,
         DateTime fromDate,

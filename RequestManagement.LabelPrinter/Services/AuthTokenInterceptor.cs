@@ -128,6 +128,8 @@ public sealed class AuthTokenInterceptor(
     private static ClientInterceptorContext<TRequest, TResponse> WithAccessToken<TRequest, TResponse>(
         ClientInterceptorContext<TRequest, TResponse> context,
         string accessToken)
+        where TRequest : class
+        where TResponse : class
     {
         var headers = new Metadata();
         if (!string.IsNullOrWhiteSpace(accessToken))
