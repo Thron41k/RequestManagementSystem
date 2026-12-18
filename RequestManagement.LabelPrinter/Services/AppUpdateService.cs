@@ -247,8 +247,8 @@ public sealed class AppUpdateService(HttpClient httpClient)
 
                 if (string.IsNullOrWhiteSpace(normalizedPath) ||
                     Path.IsPathRooted(entry.FullName) ||
-                    normalizedPath.StartsWith('/', StringComparison.Ordinal) ||
-                    normalizedPath.Contains(':', StringComparison.Ordinal) ||
+                    normalizedPath.StartsWith("/", StringComparison.Ordinal) ||
+                    normalizedPath.Contains(':') ||
                     pathSegments.Any(segment => segment is "." or ".."))
                 {
                     throw new InvalidDataException("ZIP-архив содержит небезопасный путь к файлу.");
