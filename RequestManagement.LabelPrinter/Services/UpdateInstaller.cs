@@ -10,15 +10,16 @@ public sealed class UpdateInstaller
     private const int ReplacementAttempts = 20;
     private const int NewProcessStartupTimeoutSeconds = 10;
 
-    public void StartAndExitAfterUpdate(string downloadedExecutablePath, Version targetVersion)
+    public void StartAndExitAfterUpdate(string extractedExecutablePath, Version targetVersion)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(downloadedExecutablePath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(extractedExecutablePath);
         ArgumentNullException.ThrowIfNull(targetVersion);
 
         var targetPath = Environment.ProcessPath
             ?? throw new InvalidOperationException("Не удалось определить путь к исполняемому файлу.");
 
-        var packagePath = Path.GetFullPath(downloadedExecutablePath);
+        var packagePath = Path.GetFullPath(extractedExecutablePath);
+        var packageDirectory = GetTemporaryPackageDirectory(packagePath);
         if (!File.Exists(packagePath))
         {
             throw new FileNotFoundException("Загруженный файл обновления не найден.", packagePath);
@@ -36,6 +37,7 @@ public sealed class UpdateInstaller
             $processIdToWait = {{Environment.ProcessId}}
             $targetPath = {{ToPowerShellLiteral(targetPath)}}
             $packagePath = {{ToPowerShellLiteral(packagePath)}}
+            $packageDirectory = {{ToPowerShellLiteral(packageDirectory)}}
             $expectedVersion = {{ToPowerShellLiteral(targetVersion.ToString(3))}}
             $logRoot = $env:LOCALAPPDATA
 
@@ -93,7 +95,8 @@ public sealed class UpdateInstaller
                 New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
                 Write-UpdateLog "Установщик запущен. Версия: $expectedVersion."
                 Write-UpdateLog "Приложение: $targetPath."
-                Write-UpdateLog "Файл обновления: $packagePath."
+                Write-UpdateLog "Исполняемый файл из распакованного архива: $packagePath."
+                Write-UpdateLog "Временная папка пакета: $packageDirectory."
                 Write-UpdateLog "PID приложения, которое нужно закрыть: $processIdToWait."
 
                 $parentDeadline = (Get-Date).AddSeconds({{ParentProcessTimeoutSeconds}})
@@ -183,7 +186,6 @@ public sealed class UpdateInstaller
                     }
                 }
 
-                Remove-Item -LiteralPath $packagePath -Force -ErrorAction SilentlyContinue
                 Write-UpdateLog "Установка версии $expectedVersion завершена успешно."
             }
             catch {
@@ -232,6 +234,15 @@ public sealed class UpdateInstaller
             finally {
                 if ($stagedPath -and (Test-Path -LiteralPath $stagedPath)) {
                     Remove-Item -LiteralPath $stagedPath -Force -ErrorAction SilentlyContinue
+                }
+                if ($packageDirectory -and (Test-Path -LiteralPath $packageDirectory -PathType Container)) {
+                    try {
+                        Remove-Item -LiteralPath $packageDirectory -Recurse -Force -ErrorAction Stop
+                        Write-UpdateLog 'Временная папка распакованного обновления удалена.'
+                    }
+                    catch {
+                        Write-UpdateLog "Не удалось удалить временную папку обновления: $($_.Exception.Message)"
+                    }
                 }
                 if ($MyInvocation.MyCommand.Path -and (Test-Path -LiteralPath $MyInvocation.MyCommand.Path)) {
                     Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue
@@ -283,7 +294,46 @@ public sealed class UpdateInstaller
         {
             TryWriteUpdateLog(logPath, $"Не удалось запустить установщик: {exception}");
             File.Delete(scriptPath);
+            TryDeletePackageDirectory(packageDirectory);
             throw;
+        }
+    }
+
+    private static string GetTemporaryPackageDirectory(string packagePath)
+    {
+        var directory = Path.GetDirectoryName(packagePath)
+            ?? throw new InvalidOperationException("Не удалось определить папку распакованного обновления.");
+
+        var temporaryRoot = Path.GetFullPath(Path.GetTempPath());
+        if (!Path.EndsInDirectorySeparator(temporaryRoot))
+        {
+            temporaryRoot += Path.DirectorySeparatorChar;
+        }
+
+        var fullDirectory = Path.GetFullPath(directory);
+        if (!fullDirectory.StartsWith(temporaryRoot, StringComparison.OrdinalIgnoreCase) ||
+            !Path.GetFileName(fullDirectory).StartsWith(
+                "RequestManagement.LabelPrinter-",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Пакет обновления расположен вне ожидаемой временной папки.");
+        }
+
+        return fullDirectory;
+    }
+
+    private static void TryDeletePackageDirectory(string packageDirectory)
+    {
+        try
+        {
+            if (Directory.Exists(packageDirectory))
+            {
+                Directory.Delete(packageDirectory, recursive: true);
+            }
+        }
+        catch
+        {
+            // Cleanup must not hide the original installer startup error.
         }
     }
 
