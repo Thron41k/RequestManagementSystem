@@ -63,7 +63,7 @@ public partial class LabelPrintWindow : Window
         }
 
         var printService = ((App)Application.Current).Services
-            .GetRequiredService<Services.ILabelPrintService>();
+            .GetRequiredService<RequestManagement.LabelPrinter.Services.ILabelPrintService>();
         var window = new LabelQueueWindow(_viewModel.LabelQueue, printService)
         {
             Owner = this
