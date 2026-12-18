@@ -1,6 +1,6 @@
-using System.Windows;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Windows;
 using Grpc.Net.ClientFactory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -118,7 +118,10 @@ public partial class App : Application
 
         var releaseNotes = string.IsNullOrWhiteSpace(update.ReleaseNotes)
             ? string.Empty
-            : $"\n\nЧто нового:\n{update.ReleaseNotes.Trim()}";
+            : $"
+
+Что нового:
+{update.ReleaseNotes.Trim()}";
 
         if (releaseNotes.Length > 900)
         {
@@ -126,8 +129,11 @@ public partial class App : Application
         }
 
         var answer = MessageBox.Show(
-            $"Доступна новая версия RequestManagement.LabelPrinter: {update.LatestVersion}.\n" +
-            $"Текущая версия: {update.CurrentVersion}.\n\n" +
+            $"Доступна новая версия RequestManagement.LabelPrinter: {update.LatestVersion}.
+" +
+            $"Текущая версия: {update.CurrentVersion}.
+
+" +
             $"Загрузить обновление и перезапустить программу?{releaseNotes}",
             "Доступно обновление",
             MessageBoxButton.YesNo,
@@ -158,7 +164,7 @@ public partial class App : Application
             progressWindow = null;
 
             Services.GetRequiredService<UpdateInstaller>()
-                .StartAndExitAfterUpdate(packagePath);
+                .StartAndExitAfterUpdate(packagePath, update.LatestVersion);
 
             Shutdown();
         }
@@ -171,7 +177,8 @@ public partial class App : Application
 
             logger.LogError(exception, "Не удалось установить обновление LabelPrinter.");
             MessageBox.Show(
-                $"Не удалось загрузить или установить обновление.\n{exception.Message}",
+                $"Не удалось загрузить или установить обновление.
+{exception.Message}",
                 "Ошибка обновления",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
