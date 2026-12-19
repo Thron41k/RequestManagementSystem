@@ -38,6 +38,16 @@ public partial class LoginViewModel : ObservableObject
         _authTokenStore = authTokenStore ?? throw new ArgumentNullException(nameof(authTokenStore));
     }
 
+    partial void OnLoginChanged(string value)
+    {
+        ErrorMessage = string.Empty;
+    }
+
+    partial void OnPasswordChanged(string value)
+    {
+        ErrorMessage = string.Empty;
+    }
+
     partial void OnIsBusyChanged(bool value)
     {
         LoginCommand.NotifyCanExecuteChanged();
