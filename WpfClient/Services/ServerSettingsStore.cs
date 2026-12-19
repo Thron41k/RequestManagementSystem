@@ -8,7 +8,7 @@ namespace RequestManagement.WpfClient.Services;
 /// </summary>
 public sealed class ServerSettingsStore
 {
-    private const string DefaultAddress = $"http://{Vars.Server}:{Vars.Port}";
+    private static readonly string DefaultAddress = $"http://{Vars.Server}:{Vars.Port}";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
