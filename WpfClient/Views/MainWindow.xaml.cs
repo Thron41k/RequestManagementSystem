@@ -62,8 +62,22 @@ public partial class MainWindow : Window
 
     private void OnLoginSucceeded(object? sender, LoginSucceededEventArgs e)
     {
-        SaveCredentialsIfRequested(e);
-        PasswordInput.Clear();
+        try
+        {
+            SaveCredentialsIfRequested(e);
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                $"Не удалось сохранить данные быстрого входа. Авторизация продолжится без сохранения профиля.\\n{exception.Message}",
+                "Ошибка сохранения",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+        finally
+        {
+            PasswordInput.Clear();
+        }
     }
 
     private void SaveCredentialsIfRequested(LoginSucceededEventArgs credentials)
