@@ -2,16 +2,16 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Настройки сервера"
-        Width="520" Height="380"
-        MinWidth="520" MinHeight="380"
+        Width="520" Height="440"
+        MinWidth="520" MinHeight="440"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
         ShowInTaskbar="False"
         Background="#FFF3F5F7">
-    <Grid Margin="20">
+    <Grid Margin="18">
         <Border Background="White"
                 CornerRadius="10"
-                Padding="26"
+                Padding="24"
                 BorderBrush="#FFE1E6EA"
                 BorderThickness="1">
             <Grid>
@@ -20,7 +20,6 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
@@ -50,7 +49,7 @@
                          VerticalContentAlignment="Center"
                          ToolTip="Введите IP-адрес или имя сервера"/>
 
-                <StackPanel Grid.Row="3" Margin="0,10,0,0">
+                <StackPanel Grid.Row="3" Margin="0,12,0,0">
                     <TextBlock Text="Например: 192.168.1.176"
                                FontSize="12"
                                Foreground="#65727D"/>
@@ -66,13 +65,13 @@
                                Margin="0,8,0,0"/>
                 </StackPanel>
 
-                <StackPanel Grid.Row="5"
+                <StackPanel Grid.Row="4"
                             Orientation="Horizontal"
                             HorizontalAlignment="Right"
-                            Margin="0,18,0,0">
+                            Margin="0,24,0,4">
                     <Button Content="Отмена"
                             Width="100"
-                            Height="38"
+                            Height="40"
                             Margin="0,0,10,0"
                             FontSize="13"
                             Foreground="#37474F"
@@ -83,7 +82,7 @@
                             IsCancel="True"/>
                     <Button Content="Сохранить"
                             Width="120"
-                            Height="38"
+                            Height="40"
                             FontSize="13"
                             FontWeight="SemiBold"
                             Foreground="White"
