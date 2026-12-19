@@ -1,0 +1,99 @@
+<Window x:Class="RequestManagement.WpfClient.Views.PinCodeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PIN-код"
+        Width="380" Height="290"
+        MinWidth="380"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Background="White">
+    <Grid Margin="22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Name="HeadingText"
+                   Grid.Row="0"
+                   Text="Введите PIN-код"
+                   FontSize="18"
+                   FontWeight="SemiBold"
+                   Foreground="#263238"/>
+
+        <TextBlock x:Name="DescriptionText"
+                   Grid.Row="1"
+                   Text="PIN-код нужен для доступа к сохранённым данным входа."
+                   Foreground="#65727D"
+                   TextWrapping="Wrap"
+                   Margin="0,6,0,14"/>
+
+        <StackPanel x:Name="AccountNamePanel"
+                    Grid.Row="2"
+                    Visibility="Collapsed"
+                    Margin="0,0,0,12">
+            <TextBlock Text="Название учётной записи"
+                       Margin="0,0,0,5"
+                       Foreground="#263238"/>
+            <TextBox x:Name="AccountNameInput"
+                     Height="34"
+                     MaxLength="50"
+                     FontSize="14"/>
+        </StackPanel>
+
+        <PasswordBox x:Name="PinInput"
+                     Grid.Row="3"
+                     Height="36"
+                     MaxLength="12"
+                     FontSize="17"
+                     PasswordChar="●"
+                     InputMethod.IsInputMethodEnabled="False"
+                     PreviewTextInput="PinInput_OnPreviewTextInput"/>
+
+        <StackPanel x:Name="ConfirmationPanel"
+                    Grid.Row="4"
+                    Visibility="Collapsed"
+                    Margin="0,12,0,0">
+            <TextBlock Text="Повторите PIN-код"
+                       Margin="0,0,0,5"
+                       Foreground="#263238"/>
+            <PasswordBox x:Name="ConfirmationInput"
+                         Height="36"
+                         MaxLength="12"
+                         FontSize="17"
+                         PasswordChar="●"
+                         InputMethod.IsInputMethodEnabled="False"
+                         PreviewTextInput="PinInput_OnPreviewTextInput"/>
+        </StackPanel>
+
+        <TextBlock x:Name="ErrorText"
+                   Grid.Row="5"
+                   Foreground="#C62828"
+                   FontSize="12"
+                   TextWrapping="Wrap"
+                   Margin="0,8,0,4"/>
+
+        <StackPanel Grid.Row="6"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Margin="0,14,0,2">
+            <Button Content="Отмена"
+                    Width="90"
+                    MinHeight="38"
+                    Margin="0,0,8,0"
+                    IsCancel="True"
+                    Padding="8,5"/>
+            <Button Content="Продолжить"
+                    Width="110"
+                    MinHeight="38"
+                    Padding="8,5"
+                    IsDefault="True"
+                    Click="ContinueButton_OnClick"/>
+        </StackPanel>
+    </Grid>
+</Window>

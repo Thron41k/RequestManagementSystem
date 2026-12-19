@@ -1,6 +1,6 @@
-using System.Windows;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Windows;
 using Grpc.Net.ClientFactory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,6 +38,7 @@ public partial class App : Application
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(configuration);
         services.AddSingleton(serverSettingsStore);
+        services.AddSingleton<SavedCredentialsStore>();
         services.AddLogging(logging => logging.AddDebug());
 
         var updateHttpClient = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
@@ -158,7 +159,7 @@ public partial class App : Application
             progressWindow = null;
 
             Services.GetRequiredService<UpdateInstaller>()
-                .StartAndExitAfterUpdate(packagePath);
+                .StartAndExitAfterUpdate(packagePath, update.LatestVersion);
 
             Shutdown();
         }

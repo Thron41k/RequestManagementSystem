@@ -15,34 +15,39 @@ namespace RequestManagement.WpfClient;
 
 public class ServiceConfigurator
 {
-    public static IServiceProvider ConfigureServices()
+    public static IServiceProvider ConfigureServices(ServerSettingsStore serverSettingsStore)
     {
+        ArgumentNullException.ThrowIfNull(serverSettingsStore);
+
+        var serverAddress = new Uri(serverSettingsStore.LoadAddress());
         var serviceCollection = new ServiceCollection();
 
         serviceCollection.AddMessageHandlers();
 
         // gRPC клиенты
-        serviceCollection.AddGrpcClient<AuthService.AuthServiceClient>(o => {o.Address = new Uri($"https://{Vars.Server}:{Vars.Port}"); });
-        serviceCollection.AddGrpcClient<UserManagementService.UserManagementServiceClient>(o => { o.Address = new Uri($"https://{Vars.Server}:{Vars.Port}"); });
-        serviceCollection.AddGrpcClient<NomenclatureService.NomenclatureServiceClient>(o => {o.Address = new Uri($"https://{Vars.Server}:{Vars.Port}"); });
-        serviceCollection.AddGrpcClient<StockService.StockServiceClient>(o => { o.Address = new Uri($"https://{Vars.Server}:{Vars.Port}"); });
-        serviceCollection.AddGrpcClient<ExpenseService.ExpenseServiceClient>(o => { o.Address = new Uri($"https://{Vars.Server}:{Vars.Port}"); });
-        serviceCollection.AddGrpcClient<IncomingService.IncomingServiceClient>(o => { o.Address = new Uri($"https://{Vars.Server}:{Vars.Port}"); });
-        serviceCollection.AddGrpcClient<WarehouseService.WarehouseServiceClient>(o => { o.Address = new Uri($"https://{Vars.Server}:{Vars.Port}"); });
-        serviceCollection.AddGrpcClient<CommissionsService.CommissionsServiceClient>(o => { o.Address = new Uri($"https://{Vars.Server}:{Vars.Port}"); });
-        serviceCollection.AddGrpcClient<NomenclatureAnalogService.NomenclatureAnalogServiceClient>(o => { o.Address = new Uri($"https://{Vars.Server}:{Vars.Port}"); });
-        serviceCollection.AddGrpcClient<EquipmentService.EquipmentServiceClient>(o => { o.Address = new Uri($"https://{Vars.Server}:{Vars.Port}"); });
-        serviceCollection.AddGrpcClient<DriverService.DriverServiceClient>(o => { o.Address = new Uri($"https://{Vars.Server}:{Vars.Port}"); });
-        serviceCollection.AddGrpcClient<DefectService.DefectServiceClient>(o => { o.Address = new Uri($"https://{Vars.Server}:{Vars.Port}"); });
-        serviceCollection.AddGrpcClient<DefectGroupService.DefectGroupServiceClient>(o => { o.Address = new Uri($"https://{Vars.Server}:{Vars.Port}"); });
-        serviceCollection.AddGrpcClient<EquipmentGroupService.EquipmentGroupServiceClient>(o => { o.Address = new Uri($"https://{Vars.Server}:{Vars.Port}"); });
-        serviceCollection.AddGrpcClient<SparePartsOwnershipService.SparePartsOwnershipServiceClient>(o => { o.Address = new Uri($"https://{Vars.Server}:{Vars.Port}"); });
-        serviceCollection.AddGrpcClient<MaterialsInUseService.MaterialsInUseServiceClient>(o => { o.Address = new Uri($"https://{Vars.Server}:{Vars.Port}"); });
-        serviceCollection.AddGrpcClient<ReasonsForWritingOffMaterialsFromOperationService.ReasonsForWritingOffMaterialsFromOperationServiceClient>(o => { o.Address = new Uri($"https://{Vars.Server}:{Vars.Port}"); });
+        serviceCollection.AddGrpcClient<AuthService.AuthServiceClient>(o => {o.Address = serverAddress; });
+        serviceCollection.AddGrpcClient<UserManagementService.UserManagementServiceClient>(o => { o.Address = serverAddress; });
+        serviceCollection.AddGrpcClient<NomenclatureService.NomenclatureServiceClient>(o => {o.Address = serverAddress; });
+        serviceCollection.AddGrpcClient<StockService.StockServiceClient>(o => { o.Address = serverAddress; });
+        serviceCollection.AddGrpcClient<ExpenseService.ExpenseServiceClient>(o => { o.Address = serverAddress; });
+        serviceCollection.AddGrpcClient<IncomingService.IncomingServiceClient>(o => { o.Address = serverAddress; });
+        serviceCollection.AddGrpcClient<WarehouseService.WarehouseServiceClient>(o => { o.Address = serverAddress; });
+        serviceCollection.AddGrpcClient<CommissionsService.CommissionsServiceClient>(o => { o.Address = serverAddress; });
+        serviceCollection.AddGrpcClient<NomenclatureAnalogService.NomenclatureAnalogServiceClient>(o => { o.Address = serverAddress; });
+        serviceCollection.AddGrpcClient<EquipmentService.EquipmentServiceClient>(o => { o.Address = serverAddress; });
+        serviceCollection.AddGrpcClient<DriverService.DriverServiceClient>(o => { o.Address = serverAddress; });
+        serviceCollection.AddGrpcClient<DefectService.DefectServiceClient>(o => { o.Address = serverAddress; });
+        serviceCollection.AddGrpcClient<DefectGroupService.DefectGroupServiceClient>(o => { o.Address = serverAddress; });
+        serviceCollection.AddGrpcClient<EquipmentGroupService.EquipmentGroupServiceClient>(o => { o.Address = serverAddress; });
+        serviceCollection.AddGrpcClient<SparePartsOwnershipService.SparePartsOwnershipServiceClient>(o => { o.Address = serverAddress; });
+        serviceCollection.AddGrpcClient<MaterialsInUseService.MaterialsInUseServiceClient>(o => { o.Address = serverAddress; });
+        serviceCollection.AddGrpcClient<ReasonsForWritingOffMaterialsFromOperationService.ReasonsForWritingOffMaterialsFromOperationServiceClient>(o => { o.Address = serverAddress; });
 
         // Сервисы и ViewModel'ы
         serviceCollection.AddSingleton<IPrinterService, PrinterService>();
         serviceCollection.AddSingleton<AuthTokenStore>();
+        serviceCollection.AddSingleton(serverSettingsStore);
+        serviceCollection.AddSingleton<SavedCredentialsStore>();
         serviceCollection.AddScoped<IUserManagementService, GrpcUserManagementService>();
         serviceCollection.AddSingleton<IGrpcClientFactory, GrpcClientFactory>();
         serviceCollection.AddSingleton<IExcelReaderService, ExcelReaderService>();

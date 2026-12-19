@@ -2,6 +2,7 @@
 
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
+using RequestManagement.WpfClient.Services;
 using RequestManagement.WpfClient.ViewModels;
 using RequestManagement.WpfClient.Views;
 
@@ -13,10 +14,12 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
-        ServiceProvider = ServiceConfigurator.ConfigureServices();
+        var serverSettingsStore = new ServerSettingsStore();
+        ServiceProvider = ServiceConfigurator.ConfigureServices(serverSettingsStore);
         ServiceProvider.ConfigureMessageHandlers();
         var viewModel = ServiceProvider.GetRequiredService<LoginViewModel>();
-        var mainWindow = new MainWindow(viewModel);
+        var savedCredentialsStore = ServiceProvider.GetRequiredService<SavedCredentialsStore>();
+        var mainWindow = new MainWindow(viewModel, savedCredentialsStore, serverSettingsStore);
         mainWindow.Show();
     }
 }
