@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using RequestManagement.WpfClient.Services;
 
 namespace RequestManagement.WpfClient.Views;
@@ -52,6 +53,22 @@ public partial class SavedAccountsWindow : Window
 
     private void AccountList_OnSelectionChanged(object sender, SelectionChangedEventArgs e) =>
         UpdateButtons();
+
+    private void AccountList_OnMouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left ||
+            e.ClickCount != 2 ||
+            SelectedAccount is null ||
+            ItemsControl.ContainerFromElement(AccountList, e.OriginalSource as DependencyObject)
+                is not ListBoxItem)
+        {
+            return;
+        }
+
+        // Повторно используем тот же сценарий, что и кнопка «Использовать»:
+        // подтверждение PIN и расшифровка выбранного профиля.
+        UseButton_OnClick(sender, e);
+    }
 
     private void UpdateButtons()
     {
