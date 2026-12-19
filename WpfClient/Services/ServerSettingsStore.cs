@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Text.Json;
 
@@ -8,7 +9,8 @@ namespace RequestManagement.WpfClient.Services;
 /// </summary>
 public sealed class ServerSettingsStore
 {
-    private static readonly string DefaultAddress = $"http://{Vars.Server}:{Vars.Port}";
+    private const string DefaultAddress = "https://fuelcontrol.sytes.net:5443";
+    private const string LegacyDefaultAddress = "http://192.168.1.176:5000";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -48,9 +50,21 @@ public sealed class ServerSettingsStore
             var settings = JsonSerializer.Deserialize<SettingsDocument>(stream, JsonOptions);
             var address = settings?.Server?.Address;
 
-            return TryNormalizeAddress(address, out var normalized, out _)
-                ? normalized
-                : DefaultAddress;
+            if (!TryNormalizeAddress(address, out var normalized, out _))
+            {
+                return DefaultAddress;
+            }
+
+            if (string.Equals(
+                    normalized,
+                    LegacyDefaultAddress,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                SaveAddress(DefaultAddress);
+                return DefaultAddress;
+            }
+
+            return normalized;
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or JsonException)
@@ -119,7 +133,7 @@ public sealed class ServerSettingsStore
             uri.AbsolutePath != "/")
         {
             error =
-                "Укажите корректный адрес сервера. Например: http://192.168.1.176:5000.";
+                "Укажите корректный адрес сервера. Например: https://fuelcontrol.sytes.net:5443.";
             return false;
         }
 
