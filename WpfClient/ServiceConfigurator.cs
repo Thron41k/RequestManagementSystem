@@ -43,6 +43,7 @@ public class ServiceConfigurator
         // Сервисы и ViewModel'ы
         serviceCollection.AddSingleton<IPrinterService, PrinterService>();
         serviceCollection.AddSingleton<AuthTokenStore>();
+        serviceCollection.AddSingleton<SavedCredentialsStore>();
         serviceCollection.AddScoped<IUserManagementService, GrpcUserManagementService>();
         serviceCollection.AddSingleton<IGrpcClientFactory, GrpcClientFactory>();
         serviceCollection.AddSingleton<IExcelReaderService, ExcelReaderService>();
