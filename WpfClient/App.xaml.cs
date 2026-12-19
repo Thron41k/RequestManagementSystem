@@ -14,11 +14,12 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
-        ServiceProvider = ServiceConfigurator.ConfigureServices();
+        var serverSettingsStore = new ServerSettingsStore();
+        ServiceProvider = ServiceConfigurator.ConfigureServices(serverSettingsStore);
         ServiceProvider.ConfigureMessageHandlers();
         var viewModel = ServiceProvider.GetRequiredService<LoginViewModel>();
         var savedCredentialsStore = ServiceProvider.GetRequiredService<SavedCredentialsStore>();
-        var mainWindow = new MainWindow(viewModel, savedCredentialsStore);
+        var mainWindow = new MainWindow(viewModel, savedCredentialsStore, serverSettingsStore);
         mainWindow.Show();
     }
 }

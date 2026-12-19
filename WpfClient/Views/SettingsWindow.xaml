@@ -1,0 +1,81 @@
+<Window x:Class="RequestManagement.WpfClient.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Настройки сервера"
+        Width="500" Height="300"
+        MinWidth="460" MinHeight="280"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Background="#FFF3F5F7">
+    <Grid Margin="24">
+        <Border Background="White"
+                CornerRadius="10"
+                Padding="24"
+                BorderBrush="#FFE1E6EA"
+                BorderThickness="1">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Margin="0,0,0,20">
+                    <TextBlock Text="Настройки сервера"
+                               FontSize="22"
+                               FontWeight="SemiBold"
+                               Foreground="#263238"/>
+                    <TextBlock Text="Параметры подключения основного приложения"
+                               FontSize="13"
+                               Foreground="#65727D"
+                               Margin="0,5,0,0"/>
+                </StackPanel>
+
+                <TextBlock Grid.Row="1"
+                           Text="Сервер"
+                           FontSize="14"
+                           FontWeight="SemiBold"
+                           Foreground="#263238"
+                           Margin="0,0,0,8"/>
+
+                <TextBox Grid.Row="2"
+                         Text="{Binding ServerHost, UpdateSourceTrigger=PropertyChanged}"
+                         FontSize="14"
+                         MinHeight="48"
+                         Padding="10,7"
+                         VerticalContentAlignment="Center"
+                         ToolTip="Введите IP-адрес или имя сервера"/>
+
+                <StackPanel Grid.Row="3" Margin="0,10,0,0">
+                    <TextBlock Text="Например: 192.168.1.176"
+                               FontSize="12"
+                               Foreground="#65727D"/>
+                    <TextBlock Text="{Binding ErrorMessage}"
+                               FontSize="12"
+                               Foreground="#C62828"
+                               TextWrapping="Wrap"
+                               Margin="0,8,0,0"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="4"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right"
+                            Margin="0,16,0,0">
+                    <Button Content="Отмена"
+                            Width="100"
+                            Height="34"
+                            Margin="0,0,8,0"
+                            IsCancel="True"/>
+                    <Button Content="Сохранить"
+                            Width="120"
+                            Height="34"
+                            IsDefault="True"
+                            Command="{Binding SaveCommand}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

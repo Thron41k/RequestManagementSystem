@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using RequestManagement.WpfClient.Services;
 using RequestManagement.WpfClient.ViewModels;
@@ -8,13 +9,18 @@ public partial class MainWindow : Window
 {
     private readonly LoginViewModel _viewModel;
     private readonly SavedCredentialsStore _savedCredentialsStore;
+    private readonly ServerSettingsStore _serverSettingsStore;
 
-    public MainWindow(LoginViewModel viewModel, SavedCredentialsStore savedCredentialsStore)
+    public MainWindow(
+        LoginViewModel viewModel,
+        SavedCredentialsStore savedCredentialsStore,
+        ServerSettingsStore serverSettingsStore)
     {
         InitializeComponent();
 
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _savedCredentialsStore = savedCredentialsStore ?? throw new ArgumentNullException(nameof(savedCredentialsStore));
+        _serverSettingsStore = serverSettingsStore ?? throw new ArgumentNullException(nameof(serverSettingsStore));
 
         DataContext = _viewModel;
         _viewModel.LoginSucceeded += OnLoginSucceeded;
@@ -28,6 +34,59 @@ public partial class MainWindow : Window
     private void PasswordInput_OnPasswordChanged(object sender, RoutedEventArgs e)
     {
         _viewModel.Password = PasswordInput.Password;
+    }
+
+    private void OpenSettingsWindow_OnClick(object sender, RoutedEventArgs e)
+    {
+        var settingsViewModel = new ServerSettingsViewModel(_serverSettingsStore);
+        var settingsWindow = new SettingsWindow(settingsViewModel)
+        {
+            Owner = this
+        };
+
+        if (settingsWindow.ShowDialog() != true)
+        {
+            return;
+        }
+
+        var restart = MessageBox.Show(
+            "Адрес сервера сохранён. Чтобы подключиться к новому серверу, необходимо перезапустить приложение.\n\nПерезапустить сейчас?",
+            "Настройки сохранены",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Information);
+
+        if (restart != MessageBoxResult.Yes)
+        {
+            MessageBox.Show(
+                "Новый адрес будет применён после перезапуска. До этого приложение продолжит использовать прежний адрес сервера.",
+                "Требуется перезапуск",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            var executablePath = Environment.ProcessPath
+                ?? throw new InvalidOperationException("Не удалось определить путь к приложению.");
+
+            _ = Process.Start(new ProcessStartInfo
+            {
+                FileName = executablePath,
+                WorkingDirectory = AppContext.BaseDirectory,
+                UseShellExecute = true
+            }) ?? throw new InvalidOperationException("Не удалось запустить приложение повторно.");
+
+            Application.Current.Shutdown();
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                $"Настройки сохранены, но не удалось перезапустить приложение.\n{exception.Message}\n\nЗакройте и запустите программу вручную, чтобы применить новый адрес сервера.",
+                "Ошибка перезапуска",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
     }
 
     private void QuickLoginButton_OnClick(object sender, RoutedEventArgs e)
@@ -69,7 +128,7 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             MessageBox.Show(
-                $"Не удалось сохранить данные быстрого входа. Авторизация продолжится без сохранения профиля.\\n{exception.Message}",
+                $"Не удалось сохранить данные быстрого входа. Авторизация продолжится без сохранения профиля.\n{exception.Message}",
                 "Ошибка сохранения",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
