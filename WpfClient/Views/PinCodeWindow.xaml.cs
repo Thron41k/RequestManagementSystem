@@ -30,14 +30,14 @@ public partial class PinCodeWindow : Window
                 $"Укажите название профиля и создайте отдельный PIN из {SavedCredentialsStore.MinimumPinLength}–{SavedCredentialsStore.MaximumPinLength} цифр.";
             AccountNamePanel.Visibility = Visibility.Visible;
             ConfirmationPanel.Visibility = Visibility.Visible;
-            Height = 370;
+            Height = 410;
         }
         else
         {
             Title = "Проверка PIN-кода";
             HeadingText.Text = "Введите PIN-код";
             DescriptionText.Text = "PIN-код разблокирует выбранную учётную запись.";
-            Height = 260;
+            Height = 290;
         }
 
         Loaded += (_, _) =>
