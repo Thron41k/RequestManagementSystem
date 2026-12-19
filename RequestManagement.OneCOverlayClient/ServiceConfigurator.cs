@@ -26,7 +26,7 @@ public class ServiceConfigurator
                 GrpcWebMode = GrpcWebMode.GrpcWeb
             };
 
-            var channel = GrpcChannel.ForAddress($"http://{Vars.Server}:5001", new GrpcChannelOptions
+            var channel = GrpcChannel.ForAddress($"https://{Vars.Server}:5444", new GrpcChannelOptions
             {
                 HttpHandler = grpcWebHandler,
                 HttpVersion = HttpVersion.Version11,
@@ -43,7 +43,7 @@ public class ServiceConfigurator
                 GrpcWebMode = GrpcWebMode.GrpcWeb
             };
 
-            var channel = GrpcChannel.ForAddress($"http://{Vars.Server}:5001", new GrpcChannelOptions
+            var channel = GrpcChannel.ForAddress($"https://{Vars.Server}:5444", new GrpcChannelOptions
             {
                 HttpHandler = grpcWebHandler,
                 HttpVersion = HttpVersion.Version11,
@@ -60,7 +60,7 @@ public class ServiceConfigurator
                 GrpcWebMode = GrpcWebMode.GrpcWeb
             };
 
-            var channel = GrpcChannel.ForAddress($"http://{Vars.Server}:5001", new GrpcChannelOptions
+            var channel = GrpcChannel.ForAddress($"https://{Vars.Server}:5444", new GrpcChannelOptions
             {
                 HttpHandler = grpcWebHandler,
                 HttpVersion = HttpVersion.Version11,

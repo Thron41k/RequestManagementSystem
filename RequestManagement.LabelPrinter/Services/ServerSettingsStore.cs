@@ -10,7 +10,8 @@ namespace RequestManagement.LabelPrinter.Services;
 /// </summary>
 public sealed class ServerSettingsStore
 {
-    private const string BuiltInDefaultAddress = "http://192.168.1.176:5000";
+    private const string BuiltInDefaultAddress = "https://fuelcontrol.sytes.net:5443";
+    private const string LegacyDefaultAddress = "http://192.168.1.176:5000";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -66,9 +67,22 @@ public sealed class ServerSettingsStore
             var settings = JsonSerializer.Deserialize<SettingsDocument>(stream, JsonOptions);
             var configuredAddress = settings?.Server?.Address;
 
-            return TryNormalizeAddress(configuredAddress, out var normalized, out _)
-                ? normalized
-                : _defaultAddress;
+            if (!TryNormalizeAddress(configuredAddress, out var normalized, out _))
+            {
+                return _defaultAddress;
+            }
+
+            // Migrate the previous built-in endpoint automatically.
+            if (string.Equals(
+                    normalized,
+                    LegacyDefaultAddress,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                SaveAddress(_defaultAddress);
+                return _defaultAddress;
+            }
+
+            return normalized;
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or JsonException)
@@ -138,7 +152,7 @@ public sealed class ServerSettingsStore
         {
             error =
                 "Укажите адрес в формате http://сервер:порт или https://сервер:порт. " +
-                "Например: http://192.168.1.176:5000.";
+                "Например: https://fuelcontrol.sytes.net:5443.";
             return false;
         }
 

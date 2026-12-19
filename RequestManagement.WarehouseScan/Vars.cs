@@ -1,7 +1,7 @@
-﻿namespace RequestManagement.WarehouseScan;
+namespace RequestManagement.WarehouseScan;
 
 public static class Vars
 {
-    public const string Server = "188.168.21.114";
+    public const string Server = "fuelcontrol.sytes.net";
     public const int SearchDelay = 500;
 }
