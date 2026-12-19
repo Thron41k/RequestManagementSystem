@@ -50,7 +50,7 @@ public partial class MainWindow : Window
         }
 
         var restart = MessageBox.Show(
-            "Адрес сервера сохранён. Чтобы подключиться к новому серверу, необходимо перезапустить приложение.\\n\\nПерезапустить сейчас?",
+            "Адрес сервера сохранён. Чтобы подключиться к новому серверу, необходимо перезапустить приложение.\n\nПерезапустить сейчас?",
             "Настройки сохранены",
             MessageBoxButton.YesNo,
             MessageBoxImage.Information);
@@ -82,7 +82,7 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             MessageBox.Show(
-                $"Настройки сохранены, но не удалось перезапустить приложение.\\n{exception.Message}\\n\\nЗакройте и запустите программу вручную, чтобы применить новый адрес сервера.",
+                $"Настройки сохранены, но не удалось перезапустить приложение.\n{exception.Message}\n\nЗакройте и запустите программу вручную, чтобы применить новый адрес сервера.",
                 "Ошибка перезапуска",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
@@ -128,7 +128,7 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             MessageBox.Show(
-                $"Не удалось сохранить данные быстрого входа. Авторизация продолжится без сохранения профиля.\\n{exception.Message}",
+                $"Не удалось сохранить данные быстрого входа. Авторизация продолжится без сохранения профиля.\n{exception.Message}",
                 "Ошибка сохранения",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
