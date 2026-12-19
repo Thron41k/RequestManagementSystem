@@ -51,36 +51,27 @@ if (hasTlsCertificatePath != hasTlsCertificatePassword)
         "Both TLS certificate path and password must be configured.");
 }
 
+if (!hasTlsCertificatePath || !hasTlsCertificatePassword)
+{
+    throw new InvalidOperationException(
+        "TLS certificate path and password must be configured. Plain HTTP endpoints are disabled.");
+}
+
 builder.WebHost.ConfigureKestrel(options =>
 {
-    // Temporary HTTP endpoints for existing clients during migration.
-    options.ListenAnyIP(5000, listenOptions =>
+    // Native gRPC: HTTP/2 over TLS.
+    options.ListenAnyIP(5443, listenOptions =>
     {
         listenOptions.Protocols = HttpProtocols.Http2;
+        listenOptions.UseHttps(tlsCertificatePath!, tlsCertificatePassword!);
     });
 
-    options.ListenAnyIP(5001, listenOptions =>
+    // gRPC-Web: HTTP/1.1 over TLS.
+    options.ListenAnyIP(5444, listenOptions =>
     {
         listenOptions.Protocols = HttpProtocols.Http1;
+        listenOptions.UseHttps(tlsCertificatePath!, tlsCertificatePassword!);
     });
-
-    // Enable TLS endpoints when a certificate is configured.
-    if (hasTlsCertificatePath)
-    {
-        // Native gRPC: HTTP/2 over TLS.
-        options.ListenAnyIP(5443, listenOptions =>
-        {
-            listenOptions.Protocols = HttpProtocols.Http2;
-            listenOptions.UseHttps(tlsCertificatePath!, tlsCertificatePassword!);
-        });
-
-        // gRPC-Web: HTTP/1.1 over TLS.
-        options.ListenAnyIP(5444, listenOptions =>
-        {
-            listenOptions.Protocols = HttpProtocols.Http1;
-            listenOptions.UseHttps(tlsCertificatePath!, tlsCertificatePassword!);
-        });
-    }
 });
 
 var key = Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"] ?? throw new InvalidOperationException());
@@ -112,42 +103,42 @@ app.UseGrpcWeb(new GrpcWebOptions { DefaultEnabled = true });
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapGrpcService<RequestManagement.Server.Controllers.NomenclatureController>().EnableGrpcWeb().RequireHost("*:5001", "*:5444");
-app.MapGrpcService<RequestManagement.Server.Controllers.NomenclatureController>().RequireHost("*:5000", "*:5443");
-app.MapGrpcService<RequestManagement.Server.Controllers.StockController>().EnableGrpcWeb().RequireHost("*:5001", "*:5444");
-app.MapGrpcService<RequestManagement.Server.Controllers.StockController>().RequireHost("*:5000", "*:5443");
-app.MapGrpcService<RequestManagement.Server.Controllers.AuthController>().EnableGrpcWeb().RequireHost("*:5001", "*:5444");
-app.MapGrpcService<RequestManagement.Server.Controllers.AuthController>().RequireHost("*:5000", "*:5443");
+app.MapGrpcService<RequestManagement.Server.Controllers.NomenclatureController>().EnableGrpcWeb().RequireHost("*:5444");
+app.MapGrpcService<RequestManagement.Server.Controllers.NomenclatureController>().RequireHost("*:5443");
+app.MapGrpcService<RequestManagement.Server.Controllers.StockController>().EnableGrpcWeb().RequireHost("*:5444");
+app.MapGrpcService<RequestManagement.Server.Controllers.StockController>().RequireHost("*:5443");
+app.MapGrpcService<RequestManagement.Server.Controllers.AuthController>().EnableGrpcWeb().RequireHost("*:5444");
+app.MapGrpcService<RequestManagement.Server.Controllers.AuthController>().RequireHost("*:5443");
 
 app.MapGrpcService<RequestManagement.Server.Controllers.UserManagementController>()
-    .EnableGrpcWeb().RequireHost("*:5001", "*:5444").RequireAuthorization();
+    .EnableGrpcWeb().RequireHost("*:5444").RequireAuthorization();
 app.MapGrpcService<RequestManagement.Server.Controllers.UserManagementController>()
-    .RequireHost("*:5000", "*:5443").RequireAuthorization();
-app.MapGrpcService<RequestManagement.Server.Controllers.ExpenseController>().EnableGrpcWeb().RequireHost("*:5001", "*:5444");
-app.MapGrpcService<RequestManagement.Server.Controllers.ExpenseController>().RequireHost("*:5000", "*:5443");
-app.MapGrpcService<RequestManagement.Server.Controllers.IncomingController>().EnableGrpcWeb().RequireHost("*:5001", "*:5444");
-app.MapGrpcService<RequestManagement.Server.Controllers.IncomingController>().RequireHost("*:5000", "*:5443");
-app.MapGrpcService<RequestManagement.Server.Controllers.WarehouseController>().EnableGrpcWeb().RequireHost("*:5001", "*:5444");
-app.MapGrpcService<RequestManagement.Server.Controllers.WarehouseController>().RequireHost("*:5000", "*:5443");
-app.MapGrpcService<RequestManagement.Server.Controllers.CommissionsController>().EnableGrpcWeb().RequireHost("*:5001", "*:5444");
-app.MapGrpcService<RequestManagement.Server.Controllers.CommissionsController>().RequireHost("*:5000", "*:5443");
-app.MapGrpcService<RequestManagement.Server.Controllers.NomenclatureAnalogController>().EnableGrpcWeb().RequireHost("*:5001", "*:5444");
-app.MapGrpcService<RequestManagement.Server.Controllers.NomenclatureAnalogController>().RequireHost("*:5000", "*:5443");
-app.MapGrpcService<RequestManagement.Server.Controllers.EquipmentController>().EnableGrpcWeb().RequireHost("*:5001", "*:5444");
-app.MapGrpcService<RequestManagement.Server.Controllers.EquipmentController>().RequireHost("*:5000", "*:5443");
-app.MapGrpcService<RequestManagement.Server.Controllers.DriverController>().EnableGrpcWeb().RequireHost("*:5001", "*:5444");
-app.MapGrpcService<RequestManagement.Server.Controllers.DriverController>().RequireHost("*:5000", "*:5443");
-app.MapGrpcService<RequestManagement.Server.Controllers.DefectController>().EnableGrpcWeb().RequireHost("*:5001", "*:5444");
-app.MapGrpcService<RequestManagement.Server.Controllers.DefectController>().RequireHost("*:5000", "*:5443");
-app.MapGrpcService<RequestManagement.Server.Controllers.DefectGroupController>().EnableGrpcWeb().RequireHost("*:5001", "*:5444");
-app.MapGrpcService<RequestManagement.Server.Controllers.DefectGroupController>().RequireHost("*:5000", "*:5443");
-app.MapGrpcService<RequestManagement.Server.Controllers.EquipmentGroupController>().EnableGrpcWeb().RequireHost("*:5001", "*:5444");
-app.MapGrpcService<RequestManagement.Server.Controllers.EquipmentGroupController>().RequireHost("*:5000", "*:5443");
-app.MapGrpcService<RequestManagement.Server.Controllers.SparePartsOwnershipController>().EnableGrpcWeb().RequireHost("*:5001", "*:5444");
-app.MapGrpcService<RequestManagement.Server.Controllers.SparePartsOwnershipController>().RequireHost("*:5000", "*:5443");
-app.MapGrpcService<RequestManagement.Server.Controllers.MaterialsInUseController>().EnableGrpcWeb().RequireHost("*:5001", "*:5444");
-app.MapGrpcService<RequestManagement.Server.Controllers.MaterialsInUseController>().RequireHost("*:5000", "*:5443");
-app.MapGrpcService<RequestManagement.Server.Controllers.ReasonsForWritingOffMaterialsFromOperationController>().EnableGrpcWeb().RequireHost("*:5001", "*:5444");
-app.MapGrpcService<RequestManagement.Server.Controllers.ReasonsForWritingOffMaterialsFromOperationController>().RequireHost("*:5000", "*:5443");
+    .RequireHost("*:5443").RequireAuthorization();
+app.MapGrpcService<RequestManagement.Server.Controllers.ExpenseController>().EnableGrpcWeb().RequireHost("*:5444");
+app.MapGrpcService<RequestManagement.Server.Controllers.ExpenseController>().RequireHost("*:5443");
+app.MapGrpcService<RequestManagement.Server.Controllers.IncomingController>().EnableGrpcWeb().RequireHost("*:5444");
+app.MapGrpcService<RequestManagement.Server.Controllers.IncomingController>().RequireHost("*:5443");
+app.MapGrpcService<RequestManagement.Server.Controllers.WarehouseController>().EnableGrpcWeb().RequireHost("*:5444");
+app.MapGrpcService<RequestManagement.Server.Controllers.WarehouseController>().RequireHost("*:5443");
+app.MapGrpcService<RequestManagement.Server.Controllers.CommissionsController>().EnableGrpcWeb().RequireHost("*:5444");
+app.MapGrpcService<RequestManagement.Server.Controllers.CommissionsController>().RequireHost("*:5443");
+app.MapGrpcService<RequestManagement.Server.Controllers.NomenclatureAnalogController>().EnableGrpcWeb().RequireHost("*:5444");
+app.MapGrpcService<RequestManagement.Server.Controllers.NomenclatureAnalogController>().RequireHost("*:5443");
+app.MapGrpcService<RequestManagement.Server.Controllers.EquipmentController>().EnableGrpcWeb().RequireHost("*:5444");
+app.MapGrpcService<RequestManagement.Server.Controllers.EquipmentController>().RequireHost("*:5443");
+app.MapGrpcService<RequestManagement.Server.Controllers.DriverController>().EnableGrpcWeb().RequireHost("*:5444");
+app.MapGrpcService<RequestManagement.Server.Controllers.DriverController>().RequireHost("*:5443");
+app.MapGrpcService<RequestManagement.Server.Controllers.DefectController>().EnableGrpcWeb().RequireHost("*:5444");
+app.MapGrpcService<RequestManagement.Server.Controllers.DefectController>().RequireHost("*:5443");
+app.MapGrpcService<RequestManagement.Server.Controllers.DefectGroupController>().EnableGrpcWeb().RequireHost("*:5444");
+app.MapGrpcService<RequestManagement.Server.Controllers.DefectGroupController>().RequireHost("*:5443");
+app.MapGrpcService<RequestManagement.Server.Controllers.EquipmentGroupController>().EnableGrpcWeb().RequireHost("*:5444");
+app.MapGrpcService<RequestManagement.Server.Controllers.EquipmentGroupController>().RequireHost("*:5443");
+app.MapGrpcService<RequestManagement.Server.Controllers.SparePartsOwnershipController>().EnableGrpcWeb().RequireHost("*:5444");
+app.MapGrpcService<RequestManagement.Server.Controllers.SparePartsOwnershipController>().RequireHost("*:5443");
+app.MapGrpcService<RequestManagement.Server.Controllers.MaterialsInUseController>().EnableGrpcWeb().RequireHost("*:5444");
+app.MapGrpcService<RequestManagement.Server.Controllers.MaterialsInUseController>().RequireHost("*:5443");
+app.MapGrpcService<RequestManagement.Server.Controllers.ReasonsForWritingOffMaterialsFromOperationController>().EnableGrpcWeb().RequireHost("*:5444");
+app.MapGrpcService<RequestManagement.Server.Controllers.ReasonsForWritingOffMaterialsFromOperationController>().RequireHost("*:5443");
 
 app.Run();
