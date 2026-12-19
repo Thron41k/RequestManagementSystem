@@ -22,7 +22,7 @@
                    Foreground="#263238"/>
 
         <TextBlock Grid.Row="1"
-                   Text="Для каждой записи используется собственный PIN-код."
+                   Text="Дважды щёлкните по записи или выберите её и нажмите «Использовать». Для каждой записи используется собственный PIN-код."
                    Foreground="#65727D"
                    TextWrapping="Wrap"
                    Margin="0,6,0,12"/>
@@ -30,7 +30,8 @@
         <Grid Grid.Row="2">
             <ListBox x:Name="AccountList"
                      DisplayMemberPath="Name"
-                     SelectionChanged="AccountList_OnSelectionChanged"/>
+                     SelectionChanged="AccountList_OnSelectionChanged"
+                     MouseDoubleClick="AccountList_OnMouseDoubleClick"/>
             <TextBlock x:Name="EmptyText"
                        Text="Сохранённых учётных записей пока нет."
                        Foreground="#7A858E"
@@ -43,10 +44,11 @@
         <StackPanel Grid.Row="3"
                     Orientation="Horizontal"
                     HorizontalAlignment="Right"
-                    Margin="0,14,0,0">
+                    Margin="0,14,0,2">
             <Button x:Name="DeleteButton"
                     Content="Удалить"
                     Width="90"
+                    MinHeight="36"
                     Margin="0,0,8,0"
                     Padding="8,5"
                     Foreground="#A33A3A"
@@ -55,6 +57,7 @@
             <Button x:Name="UseButton"
                     Content="Использовать"
                     Width="110"
+                    MinHeight="36"
                     Margin="0,0,8,0"
                     Padding="8,5"
                     IsDefault="True"
@@ -62,6 +65,7 @@
                     Click="UseButton_OnClick"/>
             <Button Content="Отмена"
                     Width="80"
+                    MinHeight="36"
                     Padding="8,5"
                     IsCancel="True"/>
         </StackPanel>
