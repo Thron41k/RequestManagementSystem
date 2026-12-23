@@ -12,7 +12,8 @@ public partial class MainPage : ContentPage
     private readonly AuthTokenStore _tokenStore;
     private readonly IServiceProvider _serviceProvider;
     private int _isHandlingBarcode;
-    private bool _hasInitialized;
+    private bool _isPreparingPage;
+    private bool _isWarehousePickerOpen;
 
     public MainPage(
         MainViewModel viewModel,
@@ -39,44 +40,51 @@ public partial class MainPage : ContentPage
     {
         base.OnAppearing();
 
-        // A modal warehouse picker returns to this page. Do not reset the scan result
-        // or start another synchronization when that happens.
-        if (_hasInitialized)
+        // Returning from the modal picker must not clear the current scan result.
+        // Other appearances (for example after switching accounts) still initialize
+        // the scanner and synchronize the catalog.
+        if (_isWarehousePickerOpen || _isPreparingPage)
         {
             return;
         }
 
-        _hasInitialized = true;
-
-        var cameraPermission = await Permissions.CheckStatusAsync<Permissions.Camera>();
-        if (cameraPermission != PermissionStatus.Granted)
+        _isPreparingPage = true;
+        try
         {
-            cameraPermission = await Permissions.RequestAsync<Permissions.Camera>();
-        }
+            var cameraPermission = await Permissions.CheckStatusAsync<Permissions.Camera>();
+            if (cameraPermission != PermissionStatus.Granted)
+            {
+                cameraPermission = await Permissions.RequestAsync<Permissions.Camera>();
+            }
 
-        if (cameraPermission != PermissionStatus.Granted)
+            if (cameraPermission != PermissionStatus.Granted)
+            {
+                await DisplayAlertAsync(
+                    "Требуется доступ к камере",
+                    "Разрешите доступ к камере, чтобы сканировать QR-коды этикеток.",
+                    "Понятно");
+            }
+
+            // Load the local catalog first so the scanner can be used immediately.
+            // Network synchronization runs independently and cannot delay offline scanning.
+            await _viewModel.InitializeAsync();
+
+            if (cameraPermission == PermissionStatus.Granted)
+            {
+                _viewModel.RescanCommand.Execute(null);
+            }
+            else
+            {
+                _viewModel.IsDetecting = false;
+                _viewModel.ResultStatus = "Для сканирования разрешите приложению доступ к камере в настройках Android.";
+            }
+
+            _viewModel.SynchronizeCommand.Execute(null);
+        }
+        finally
         {
-            await DisplayAlertAsync(
-                "Требуется доступ к камере",
-                "Разрешите доступ к камере, чтобы сканировать QR-коды этикеток.",
-                "Понятно");
+            _isPreparingPage = false;
         }
-
-        // Load the local catalog first so the scanner can be used immediately.
-        // Network synchronization runs independently and cannot delay offline scanning.
-        await _viewModel.InitializeAsync();
-
-        if (cameraPermission == PermissionStatus.Granted)
-        {
-            _viewModel.RescanCommand.Execute(null);
-        }
-        else
-        {
-            _viewModel.IsDetecting = false;
-            _viewModel.ResultStatus = "Для сканирования разрешите приложению доступ к камере в настройках Android.";
-        }
-
-        _viewModel.SynchronizeCommand.Execute(null);
     }
 
     private async void OnSelectWarehouseClicked(object? sender, EventArgs e)
@@ -97,17 +105,22 @@ public partial class MainPage : ContentPage
             _viewModel.Warehouses,
             _viewModel.SelectedWarehouse);
 
+        _isWarehousePickerOpen = true;
+        LocalWarehouse? selectedWarehouse;
         try
         {
             await Navigation.PushModalAsync(picker);
+            selectedWarehouse = await picker.SelectionTask;
         }
         catch
         {
             _viewModel.IsDetecting = wasDetecting;
             throw;
         }
-
-        var selectedWarehouse = await picker.SelectionTask;
+        finally
+        {
+            _isWarehousePickerOpen = false;
+        }
         if (selectedWarehouse is not null &&
             selectedWarehouse.Id != _viewModel.SelectedWarehouse?.Id)
         {
