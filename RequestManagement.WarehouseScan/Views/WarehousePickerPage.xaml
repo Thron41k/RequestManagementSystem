@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="RequestManagement.WarehouseScan.Views.WarehousePickerPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:RequestManagement.WarehouseScan.ViewModels"
+    xmlns:models="clr-namespace:RequestManagement.WarehouseScan.Models"
+    x:DataType="vm:WarehousePickerViewModel"
+    Title="Выбор склада"
+    BackgroundColor="#F1F5F9">
+
+    <Grid Padding="16"
+          RowDefinitions="Auto,Auto,*,Auto"
+          RowSpacing="12">
+
+        <VerticalStackLayout Grid.Row="0" Spacing="4">
+            <Label Text="Выбор склада"
+                   FontSize="24"
+                   FontAttributes="Bold"
+                   TextColor="#0F172A"/>
+            <Label Text="Введите название или код склада."
+                   FontSize="14"
+                   TextColor="#64748B"/>
+        </VerticalStackLayout>
+
+        <SearchBar Grid.Row="1"
+                   Text="{Binding SearchText, Mode=TwoWay}"
+                   Placeholder="Поиск склада..."
+                   FontSize="16"
+                   HeightRequest="52"
+                   BackgroundColor="White"
+                   TextColor="#0F172A"
+                   PlaceholderColor="#64748B"
+                   CancelButtonColor="#1D4ED8"/>
+
+        <Grid Grid.Row="2"
+              RowDefinitions="Auto,*"
+              RowSpacing="8">
+            <Label Text="{Binding ResultsSummary}"
+                   FontSize="12"
+                   TextColor="#64748B"
+                   VerticalOptions="Center"/>
+
+            <CollectionView Grid.Row="1"
+                            ItemsSource="{Binding FilteredWarehouses}"
+                            SelectedItem="{Binding SelectedWarehouse, Mode=TwoWay}"
+                            SelectionMode="Single"
+                            ItemsLayout="VerticalList">
+
+                <CollectionView.EmptyView>
+                    <VerticalStackLayout Padding="24"
+                                         Spacing="8"
+                                         VerticalOptions="Center"
+                                         HorizontalOptions="Center">
+                        <Label Text="Склады не найдены"
+                               FontSize="17"
+                               FontAttributes="Bold"
+                               TextColor="#334155"
+                               HorizontalTextAlignment="Center"/>
+                        <Label Text="Проверьте название или код."
+                               FontSize="13"
+                               TextColor="#64748B"
+                               HorizontalTextAlignment="Center"/>
+                    </VerticalStackLayout>
+                </CollectionView.EmptyView>
+
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="models:LocalWarehouse">
+                        <Border Margin="0,3"
+                                Padding="14"
+                                BackgroundColor="White"
+                                Stroke="#E2E8F0"
+                                StrokeThickness="1"
+                                StrokeShape="RoundRectangle 12">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup Name="CommonStates">
+                                    <VisualState Name="Normal"/>
+                                    <VisualState Name="Selected">
+                                        <VisualState.Setters>
+                                            <Setter Property="BackgroundColor" Value="#DBEAFE"/>
+                                            <Setter Property="Stroke" Value="#1D4ED8"/>
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+
+                            <Grid ColumnDefinitions="*,Auto"
+                                  ColumnSpacing="12">
+                                <VerticalStackLayout Spacing="3">
+                                    <Label Text="{Binding Name}"
+                                           FontSize="15"
+                                           FontAttributes="Bold"
+                                           TextColor="#0F172A"
+                                           LineBreakMode="WordWrap"/>
+                                    <Label Text="{Binding Code, StringFormat='Код: {0}'}"
+                                           FontSize="12"
+                                           TextColor="#64748B"/>
+                                </VerticalStackLayout>
+                                <Label Grid.Column="1"
+                                       Text="›"
+                                       FontSize="24"
+                                       TextColor="#64748B"
+                                       VerticalOptions="Center"/>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </Grid>
+
+        <Grid Grid.Row="3"
+              ColumnDefinitions="*,*"
+              ColumnSpacing="10">
+            <Button Text="Отмена"
+                    Clicked="OnCancelClicked"
+                    BackgroundColor="#E2E8F0"
+                    TextColor="#334155"
+                    CornerRadius="10"
+                    HeightRequest="50"/>
+            <Button Grid.Column="1"
+                    Text="Выбрать"
+                    Clicked="OnAcceptClicked"
+                    IsEnabled="{Binding CanSelect}"
+                    BackgroundColor="#1D4ED8"
+                    TextColor="White"
+                    CornerRadius="10"
+                    HeightRequest="50"/>
+        </Grid>
+    </Grid>
+</ContentPage>
