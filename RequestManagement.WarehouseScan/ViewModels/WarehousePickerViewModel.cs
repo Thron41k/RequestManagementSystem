@@ -68,7 +68,7 @@ public partial class WarehousePickerViewModel : ObservableObject
 
         ResultsSummary = string.IsNullOrEmpty(query)
             ? $"Всего складов: {_allWarehouses.Count}"
-            : $"Найдено: {filtered.Count} из {_allWarehouses.Count}";
+            : $"Найдено: {filtered.Length} из {_allWarehouses.Count}";
     }
 
     private static bool Contains(string? source, string value) =>
