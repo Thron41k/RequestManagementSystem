@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Windows.Media;
 using RequestManagement.Common.Models;
+using RequestManagement.Common.Utilities;
 
 namespace RequestManagement.WpfClient.Models;
 
@@ -15,7 +16,7 @@ public class IncomingForPrint
         return new IncomingForPrint
         {
             Incoming = incoming,
-            QrCodeImage = qrGenerator(incoming.Stock.Nomenclature.Id.ToString())
+            QrCodeImage = qrGenerator(NomenclatureQrCode.CreatePayload(incoming.Stock.Nomenclature.Id))
         };
     }
 }
