@@ -124,13 +124,22 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="5">
                 <Button Content="Добавить" Command="{Binding AddNomenclatureCommand}" Margin="5"/>
                 <Button Content="Сохранить" Command="{Binding UpdateNomenclatureCommand}" Margin="5"/>
-                <Button Content="Удалить" Command="{Binding DeleteNomenclatureCommand}" Margin="5"/>
+                <Button Content="Удалить выбранные"
+                        Click="DeleteSelectedNomenclatures_Click"
+                        ToolTip="Выделите несколько строк. Для диапазона выберите первую строку, затем последнюю с зажатой клавишей Shift."
+                        Margin="5"/>
             </StackPanel>
         </Grid>
-        <DataGrid Grid.Row="2" 
-                  ItemsSource="{Binding NomenclatureViewSource.View}"  
-                  SelectedItem="{Binding SelectedNomenclature}" 
-                  AutoGenerateColumns="False" Margin="5" CanUserResizeRows="False" CanUserAddRows="False">
+        <DataGrid x:Name="NomenclatureDataGrid"
+                  Grid.Row="2"
+                  ItemsSource="{Binding NomenclatureViewSource.View}"
+                  SelectedItem="{Binding SelectedNomenclature}"
+                  SelectionMode="Extended"
+                  SelectionUnit="FullRow"
+                  AutoGenerateColumns="False"
+                  Margin="5"
+                  CanUserResizeRows="False"
+                  CanUserAddRows="False">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Код" Binding="{Binding Code}" IsReadOnly="True"/>
                 <DataGridTextColumn Header="Наименование" Binding="{Binding Name}" IsReadOnly="True"/>
