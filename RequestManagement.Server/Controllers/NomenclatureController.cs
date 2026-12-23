@@ -72,4 +72,21 @@ public class NomenclatureController(INomenclatureService nomenclatureService, IL
         var success = await _nomenclatureService.DeleteNomenclatureAsync(request.Id);
         return new DeleteNomenclatureResponse { Success = success };
     }
+
+    public override async Task<DeleteNomenclaturesResponse> DeleteNomenclatures(
+        DeleteNomenclaturesRequest request,
+        ServerCallContext context)
+    {
+        var ids = request.Ids
+            .Where(id => id > 1)
+            .Distinct()
+            .ToArray();
+
+        _logger.LogInformation(
+            "Deleting selected nomenclatures. Requested count: {Count}",
+            ids.Length);
+
+        var deletedCount = await _nomenclatureService.DeleteNomenclaturesAsync(ids);
+        return new DeleteNomenclaturesResponse { DeletedCount = deletedCount };
+    }
 }

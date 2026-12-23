@@ -8,4 +8,5 @@ public interface INomenclatureService
     Task<int> CreateNomenclatureAsync(Nomenclature nomenclature);
     Task<bool> UpdateNomenclatureAsync(Nomenclature nomenclature);
     Task<bool> DeleteNomenclatureAsync(int id);
+    Task<int> DeleteNomenclaturesAsync(IReadOnlyCollection<int> ids);
 }
