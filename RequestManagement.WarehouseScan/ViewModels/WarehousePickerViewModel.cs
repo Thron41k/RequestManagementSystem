@@ -53,13 +53,12 @@ public partial class WarehousePickerViewModel : ObservableObject
     {
         var query = SearchText.Trim();
 
-        var filtered = string.IsNullOrEmpty(query)
-            ? _allWarehouses
-            : _allWarehouses
-                .Where(item =>
-                    Contains(item.Name, query) ||
-                    Contains(item.Code, query))
-                .ToArray();
+        var filtered = _allWarehouses
+            .Where(item =>
+                string.IsNullOrEmpty(query) ||
+                Contains(item.Name, query) ||
+                Contains(item.Code, query))
+            .ToArray();
 
         FilteredWarehouses.Clear();
         foreach (var warehouse in filtered)
