@@ -77,4 +77,38 @@ public class NomenclatureService(ApplicationDbContext dbContext) : INomenclature
             return false;
         }
     }
+
+    public async Task<int> DeleteNomenclaturesAsync(IReadOnlyCollection<int> ids)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+
+        // Id 1 is the protected default nomenclature and must never be deleted.
+        var targetIds = ids
+            .Where(id => id > 1)
+            .Distinct()
+            .ToArray();
+
+        if (targetIds.Length == 0)
+        {
+            return 0;
+        }
+
+        var nomenclatures = await _dbContext.Nomenclatures
+            .Where(item => targetIds.Contains(item.Id))
+            .ToListAsync();
+
+        if (nomenclatures.Count == 0)
+        {
+            return 0;
+        }
+
+        _dbContext.Nomenclatures.RemoveRange(nomenclatures);
+
+        // EF Core wraps SaveChanges in a transaction for relational providers.
+        // If any selected item is referenced by other records, the whole batch
+        // is rolled back instead of leaving a partially deleted selection.
+        await _dbContext.SaveChangesAsync();
+
+        return nomenclatures.Count;
+    }
 }
