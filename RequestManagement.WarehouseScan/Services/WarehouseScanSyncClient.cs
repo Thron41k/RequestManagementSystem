@@ -18,6 +18,8 @@ public sealed class WarehouseScanSyncClient(
     private readonly AuthTokenStore _tokenStore =
         tokenStore ?? throw new ArgumentNullException(nameof(tokenStore));
 
+    private static readonly TimeSpan SyncTimeout = TimeSpan.FromSeconds(30);
+
     public async Task<bool> SynchronizeAsync(CancellationToken cancellationToken = default)
     {
         var token = _tokenStore.GetToken();
@@ -37,6 +39,7 @@ public sealed class WarehouseScanSyncClient(
                 CurrentVersion = await _localDatabase.GetVersionAsync()
             },
             headers,
+            deadline: DateTime.UtcNow.Add(SyncTimeout),
             cancellationToken: cancellationToken);
 
         var synchronizedAt = DateTime.UtcNow;

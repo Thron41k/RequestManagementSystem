@@ -11,6 +11,8 @@ public sealed class GrpcAuthService(
     private readonly AuthTokenStore _tokenStore =
         tokenStore ?? throw new ArgumentNullException(nameof(tokenStore));
 
+    private static readonly TimeSpan AuthenticationTimeout = TimeSpan.FromSeconds(15);
+
     public async Task<AuthenticateResponse?> AuthenticateAsync(string login, string password)
     {
         if (string.IsNullOrWhiteSpace(login))
@@ -31,7 +33,10 @@ public sealed class GrpcAuthService(
                 Password = password
             };
 
-            var response = await clientFactory.CreateAuthClient().AuthenticateAsync(request);
+            var response = await clientFactory.CreateAuthClient().AuthenticateAsync(
+                request,
+                deadline: DateTime.UtcNow.Add(AuthenticationTimeout));
+
             if (response.UserId == 0 || string.IsNullOrWhiteSpace(response.Token))
             {
                 return null;
