@@ -1,5 +1,6 @@
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Extensions.DependencyInjection;
+using RequestManagement.WarehouseScan.Models;
 using RequestManagement.WarehouseScan.Services;
 using RequestManagement.WarehouseScan.ViewModels;
 using ZXing.Net.Maui;
