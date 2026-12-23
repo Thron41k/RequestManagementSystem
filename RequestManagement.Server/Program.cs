@@ -9,18 +9,9 @@ using Microsoft.AspNetCore.Server.Kestrel.Core;
 
 var builder = WebApplication.CreateBuilder(args);
 
-
-//// Ðåãèñòðàöèÿ êîíòåêñòà ÁÄ
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-//builder.Services.AddDbContext<ApplicationDbContext>(options =>
-//    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"))
-//        .LogTo(Console.WriteLine, LogLevel.Information) // âûâîä âñåõ SQL â êîíñîëü
-//        .EnableSensitiveDataLogging() // ïîêàæåò ðåàëüíûå ïàðàìåòðû
-//        .EnableDetailedErrors());
-
-// Ðåãèñòðàöèÿ ñåðâèñîâ
 builder.Services.AddScoped<INomenclatureService, NomenclatureService>();
 builder.Services.AddScoped<IStockService, StockService>();
 builder.Services.AddScoped<IUserService, UserService>();
@@ -59,14 +50,12 @@ if (!hasTlsCertificatePath || !hasTlsCertificatePassword)
 
 builder.WebHost.ConfigureKestrel(options =>
 {
-    // Native gRPC: HTTP/2 over TLS.
     options.ListenAnyIP(5443, listenOptions =>
     {
         listenOptions.Protocols = HttpProtocols.Http2;
         listenOptions.UseHttps(tlsCertificatePath!, tlsCertificatePassword!);
     });
 
-    // gRPC-Web: HTTP/1.1 over TLS.
     options.ListenAnyIP(5444, listenOptions =>
     {
         listenOptions.Protocols = HttpProtocols.Http1;
@@ -92,7 +81,13 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
-builder.Services.AddGrpc();
+// WarehouseScan downloads its catalog as one atomic snapshot. Raise the response
+// limit for this endpoint while keeping the request limit intentionally small.
+builder.Services.AddGrpc(options =>
+{
+    options.MaxReceiveMessageSize = 4 * 1024 * 1024;
+    options.MaxSendMessageSize = 64 * 1024 * 1024;
+});
 
 var app = builder.Build();
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
@@ -140,5 +135,12 @@ app.MapGrpcService<RequestManagement.Server.Controllers.MaterialsInUseController
 app.MapGrpcService<RequestManagement.Server.Controllers.MaterialsInUseController>().RequireHost("*:5443");
 app.MapGrpcService<RequestManagement.Server.Controllers.ReasonsForWritingOffMaterialsFromOperationController>().EnableGrpcWeb().RequireHost("*:5444");
 app.MapGrpcService<RequestManagement.Server.Controllers.ReasonsForWritingOffMaterialsFromOperationController>().RequireHost("*:5443");
+
+// WarehouseScan sync endpoint is authenticated inside the controller and is
+// available through both native gRPC and gRPC-Web.
+app.MapGrpcService<RequestManagement.Server.Controllers.WarehouseScanSyncController>()
+    .EnableGrpcWeb().RequireHost("*:5444");
+app.MapGrpcService<RequestManagement.Server.Controllers.WarehouseScanSyncController>()
+    .RequireHost("*:5443");
 
 app.Run();
