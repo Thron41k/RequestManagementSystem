@@ -14,7 +14,8 @@ public partial class MainPage : ContentPage
     private readonly IServiceProvider _serviceProvider;
     private int _isHandlingBarcode;
     private bool _isPreparingPage;
-    private bool _isWarehousePickerOpen;
+    private bool _hasInitialized;
+    private bool _refreshOnNextAppearing;
 
     public MainPage(
         MainViewModel viewModel,
@@ -44,11 +45,13 @@ public partial class MainPage : ContentPage
         // Returning from the modal picker must not clear the current scan result.
         // Other appearances (for example after switching accounts) still initialize
         // the scanner and synchronize the catalog.
-        if (_isWarehousePickerOpen || _isPreparingPage)
+        if (_isPreparingPage || (_hasInitialized && !_refreshOnNextAppearing))
         {
             return;
         }
 
+        _hasInitialized = true;
+        _refreshOnNextAppearing = false;
         _isPreparingPage = true;
         try
         {
@@ -88,6 +91,8 @@ public partial class MainPage : ContentPage
         }
     }
 
+    public void RefreshForSession() => _refreshOnNextAppearing = true;
+
     private async void OnSelectWarehouseClicked(object? sender, EventArgs e)
     {
         if (_viewModel.Warehouses.Count == 0)
@@ -106,7 +111,6 @@ public partial class MainPage : ContentPage
             _viewModel.Warehouses,
             _viewModel.SelectedWarehouse);
 
-        _isWarehousePickerOpen = true;
         LocalWarehouse? selectedWarehouse;
         try
         {
@@ -117,10 +121,6 @@ public partial class MainPage : ContentPage
         {
             _viewModel.IsDetecting = wasDetecting;
             throw;
-        }
-        finally
-        {
-            _isWarehousePickerOpen = false;
         }
         if (selectedWarehouse is not null &&
             selectedWarehouse.Id != _viewModel.SelectedWarehouse?.Id)
