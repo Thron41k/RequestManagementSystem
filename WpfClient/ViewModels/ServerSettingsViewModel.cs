@@ -38,7 +38,7 @@ public partial class ServerSettingsViewModel : ObservableObject
             return;
         }
 
-        var address = $"http://{host}:{Vars.Port}";
+        var address = $"https://{host}:{Vars.Port}";
         if (!ServerSettingsStore.TryNormalizeAddress(address, out var normalizedAddress, out _))
         {
             ErrorMessage = "Введите корректный IP-адрес или имя сервера без протокола и порта.";
