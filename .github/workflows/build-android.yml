@@ -1,0 +1,43 @@
+name: Build WarehouseScan Android
+
+on:
+  pull_request:
+    paths:
+      - "RequestManagement.WarehouseScan/**"
+      - "RequestManagement.Server/**"
+      - "RequestManagement.Common.Android/**"
+      - ".github/workflows/build-android.yml"
+  push:
+    branches:
+      - master
+    paths:
+      - "RequestManagement.WarehouseScan/**"
+      - "RequestManagement.Server/**"
+      - "RequestManagement.Common.Android/**"
+      - ".github/workflows/build-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Install MAUI Android workload
+        shell: pwsh
+        run: dotnet workload install maui-android
+
+      - name: Restore
+        run: dotnet restore RequestManagement.WarehouseScan/RequestManagement.WarehouseScan.csproj
+
+      - name: Build Android Release
+        run: dotnet build RequestManagement.WarehouseScan/RequestManagement.WarehouseScan.csproj --configuration Release --framework net9.0-android --no-restore
