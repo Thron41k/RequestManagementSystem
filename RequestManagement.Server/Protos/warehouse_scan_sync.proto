@@ -1,0 +1,48 @@
+syntax = "proto3";
+
+option csharp_namespace = "RequestManagement.Server.Controllers";
+
+service WarehouseScanSyncService {
+  rpc GetSnapshot (WarehouseScanSyncRequest) returns (WarehouseScanSyncResponse);
+}
+
+message WarehouseScanSyncRequest {
+  string current_version = 1;
+}
+
+message WarehouseScanSyncResponse {
+  string version = 1;
+  bool is_up_to_date = 2;
+  repeated WarehouseScanNomenclatureItem nomenclatures = 3;
+  repeated WarehouseScanWarehouseItem warehouses = 4;
+  repeated WarehouseScanStockItem stocks = 5;
+  repeated WarehouseScanIncomingQrLink incoming_qr_links = 6;
+}
+
+message WarehouseScanNomenclatureItem {
+  int32 id = 1;
+  string code = 2;
+  string name = 3;
+  string article = 4;
+  string unit_of_measure = 5;
+}
+
+message WarehouseScanWarehouseItem {
+  int32 id = 1;
+  string name = 2;
+  string code = 3;
+}
+
+message WarehouseScanStockItem {
+  int32 id = 1;
+  int32 warehouse_id = 2;
+  int32 nomenclature_id = 3;
+  double initial_quantity = 4;
+  double received_quantity = 5;
+  double consumed_quantity = 6;
+}
+
+message WarehouseScanIncomingQrLink {
+  int32 incoming_id = 1;
+  int32 nomenclature_id = 2;
+}
