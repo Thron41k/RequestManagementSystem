@@ -62,4 +62,33 @@ internal class GrpcNomenclatureService(IGrpcClientFactory clientFactory, AuthTok
         var result = await client.DeleteNomenclatureAsync(new DeleteNomenclatureRequest { Id = id }, headers);
         return result.Success;
     }
+
+    public async Task<int> DeleteNomenclaturesAsync(IReadOnlyCollection<int> ids)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+
+        var distinctIds = ids
+            .Where(id => id > 1)
+            .Distinct()
+            .ToArray();
+
+        if (distinctIds.Length == 0)
+        {
+            return 0;
+        }
+
+        var headers = new Metadata();
+        if (!string.IsNullOrEmpty(tokenStore.GetToken()))
+        {
+            headers.Add("Authorization", $"Bearer {tokenStore.GetToken()}");
+        }
+
+        var request = new DeleteNomenclaturesRequest();
+        request.Ids.AddRange(distinctIds);
+
+        var client = clientFactory.CreateNomenclatureClient();
+        var response = await client.DeleteNomenclaturesAsync(request, headers);
+
+        return response.DeletedCount;
+    }
 }
