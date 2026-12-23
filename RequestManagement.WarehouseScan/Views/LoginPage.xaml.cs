@@ -45,7 +45,7 @@ public partial class LoginPage : ContentPage
             : "Оффлайн-режим станет доступен после первой успешной синхронизации.";
     }
 
-    private async void OnLoginClicked(object sender, EventArgs e)
+    private async void OnLoginClicked(object? sender, EventArgs e)
     {
         if (_isBusy)
         {
@@ -93,7 +93,7 @@ public partial class LoginPage : ContentPage
         }
     }
 
-    private void OnOfflineClicked(object sender, EventArgs e)
+    private void OnOfflineClicked(object? sender, EventArgs e)
     {
         if (OfflineButton.IsEnabled)
         {

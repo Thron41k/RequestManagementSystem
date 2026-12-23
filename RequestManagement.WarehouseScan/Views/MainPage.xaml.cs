@@ -28,7 +28,7 @@ public partial class MainPage : ContentPage
 
         barcodeView.Options = new BarcodeReaderOptions
         {
-            Formats = BarcodeFormats.QrCode,
+            Formats = BarcodeFormat.QrCode,
             AutoRotate = true,
             Multiple = false
         };
@@ -46,7 +46,7 @@ public partial class MainPage : ContentPage
 
         if (cameraPermission != PermissionStatus.Granted)
         {
-            await DisplayAlert(
+            await DisplayAlertAsync(
                 "Требуется доступ к камере",
                 "Разрешите доступ к камере, чтобы сканировать QR-коды этикеток.",
                 "Понятно");
@@ -58,7 +58,7 @@ public partial class MainPage : ContentPage
         _viewModel.SynchronizeCommand.Execute(null);
     }
 
-    private async void OnDetected(object sender, BarcodeDetectionEventArgs e)
+    private async void OnDetected(object? sender, BarcodeDetectionEventArgs e)
     {
         var barcode = e.Results?.FirstOrDefault();
         if (barcode is null || Interlocked.Exchange(ref _isHandlingBarcode, 1) != 0)
@@ -77,12 +77,12 @@ public partial class MainPage : ContentPage
         }
     }
 
-    private void OnToggleTorchClicked(object sender, EventArgs e)
+    private void OnToggleTorchClicked(object? sender, EventArgs e)
     {
         _viewModel.IsTorchOn = !_viewModel.IsTorchOn;
     }
 
-    private async void OnSwitchAccountClicked(object sender, EventArgs e)
+    private async void OnSwitchAccountClicked(object? sender, EventArgs e)
     {
         await _tokenStore.ClearTokenAsync();
 
