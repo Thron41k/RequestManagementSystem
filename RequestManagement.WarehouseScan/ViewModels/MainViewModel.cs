@@ -26,6 +26,9 @@ public partial class MainViewModel : ObservableObject
     private LocalWarehouse? _selectedWarehouse;
 
     [ObservableProperty]
+    private string _selectedWarehouseDisplay = "Выберите склад";
+
+    [ObservableProperty]
     private bool _isDetecting;
 
     [ObservableProperty]
@@ -91,7 +94,9 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnSelectedWarehouseChanged(LocalWarehouse? value)
     {
+        SelectedWarehouseDisplay = value?.Name ?? "Выберите склад";
         Preferences.Default.Set(SelectedWarehousePreferenceKey, value?.Id ?? 0);
+
         if (_lastScannedIncomingId is int incomingId)
         {
             IsDetecting = false;
