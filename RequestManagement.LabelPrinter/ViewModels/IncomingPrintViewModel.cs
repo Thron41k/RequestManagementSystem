@@ -251,7 +251,7 @@ public partial class IncomingPrintViewModel(
 
                 return new LabelQueueItem(
                     item,
-                    qrCodeService.CreateForIncoming(item.Id),
+                    qrCodeService.CreateForNomenclature(item.Stock.Nomenclature.Id),
                     equipmentItem)
                 {
                     IsSelected = true
