@@ -92,14 +92,14 @@ public partial class MainViewModel : ObservableObject
     partial void OnSelectedWarehouseChanged(LocalWarehouse? value)
     {
         Preferences.Default.Set(SelectedWarehousePreferenceKey, value?.Id ?? 0);
-        IsDetecting = value is not null;
-
         if (_lastScannedIncomingId is int incomingId)
         {
+            IsDetecting = false;
             _ = ResolveScannedCodeAsync(incomingId);
         }
         else
         {
+            IsDetecting = value is not null;
             ResultStatus = value is null
                 ? "Выберите склад, чтобы начать сканирование."
                 : "Наведите камеру на QR-код этикетки.";
