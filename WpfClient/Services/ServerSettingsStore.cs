@@ -64,6 +64,23 @@ public sealed class ServerSettingsStore
                 return DefaultAddress;
             }
 
+            // Native Grpc.Net.Client requires HTTPS + HTTP/2 on the server's
+            // gRPC endpoint. Older settings dialogs persisted HTTP on port 5443,
+            // which causes TLS negotiation to fail before authentication.
+            if (Uri.TryCreate(normalized, UriKind.Absolute, out var savedUri) &&
+                savedUri.Scheme == Uri.UriSchemeHttp &&
+                savedUri.Port == Vars.Port)
+            {
+                var secureAddress = new UriBuilder(savedUri)
+                {
+                    Scheme = Uri.UriSchemeHttps,
+                    Port = Vars.Port
+                }.Uri.GetLeftPart(UriPartial.Authority);
+
+                SaveAddress(secureAddress);
+                return secureAddress;
+            }
+
             return normalized;
         }
         catch (Exception exception) when (
