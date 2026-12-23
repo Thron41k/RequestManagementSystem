@@ -50,10 +50,10 @@
                          ToolTip="Введите IP-адрес или имя сервера"/>
 
                 <StackPanel Grid.Row="3" Margin="0,12,0,0">
-                    <TextBlock Text="Например: 192.168.1.176"
+                    <TextBlock Text="Например: fuelcontrol.sytes.net"
                                FontSize="12"
                                Foreground="#65727D"/>
-                    <TextBlock Text="Порт 5000 и протокол HTTP будут добавлены автоматически."
+                    <TextBlock Text="Подключение по HTTPS через порт 5443 (обычный gRPC / HTTP/2)."
                                FontSize="12"
                                Foreground="#65727D"
                                TextWrapping="Wrap"
