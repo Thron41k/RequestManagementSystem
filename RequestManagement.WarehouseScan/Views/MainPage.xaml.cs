@@ -55,6 +55,17 @@ public partial class MainPage : ContentPage
         // Load the local catalog first so the scanner can be used immediately.
         // Network synchronization runs independently and cannot delay offline scanning.
         await _viewModel.InitializeAsync();
+
+        if (cameraPermission == PermissionStatus.Granted)
+        {
+            _viewModel.RescanCommand.Execute(null);
+        }
+        else
+        {
+            _viewModel.IsDetecting = false;
+            _viewModel.ResultStatus = "Для сканирования разрешите приложению доступ к камере в настройках Android.";
+        }
+
         _viewModel.SynchronizeCommand.Execute(null);
     }
 
