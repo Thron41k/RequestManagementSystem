@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="RequestManagement.WarehouseScan.Views.LoginPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    Title="Вход"
+    BackgroundColor="#F1F5F9">
+
+    <ScrollView>
+        <Grid Padding="24"
+              MinimumHeightRequest="520"
+              VerticalOptions="Center">
+            <Border Padding="24"
+                    BackgroundColor="White"
+                    Stroke="#E2E8F0"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 18"
+                    VerticalOptions="Center">
+                <VerticalStackLayout Spacing="16">
+                    <Label Text="WarehouseScan"
+                           FontSize="28"
+                           FontAttributes="Bold"
+                           TextColor="#0F172A"
+                           HorizontalTextAlignment="Center"/>
+                    <Label Text="Войдите для загрузки справочников и остатков. После первой синхронизации сканирование будет доступно без интернета."
+                           FontSize="14"
+                           TextColor="#64748B"
+                           HorizontalTextAlignment="Center"
+                           LineBreakMode="WordWrap"/>
+
+                    <Entry x:Name="LoginEntry"
+                           Placeholder="Логин"
+                           FontSize="16"
+                           ReturnType="Next"
+                           ClearButtonVisibility="WhileEditing"/>
+                    <Entry x:Name="PasswordEntry"
+                           Placeholder="Пароль"
+                           IsPassword="True"
+                           FontSize="16"
+                           ReturnType="Go"
+                           Completed="OnLoginClicked"/>
+
+                    <Label x:Name="ErrorLabel"
+                           TextColor="#B91C1C"
+                           FontSize="13"
+                           IsVisible="False"
+                           LineBreakMode="WordWrap"/>
+
+                    <Button x:Name="LoginButton"
+                            Text="Войти и синхронизировать"
+                            Clicked="OnLoginClicked"
+                            BackgroundColor="#1D4ED8"
+                            TextColor="White"
+                            FontAttributes="Bold"
+                            CornerRadius="10"
+                            HeightRequest="50"/>
+
+                    <Button x:Name="OfflineButton"
+                            Text="Продолжить оффлайн"
+                            Clicked="OnOfflineClicked"
+                            IsEnabled="False"
+                            BackgroundColor="#E2E8F0"
+                            TextColor="#0F172A"
+                            CornerRadius="10"
+                            HeightRequest="48"/>
+
+                    <Label x:Name="OfflineHint"
+                           Text="Оффлайн-режим станет доступен после первой успешной синхронизации."
+                           TextColor="#64748B"
+                           FontSize="12"
+                           HorizontalTextAlignment="Center"/>
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+    </ScrollView>
+</ContentPage>
