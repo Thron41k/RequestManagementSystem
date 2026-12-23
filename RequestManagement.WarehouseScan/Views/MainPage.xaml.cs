@@ -1,5 +1,6 @@
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Extensions.DependencyInjection;
+using RequestManagement.WarehouseScan.Models;
 using RequestManagement.WarehouseScan.Services;
 using RequestManagement.WarehouseScan.ViewModels;
 using ZXing.Net.Maui;
@@ -12,6 +13,9 @@ public partial class MainPage : ContentPage
     private readonly AuthTokenStore _tokenStore;
     private readonly IServiceProvider _serviceProvider;
     private int _isHandlingBarcode;
+    private bool _isPreparingPage;
+    private bool _hasInitialized;
+    private bool _refreshOnNextAppearing;
 
     public MainPage(
         MainViewModel viewModel,
@@ -38,35 +42,96 @@ public partial class MainPage : ContentPage
     {
         base.OnAppearing();
 
-        var cameraPermission = await Permissions.CheckStatusAsync<Permissions.Camera>();
-        if (cameraPermission != PermissionStatus.Granted)
+        // Returning from the modal picker must not clear the current scan result.
+        // Other appearances (for example after switching accounts) still initialize
+        // the scanner and synchronize the catalog.
+        if (_isPreparingPage || (_hasInitialized && !_refreshOnNextAppearing))
         {
-            cameraPermission = await Permissions.RequestAsync<Permissions.Camera>();
+            return;
         }
 
-        if (cameraPermission != PermissionStatus.Granted)
+        _hasInitialized = true;
+        _refreshOnNextAppearing = false;
+        _isPreparingPage = true;
+        try
+        {
+            var cameraPermission = await Permissions.CheckStatusAsync<Permissions.Camera>();
+            if (cameraPermission != PermissionStatus.Granted)
+            {
+                cameraPermission = await Permissions.RequestAsync<Permissions.Camera>();
+            }
+
+            if (cameraPermission != PermissionStatus.Granted)
+            {
+                await DisplayAlertAsync(
+                    "Требуется доступ к камере",
+                    "Разрешите доступ к камере, чтобы сканировать QR-коды этикеток.",
+                    "Понятно");
+            }
+
+            // Load the local catalog first so the scanner can be used immediately.
+            // Network synchronization runs independently and cannot delay offline scanning.
+            await _viewModel.InitializeAsync();
+
+            if (cameraPermission == PermissionStatus.Granted)
+            {
+                _viewModel.RescanCommand.Execute(null);
+            }
+            else
+            {
+                _viewModel.IsDetecting = false;
+                _viewModel.ResultStatus = "Для сканирования разрешите приложению доступ к камере в настройках Android.";
+            }
+
+            _viewModel.SynchronizeCommand.Execute(null);
+        }
+        finally
+        {
+            _isPreparingPage = false;
+        }
+    }
+
+    public void RefreshForSession() => _refreshOnNextAppearing = true;
+
+    private async void OnSelectWarehouseClicked(object? sender, EventArgs e)
+    {
+        if (_viewModel.Warehouses.Count == 0)
         {
             await DisplayAlertAsync(
-                "Требуется доступ к камере",
-                "Разрешите доступ к камере, чтобы сканировать QR-коды этикеток.",
+                "Нет доступных складов",
+                "Локальный список складов пуст. Подключитесь к серверу и выполните синхронизацию.",
                 "Понятно");
+            return;
         }
 
-        // Load the local catalog first so the scanner can be used immediately.
-        // Network synchronization runs independently and cannot delay offline scanning.
-        await _viewModel.InitializeAsync();
+        var wasDetecting = _viewModel.IsDetecting;
+        _viewModel.IsDetecting = false;
 
-        if (cameraPermission == PermissionStatus.Granted)
+        var picker = new WarehousePickerPage(
+            _viewModel.Warehouses,
+            _viewModel.SelectedWarehouse);
+
+        LocalWarehouse? selectedWarehouse;
+        try
         {
-            _viewModel.RescanCommand.Execute(null);
+            await Navigation.PushModalAsync(picker);
+            selectedWarehouse = await picker.SelectionTask;
+        }
+        catch
+        {
+            _viewModel.IsDetecting = wasDetecting;
+            throw;
+        }
+        if (selectedWarehouse is not null &&
+            selectedWarehouse.Id != _viewModel.SelectedWarehouse?.Id)
+        {
+            _viewModel.SelectedWarehouse = selectedWarehouse;
         }
         else
         {
-            _viewModel.IsDetecting = false;
-            _viewModel.ResultStatus = "Для сканирования разрешите приложению доступ к камере в настройках Android.";
+            // Selection was cancelled or the already-selected warehouse was kept.
+            _viewModel.IsDetecting = wasDetecting;
         }
-
-        _viewModel.SynchronizeCommand.Execute(null);
     }
 
     private async void OnDetected(object? sender, BarcodeDetectionEventArgs e)

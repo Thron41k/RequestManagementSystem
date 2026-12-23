@@ -29,13 +29,13 @@
                        TextColor="#CBD5E1"
                        FontSize="11"
                        FontAttributes="Bold"/>
-                <Picker ItemsSource="{Binding Warehouses}"
-                        ItemDisplayBinding="{Binding Name}"
-                        SelectedItem="{Binding SelectedWarehouse, Mode=TwoWay}"
-                        Title="Выберите склад"
-                        TextColor="#111827"
+                <Button Text="{Binding SelectedWarehouseDisplay}"
+                        Clicked="OnSelectWarehouseClicked"
                         BackgroundColor="White"
-                        HeightRequest="48"/>
+                        TextColor="#111827"
+                        CornerRadius="10"
+                        HeightRequest="48"
+                        FontAttributes="Bold"/>
                 <Label Text="{Binding SyncStatus}"
                        TextColor="White"
                        FontSize="12"
