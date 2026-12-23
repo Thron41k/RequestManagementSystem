@@ -87,12 +87,36 @@ public partial class NomenclatureViewModel : ObservableObject
     [RelayCommand]
     private async Task DeleteNomenclature()
     {
-        if (SelectedNomenclature != null)
+        if (SelectedNomenclature is not null)
         {
-            await _nomenclatureService.DeleteNomenclatureAsync(SelectedNomenclature.Id);
+            await DeleteNomenclaturesAsync([SelectedNomenclature]);
+        }
+    }
+
+    public async Task<int> DeleteNomenclaturesAsync(
+        IReadOnlyCollection<RequestManagement.Common.Models.Nomenclature> selectedNomenclatures)
+    {
+        ArgumentNullException.ThrowIfNull(selectedNomenclatures);
+
+        var ids = selectedNomenclatures
+            .Where(item => item.Id > 1)
+            .Select(item => item.Id)
+            .Distinct()
+            .ToArray();
+
+        if (ids.Length == 0)
+        {
+            return 0;
+        }
+
+        var deletedCount = await _nomenclatureService.DeleteNomenclaturesAsync(ids);
+        if (deletedCount > 0)
+        {
             await LoadNomenclatureAsync();
             await _messageBus.Publish(new UpdatedMessage(MessagesEnum.NomenclatureUpdated));
         }
+
+        return deletedCount;
     }
 
     [RelayCommand]
