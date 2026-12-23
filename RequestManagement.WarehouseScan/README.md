@@ -6,7 +6,7 @@ Android-приложение для поиска номенклатуры по Q
 
 - .NET SDK 11.x;
 - workload `maui-android`;
-- Android SDK, устанавливаемый MAUI workload.
+- Android SDK, устанавливаемый MAUI workload. Минимальная версия Android — 7.0 (API 24).
 
 Проект использует .NET 11 / .NET MAUI 11. Ветки .NET 9 и MAUI 9 больше не поддерживаются. Для сканирования используется ZXing.Net.Maui 0.10.x.
 
@@ -30,7 +30,7 @@ SQLite хранит:
 - связи QR-этикеток с номенклатурой;
 - версию снимка и время последней успешной синхронизации.
 
-Файл базы: `warehouse-scan.db3` в каталоге данных приложения Android. Выбранный склад хранится в настройках приложения. JWT хранится через Android Secure Storage.
+Файл базы: `warehouse-scan.db3` в каталоге данных приложения Android. Используется актуальный `sqlite-net-pcl` 1.11.285 со свежей SQLite native runtime. Выбранный склад хранится в настройках приложения. JWT хранится через Android Secure Storage.
 
 ## Синхронизация
 
