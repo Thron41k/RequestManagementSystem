@@ -106,6 +106,7 @@ public partial class LoginPage : ContentPage
         var window = Application.Current?.Windows.FirstOrDefault();
         if (window is not null)
         {
+            _mainPage.RefreshForSession();
             window.Page = _mainPage;
         }
     }
