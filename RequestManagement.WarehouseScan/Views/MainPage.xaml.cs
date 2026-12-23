@@ -1,46 +1,91 @@
+using Microsoft.Maui.ApplicationModel;
+using RequestManagement.WarehouseScan.Services;
 using RequestManagement.WarehouseScan.ViewModels;
 using ZXing.Net.Maui;
-using ZXing.Net.Maui.Controls;
 
 namespace RequestManagement.WarehouseScan.Views;
 
 public partial class MainPage : ContentPage
 {
-    private MainViewModel _viewModel;
-    public MainPage(MainViewModel viewModel)
+    private readonly MainViewModel _viewModel;
+    private readonly AuthTokenStore _tokenStore;
+    private readonly LoginPage _loginPage;
+    private int _isHandlingBarcode;
+
+    public MainPage(
+        MainViewModel viewModel,
+        AuthTokenStore tokenStore,
+        LoginPage loginPage)
     {
         InitializeComponent();
-        _viewModel = viewModel;
+
+        _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        _tokenStore = tokenStore ?? throw new ArgumentNullException(nameof(tokenStore));
+        _loginPage = loginPage ?? throw new ArgumentNullException(nameof(loginPage));
+
         BindingContext = _viewModel;
-        _ = _viewModel.Login();
+
         barcodeView.Options = new BarcodeReaderOptions
         {
-            Formats = BarcodeFormats.All,
+            Formats = BarcodeFormats.QrCode,
             AutoRotate = true,
             Multiple = false
         };
-        barcodeView.IsDetecting = true;
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+
+        await _viewModel.InitializeAsync();
+
+        var cameraPermission = await Permissions.CheckStatusAsync<Permissions.Camera>();
+        if (cameraPermission != PermissionStatus.Granted)
+        {
+            cameraPermission = await Permissions.RequestAsync<Permissions.Camera>();
+        }
+
+        if (cameraPermission != PermissionStatus.Granted)
+        {
+            await DisplayAlert(
+                "Требуется доступ к камере",
+                "Разрешите доступ к камере, чтобы сканировать QR-коды этикеток.",
+                "Понятно");
+        }
     }
 
     private async void OnDetected(object sender, BarcodeDetectionEventArgs e)
     {
-        foreach (var barcode in e.Results)
-            Console.WriteLine($"Barcodes: {barcode.Format} -> {barcode.Value}");
-
-        var first = e.Results?.FirstOrDefault();
-        if (first is not null)
+        var barcode = e.Results?.FirstOrDefault();
+        if (barcode is null || Interlocked.Exchange(ref _isHandlingBarcode, 1) != 0)
         {
-            barcodeView.IsDetecting = false;
-            async void Action()
-            {
-                await _viewModel.DetectionResult(first.Value);
-            }
-            Dispatcher.Dispatch(Action);
+            return;
+        }
+
+        try
+        {
+            await MainThread.InvokeOnMainThreadAsync(
+                () => _viewModel.DetectionResult(barcode.Value));
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _isHandlingBarcode, 0);
         }
     }
 
     private void OnToggleTorchClicked(object sender, EventArgs e)
     {
-        barcodeView.IsTorchOn = !barcodeView.IsTorchOn;
+        _viewModel.IsTorchOn = !_viewModel.IsTorchOn;
+    }
+
+    private async void OnSwitchAccountClicked(object sender, EventArgs e)
+    {
+        await _tokenStore.ClearTokenAsync();
+
+        var window = Application.Current?.Windows.FirstOrDefault();
+        if (window is not null)
+        {
+            window.Page = _loginPage;
+        }
     }
 }
