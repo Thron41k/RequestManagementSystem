@@ -72,6 +72,15 @@ public partial class MainViewModel : ObservableObject
     {
         if (_initialized)
         {
+            if (_tokenStore.HasToken)
+            {
+                await SynchronizeAsync();
+            }
+            else
+            {
+                await SetOfflineStatusAsync();
+            }
+
             return;
         }
 
