@@ -1,38 +1,50 @@
-﻿using Grpc.Core;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using Grpc.Core;
 using RequestManagement.Server.Controllers;
 using RequestManagement.WarehouseScan.Services.Interfaces;
 
-namespace RequestManagement.WarehouseScan.Services
+namespace RequestManagement.WarehouseScan.Services;
+
+public sealed class GrpcAuthService(
+    IGrpcClientFactory clientFactory,
+    AuthTokenStore tokenStore)
 {
-    public class GrpcAuthService(IGrpcClientFactory clientFactory, AuthTokenStore tokenStore)
+    private readonly AuthTokenStore _tokenStore =
+        tokenStore ?? throw new ArgumentNullException(nameof(tokenStore));
+
+    public async Task<AuthenticateResponse?> AuthenticateAsync(string login, string password)
     {
-        private readonly AuthTokenStore _tokenStore = tokenStore ?? throw new ArgumentNullException(nameof(tokenStore));
-
-        public async Task<AuthenticateResponse> AuthenticateAsync(string login, string password)
+        if (string.IsNullOrWhiteSpace(login))
         {
-            try
-            {
-                var request = new AuthenticateRequest { Login = login, Password = password };
-                var authClient = clientFactory.CreateAuthClient();
-                var response = await authClient.AuthenticateAsync(request);
-                var token = response.Token;
+            throw new ArgumentException("Укажите логин.", nameof(login));
+        }
 
-                // Сохраняем токен в AuthTokenStore
-                if (!string.IsNullOrEmpty(token))
-                {
-                    _tokenStore.SetToken(token);
-                }
-                return (response.UserId == 0 ? null : response)!;
-            }
-            catch (RpcException ex)
+        if (string.IsNullOrEmpty(password))
+        {
+            throw new ArgumentException("Укажите пароль.", nameof(password));
+        }
+
+        try
+        {
+            var request = new AuthenticateRequest
             {
-                throw new Exception($"Ошибка аутентификации: {ex.Status.Detail}", ex);
+                Login = login.Trim(),
+                Password = password
+            };
+
+            var response = await clientFactory.CreateAuthClient().AuthenticateAsync(request);
+            if (response.UserId == 0 || string.IsNullOrWhiteSpace(response.Token))
+            {
+                return null;
             }
+
+            await _tokenStore.SetTokenAsync(response.Token);
+            return response;
+        }
+        catch (RpcException exception)
+        {
+            throw new InvalidOperationException(
+                $"Ошибка аутентификации: {exception.Status.Detail}",
+                exception);
         }
     }
 }
