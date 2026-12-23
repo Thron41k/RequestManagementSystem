@@ -172,13 +172,18 @@ public sealed class LocalDatabaseService
             .FirstOrDefaultAsync();
     }
 
-    public async Task<LocalStock?> FindStockAsync(int warehouseId, int nomenclatureId)
+    public async Task<double?> GetStockBalanceAsync(int warehouseId, int nomenclatureId)
     {
         await InitializeAsync();
-        return await _database.Table<LocalStock>()
+
+        var stocks = await _database.Table<LocalStock>()
             .Where(item =>
                 item.WarehouseId == warehouseId &&
                 item.NomenclatureId == nomenclatureId)
-            .FirstOrDefaultAsync();
+            .ToListAsync();
+
+        return stocks.Count == 0
+            ? null
+            : stocks.Sum(item => item.FinalQuantity);
     }
 }

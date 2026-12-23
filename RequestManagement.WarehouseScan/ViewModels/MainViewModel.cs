@@ -72,15 +72,6 @@ public partial class MainViewModel : ObservableObject
     {
         if (_initialized)
         {
-            if (_tokenStore.HasToken)
-            {
-                await SynchronizeAsync();
-            }
-            else
-            {
-                await SetOfflineStatusAsync();
-            }
-
             return;
         }
 
@@ -90,7 +81,7 @@ public partial class MainViewModel : ObservableObject
 
         if (_tokenStore.HasToken)
         {
-            await SynchronizeAsync();
+            SyncStatus = "Локальная база загружена. Проверка обновлений...";
         }
         else
         {
@@ -230,18 +221,18 @@ public partial class MainViewModel : ObservableObject
             ResultUnit = nomenclature.UnitOfMeasure;
             ResultWarehouse = SelectedWarehouse.Name;
 
-            var stock = await _localDatabase.FindStockAsync(
+            var stockBalance = await _localDatabase.GetStockBalanceAsync(
                 SelectedWarehouse.Id,
                 nomenclature.Id);
 
-            if (stock is null)
+            if (stockBalance is null)
             {
                 ResultBalance = "Нет записи об остатке";
                 ResultStatus = "Номенклатура найдена, но на выбранном складе нет записи об остатке.";
                 return;
             }
 
-            ResultBalance = stock.FinalQuantity.ToString("0.###", CultureInfo.CurrentCulture);
+            ResultBalance = stockBalance.Value.ToString("0.###", CultureInfo.CurrentCulture);
             ResultStatus = $"Найдено. QR этикетки: {incomingId}.";
         }
         catch (Exception exception)

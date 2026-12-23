@@ -38,8 +38,6 @@ public partial class MainPage : ContentPage
     {
         base.OnAppearing();
 
-        await _viewModel.InitializeAsync();
-
         var cameraPermission = await Permissions.CheckStatusAsync<Permissions.Camera>();
         if (cameraPermission != PermissionStatus.Granted)
         {
@@ -53,6 +51,11 @@ public partial class MainPage : ContentPage
                 "Разрешите доступ к камере, чтобы сканировать QR-коды этикеток.",
                 "Понятно");
         }
+
+        // Load the local catalog first so the scanner can be used immediately.
+        // Network synchronization runs independently and cannot delay offline scanning.
+        await _viewModel.InitializeAsync();
+        _viewModel.SynchronizeCommand.Execute(null);
     }
 
     private async void OnDetected(object sender, BarcodeDetectionEventArgs e)
