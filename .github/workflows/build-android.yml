@@ -1,0 +1,58 @@
+name: Build WarehouseScan Android
+
+on:
+  pull_request:
+    paths:
+      - "RequestManagement.WarehouseScan/**"
+      - "RequestManagement.Server/**"
+      - "RequestManagement.Common.Android/**"
+      - ".github/workflows/build-android.yml"
+  push:
+    branches:
+      - master
+    paths:
+      - "RequestManagement.WarehouseScan/**"
+      - "RequestManagement.Server/**"
+      - "RequestManagement.Common.Android/**"
+      - ".github/workflows/build-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: warehouse-scan-android-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Verify .NET SDK
+        shell: pwsh
+        run: |
+          dotnet --info
+          if ((dotnet --version).Trim() -notlike "11.*") {
+            throw "Expected .NET SDK 11.x, got $(dotnet --version)"
+          }
+
+      - name: Install MAUI Android workload
+        run: dotnet workload install maui-android --skip-manifest-update
+
+      - name: Verify MAUI workload
+        run: dotnet workload list
+
+      - name: Restore
+        run: dotnet restore RequestManagement.WarehouseScan/RequestManagement.WarehouseScan.csproj
+
+      - name: Build Android Release
+        run: dotnet build RequestManagement.WarehouseScan/RequestManagement.WarehouseScan.csproj --configuration Release --framework net11.0-android --no-restore -p:ContinuousIntegrationBuild=true -p:PublishReadyToRun=false

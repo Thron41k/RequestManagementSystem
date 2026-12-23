@@ -13,50 +13,66 @@ using RequestManagement.WarehouseScan.Views;
 using ZXing.Net.Maui.Controls;
 using GrpcClientFactory = RequestManagement.WarehouseScan.Services.GrpcClientFactory;
 
-namespace RequestManagement.WarehouseScan
+namespace RequestManagement.WarehouseScan;
+
+public static class MauiProgram
 {
-    public static class MauiProgram
+    public static MauiApp CreateMauiApp()
     {
-        public static MauiApp CreateMauiApp()
-        {
-            var builder = MauiApp.CreateBuilder();
-            builder
-                .UseMauiApp<App>()
-                .UseMauiCommunityToolkit()
-                .UseBarcodeReader() // ZXing
-                .ConfigureFonts(fonts =>
-                {
-                    fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
-                });
+        var builder = MauiApp.CreateBuilder();
 
-            builder.Services.AddSingleton<MainViewModel>();
-            builder.Services.AddSingleton<MainPage>();
-            builder.Services.AddGrpcClient<AuthService.AuthServiceClient>(o =>
-                {
-                    o.Address = new Uri($"https://{Vars.Server}:5444");
-                })
-                .ConfigurePrimaryHttpMessageHandler(() =>
-                    new GrpcWebHandler(
-                        GrpcWebMode.GrpcWeb,
-                        new HttpClientHandler()));
-            builder.Services.AddGrpcClient<IncomingService.IncomingServiceClient>(o =>
-                {
-                    o.Address = new Uri($"https://{Vars.Server}:5444");
-                })
-                .ConfigurePrimaryHttpMessageHandler(() =>
-                    new GrpcWebHandler(
-                        GrpcWebMode.GrpcWeb,
-                        new HttpClientHandler()));
-            builder.Services.AddSingleton<AuthTokenStore>();
-            builder.Services.AddSingleton<IGrpcClientFactory, GrpcClientFactory>();
-            builder.Services.AddScoped<GrpcAuthService>();
-            builder.Services.AddScoped<IIncomingService, GrpcIncomingService>();
+        builder
+            .UseMauiApp<App>()
+            .UseMauiCommunityToolkit()
+            .UseBarcodeReader()
+            .ConfigureFonts(fonts =>
+            {
+                fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
+            });
 
-            var mauiApp = builder.Build();
+        builder.Services.AddSingleton<AuthTokenStore>();
+        builder.Services.AddSingleton<LocalDatabaseService>();
+        builder.Services.AddSingleton<MainViewModel>();
+        builder.Services.AddSingleton<MainPage>();
+        builder.Services.AddSingleton<LoginPage>();
+        builder.Services.AddSingleton<GrpcAuthService>();
+        builder.Services.AddSingleton<WarehouseScanSyncClient>();
 
-            Ioc.Default.ConfigureServices(mauiApp.Services);
+        builder.Services.AddGrpcClient<AuthService.AuthServiceClient>(options =>
+            {
+                options.Address = new Uri($"https://{Vars.Server}:5444");
+            })
+            .ConfigurePrimaryHttpMessageHandler(() =>
+                new GrpcWebHandler(GrpcWebMode.GrpcWeb, new HttpClientHandler()));
 
-            return mauiApp;
-        }
+        builder.Services.AddGrpcClient<IncomingService.IncomingServiceClient>(options =>
+            {
+                options.Address = new Uri($"https://{Vars.Server}:5444");
+            })
+            .ConfigurePrimaryHttpMessageHandler(() =>
+                new GrpcWebHandler(GrpcWebMode.GrpcWeb, new HttpClientHandler()));
+
+        builder.Services.AddGrpcClient<WarehouseScanSyncService.WarehouseScanSyncServiceClient>(options =>
+            {
+                options.Address = new Uri($"https://{Vars.Server}:5444");
+            })
+            .ConfigurePrimaryHttpMessageHandler(() =>
+                new GrpcWebHandler(GrpcWebMode.GrpcWeb, new HttpClientHandler()))
+            .ConfigureChannel(options =>
+            {
+                options.MaxReceiveMessageSize = 64 * 1024 * 1024;
+            });
+
+        builder.Services.AddSingleton<IGrpcClientFactory, GrpcClientFactory>();
+        builder.Services.AddSingleton<IIncomingService, GrpcIncomingService>();
+
+#if DEBUG
+        builder.Logging.AddDebug();
+#endif
+
+        var mauiApp = builder.Build();
+        Ioc.Default.ConfigureServices(mauiApp.Services);
+
+        return mauiApp;
     }
 }

@@ -1,46 +1,106 @@
+using Microsoft.Maui.ApplicationModel;
+using Microsoft.Extensions.DependencyInjection;
+using RequestManagement.WarehouseScan.Services;
 using RequestManagement.WarehouseScan.ViewModels;
 using ZXing.Net.Maui;
-using ZXing.Net.Maui.Controls;
 
 namespace RequestManagement.WarehouseScan.Views;
 
 public partial class MainPage : ContentPage
 {
-    private MainViewModel _viewModel;
-    public MainPage(MainViewModel viewModel)
+    private readonly MainViewModel _viewModel;
+    private readonly AuthTokenStore _tokenStore;
+    private readonly IServiceProvider _serviceProvider;
+    private int _isHandlingBarcode;
+
+    public MainPage(
+        MainViewModel viewModel,
+        AuthTokenStore tokenStore,
+        IServiceProvider serviceProvider)
     {
         InitializeComponent();
-        _viewModel = viewModel;
+
+        _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        _tokenStore = tokenStore ?? throw new ArgumentNullException(nameof(tokenStore));
+        _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
+
         BindingContext = _viewModel;
-        _ = _viewModel.Login();
+
         barcodeView.Options = new BarcodeReaderOptions
         {
-            Formats = BarcodeFormats.All,
+            Formats = BarcodeFormat.QrCode,
             AutoRotate = true,
             Multiple = false
         };
-        barcodeView.IsDetecting = true;
     }
 
-    private async void OnDetected(object sender, BarcodeDetectionEventArgs e)
+    protected override async void OnAppearing()
     {
-        foreach (var barcode in e.Results)
-            Console.WriteLine($"Barcodes: {barcode.Format} -> {barcode.Value}");
+        base.OnAppearing();
 
-        var first = e.Results?.FirstOrDefault();
-        if (first is not null)
+        var cameraPermission = await Permissions.CheckStatusAsync<Permissions.Camera>();
+        if (cameraPermission != PermissionStatus.Granted)
         {
-            barcodeView.IsDetecting = false;
-            async void Action()
-            {
-                await _viewModel.DetectionResult(first.Value);
-            }
-            Dispatcher.Dispatch(Action);
+            cameraPermission = await Permissions.RequestAsync<Permissions.Camera>();
+        }
+
+        if (cameraPermission != PermissionStatus.Granted)
+        {
+            await DisplayAlertAsync(
+                "Требуется доступ к камере",
+                "Разрешите доступ к камере, чтобы сканировать QR-коды этикеток.",
+                "Понятно");
+        }
+
+        // Load the local catalog first so the scanner can be used immediately.
+        // Network synchronization runs independently and cannot delay offline scanning.
+        await _viewModel.InitializeAsync();
+
+        if (cameraPermission == PermissionStatus.Granted)
+        {
+            _viewModel.RescanCommand.Execute(null);
+        }
+        else
+        {
+            _viewModel.IsDetecting = false;
+            _viewModel.ResultStatus = "Для сканирования разрешите приложению доступ к камере в настройках Android.";
+        }
+
+        _viewModel.SynchronizeCommand.Execute(null);
+    }
+
+    private async void OnDetected(object? sender, BarcodeDetectionEventArgs e)
+    {
+        var barcode = e.Results?.FirstOrDefault();
+        if (barcode is null || Interlocked.Exchange(ref _isHandlingBarcode, 1) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await MainThread.InvokeOnMainThreadAsync(
+                () => _viewModel.DetectionResult(barcode.Value));
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _isHandlingBarcode, 0);
         }
     }
 
-    private void OnToggleTorchClicked(object sender, EventArgs e)
+    private void OnToggleTorchClicked(object? sender, EventArgs e)
     {
-        barcodeView.IsTorchOn = !barcodeView.IsTorchOn;
+        _viewModel.IsTorchOn = !_viewModel.IsTorchOn;
+    }
+
+    private async void OnSwitchAccountClicked(object? sender, EventArgs e)
+    {
+        await _tokenStore.ClearTokenAsync();
+
+        var window = Application.Current?.Windows.FirstOrDefault();
+        if (window is not null)
+        {
+            window.Page = _serviceProvider.GetRequiredService<LoginPage>();
+        }
     }
 }
