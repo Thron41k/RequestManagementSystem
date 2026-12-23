@@ -55,4 +55,4 @@ jobs:
         run: dotnet restore RequestManagement.WarehouseScan/RequestManagement.WarehouseScan.csproj
 
       - name: Build Android Release
-        run: dotnet build RequestManagement.WarehouseScan/RequestManagement.WarehouseScan.csproj --configuration Release --framework net11.0-android --no-restore -p:ContinuousIntegrationBuild=true
+        run: dotnet build RequestManagement.WarehouseScan/RequestManagement.WarehouseScan.csproj --configuration Release --framework net11.0-android --no-restore -p:ContinuousIntegrationBuild=true -p:PublishReadyToRun=false
