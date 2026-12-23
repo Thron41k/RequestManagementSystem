@@ -12,6 +12,7 @@ public partial class MainPage : ContentPage
     private readonly AuthTokenStore _tokenStore;
     private readonly IServiceProvider _serviceProvider;
     private int _isHandlingBarcode;
+    private bool _hasInitialized;
 
     public MainPage(
         MainViewModel viewModel,
@@ -37,6 +38,15 @@ public partial class MainPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+
+        // A modal warehouse picker returns to this page. Do not reset the scan result
+        // or start another synchronization when that happens.
+        if (_hasInitialized)
+        {
+            return;
+        }
+
+        _hasInitialized = true;
 
         var cameraPermission = await Permissions.CheckStatusAsync<Permissions.Camera>();
         if (cameraPermission != PermissionStatus.Granted)
@@ -67,6 +77,47 @@ public partial class MainPage : ContentPage
         }
 
         _viewModel.SynchronizeCommand.Execute(null);
+    }
+
+    private async void OnSelectWarehouseClicked(object? sender, EventArgs e)
+    {
+        if (_viewModel.Warehouses.Count == 0)
+        {
+            await DisplayAlertAsync(
+                "Нет доступных складов",
+                "Локальный список складов пуст. Подключитесь к серверу и выполните синхронизацию.",
+                "Понятно");
+            return;
+        }
+
+        var wasDetecting = _viewModel.IsDetecting;
+        _viewModel.IsDetecting = false;
+
+        var picker = new WarehousePickerPage(
+            _viewModel.Warehouses,
+            _viewModel.SelectedWarehouse);
+
+        try
+        {
+            await Navigation.PushModalAsync(picker);
+        }
+        catch
+        {
+            _viewModel.IsDetecting = wasDetecting;
+            throw;
+        }
+
+        var selectedWarehouse = await picker.SelectionTask;
+        if (selectedWarehouse is not null &&
+            selectedWarehouse.Id != _viewModel.SelectedWarehouse?.Id)
+        {
+            _viewModel.SelectedWarehouse = selectedWarehouse;
+        }
+        else
+        {
+            // Selection was cancelled or the already-selected warehouse was kept.
+            _viewModel.IsDetecting = wasDetecting;
+        }
     }
 
     private async void OnDetected(object? sender, BarcodeDetectionEventArgs e)
