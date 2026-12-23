@@ -1,4 +1,5 @@
 using Microsoft.Maui.ApplicationModel;
+using Microsoft.Extensions.DependencyInjection;
 using RequestManagement.WarehouseScan.Services;
 using RequestManagement.WarehouseScan.ViewModels;
 using ZXing.Net.Maui;
@@ -9,19 +10,19 @@ public partial class MainPage : ContentPage
 {
     private readonly MainViewModel _viewModel;
     private readonly AuthTokenStore _tokenStore;
-    private readonly LoginPage _loginPage;
+    private readonly IServiceProvider _serviceProvider;
     private int _isHandlingBarcode;
 
     public MainPage(
         MainViewModel viewModel,
         AuthTokenStore tokenStore,
-        LoginPage loginPage)
+        IServiceProvider serviceProvider)
     {
         InitializeComponent();
 
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _tokenStore = tokenStore ?? throw new ArgumentNullException(nameof(tokenStore));
-        _loginPage = loginPage ?? throw new ArgumentNullException(nameof(loginPage));
+        _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
 
         BindingContext = _viewModel;
 
@@ -85,7 +86,7 @@ public partial class MainPage : ContentPage
         var window = Application.Current?.Windows.FirstOrDefault();
         if (window is not null)
         {
-            window.Page = _loginPage;
+            window.Page = _serviceProvider.GetRequiredService<LoginPage>();
         }
     }
 }
