@@ -1,3 +1,5 @@
+using Microsoft.Maui.ApplicationModel;
+
 namespace RequestManagement.WarehouseScan.Views;
 
 public partial class SettingsPage : ContentPage
