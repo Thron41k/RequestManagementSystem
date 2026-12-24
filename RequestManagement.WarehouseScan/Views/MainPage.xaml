@@ -188,7 +188,7 @@
                                 <RoundRectangle CornerRadius="0,7,7,0"/>
                             </Border.StrokeShape>
                             <ImageButton x:Name="ActionsDropdownButton"
-                                         Source="chevron-down.svg"
+                                         Source="chevrondown.svg"
                                          Clicked="OnActionsDropdownClicked"
                                          BackgroundColor="Transparent"
                                          Padding="15"
