@@ -111,15 +111,28 @@
                          HeightRequest="52"
                          Aspect="AspectFit"
                          SemanticProperties.Description="Включить или выключить фонарик"/>
-            <Button Grid.Column="1"
-                    Text="Действия  ⌄"
-                    Clicked="OnActionsClicked"
-                    BackgroundColor="#1D4ED8"
-                    TextColor="White"
-                    CornerRadius="10"
-                    HeightRequest="52"
-                    FontSize="16"
-                    FontAttributes="Bold"/>
+            <Grid Grid.Column="1"
+                  ColumnDefinitions="*,48"
+                  ColumnSpacing="2">
+                <Button Text="Сканировать ещё"
+                        Clicked="OnRescanButtonClicked"
+                        BackgroundColor="#1D4ED8"
+                        TextColor="White"
+                        CornerRadius="10"
+                        HeightRequest="52"
+                        FontSize="15"
+                        FontAttributes="Bold"/>
+                <Button Grid.Column="1"
+                        Text="⌄"
+                        Clicked="OnActionsDropdownClicked"
+                        BackgroundColor="#1D4ED8"
+                        TextColor="White"
+                        CornerRadius="10"
+                        HeightRequest="52"
+                        FontSize="20"
+                        FontAttributes="Bold"
+                        SemanticProperties.Description="Дополнительные действия"/>
+            </Grid>
             <Button Grid.Column="2"
                     Text="Выход"
                     Clicked="OnSwitchAccountClicked"
@@ -133,31 +146,22 @@
               x:Name="ActionsMenuOverlay"
               IsVisible="False"
               ZIndex="10">
-            <BoxView Color="#99000000">
+            <BoxView Color="#01000000">
                 <BoxView.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnDismissActionsMenu"/>
                 </BoxView.GestureRecognizers>
             </BoxView>
 
-            <Border HorizontalOptions="Center"
+            <Border HorizontalOptions="End"
                     VerticalOptions="End"
-                    Margin="12,0,12,76"
-                    WidthRequest="280"
+                    Margin="12,0,96,76"
+                    WidthRequest="260"
                     Padding="8"
                     BackgroundColor="White"
                     Stroke="#CBD5E1"
                     StrokeThickness="1"
                     StrokeShape="RoundRectangle 14">
                 <VerticalStackLayout Spacing="4">
-                    <Button Text="Сканировать ещё"
-                            Clicked="OnRescanActionClicked"
-                            BackgroundColor="White"
-                            TextColor="#0F172A"
-                            CornerRadius="10"
-                            HeightRequest="50"
-                            HorizontalOptions="Fill"
-                            FontSize="16"
-                            Padding="16,0"/>
                     <Button Text="Поиск номенклатуры"
                             Clicked="OnSearchActionClicked"
                             BackgroundColor="White"

@@ -10,8 +10,8 @@
     BackgroundColor="#F1F5F9">
 
     <Grid Padding="16"
-          RowDefinitions="Auto,Auto,*,Auto"
-          RowSpacing="12">
+          RowDefinitions="Auto,Auto,Auto,*,Auto,Auto"
+          RowSpacing="10">
 
         <VerticalStackLayout Grid.Row="0" Spacing="4">
             <Label Text="Поиск номенклатуры"
@@ -33,12 +33,47 @@
                    PlaceholderColor="#64748B"
                    CancelButtonColor="#1D4ED8"/>
 
-        <Grid Grid.Row="2"
+        <Border Grid.Row="2"
+                Padding="12,8"
+                BackgroundColor="White"
+                Stroke="#E2E8F0"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 10">
+            <Grid ColumnDefinitions="Auto,*"
+                  ColumnSpacing="10">
+                <Switch IsToggled="{Binding IsOnlyInStock, Mode=TwoWay}"
+                        IsEnabled="{Binding CanFilterByStock}"
+                        OnColor="#1D4ED8"
+                        ThumbColor="White"
+                        VerticalOptions="Center"/>
+                <VerticalStackLayout Grid.Column="1"
+                                     Spacing="2"
+                                     VerticalOptions="Center">
+                    <Label Text="{Binding StockFilterLabel}"
+                           FontSize="14"
+                           FontAttributes="Bold"
+                           TextColor="#0F172A"/>
+                    <Label Text="{Binding StockFilterStatus}"
+                           FontSize="12"
+                           TextColor="#64748B"/>
+                </VerticalStackLayout>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="3"
               RowDefinitions="Auto,*"
               RowSpacing="8">
-            <Label Text="{Binding ResultsSummary}"
-                   FontSize="13"
-                   TextColor="#475569"/>
+            <Grid ColumnDefinitions="*,Auto"
+                  ColumnSpacing="8">
+                <Label Text="{Binding ResultsSummary}"
+                       FontSize="13"
+                       TextColor="#475569"
+                       VerticalOptions="Center"/>
+                <ActivityIndicator Grid.Column="1"
+                                   IsRunning="{Binding IsLoading}"
+                                   IsVisible="{Binding IsLoading}"
+                                   Color="#1D4ED8"/>
+            </Grid>
 
             <CollectionView Grid.Row="1"
                             IsVisible="{Binding HasSearchQuery}"
@@ -57,7 +92,7 @@
                                FontAttributes="Bold"
                                TextColor="#334155"
                                HorizontalTextAlignment="Center"/>
-                        <Label Text="Измените поисковый запрос или проверьте синхронизацию каталога."
+                        <Label Text="Измените запрос или отключите фильтр наличия."
                                FontSize="14"
                                TextColor="#64748B"
                                HorizontalTextAlignment="Center"/>
@@ -109,7 +144,36 @@
             </CollectionView>
         </Grid>
 
-        <Button Grid.Row="3"
+        <Grid Grid.Row="4"
+              ColumnDefinitions="Auto,*,Auto"
+              ColumnSpacing="12"
+              IsVisible="{Binding HasSearchQuery}">
+            <Button Text="‹ Назад"
+                    Command="{Binding PreviousPageCommand}"
+                    IsEnabled="{Binding CanGoToPreviousPage}"
+                    BackgroundColor="#E2E8F0"
+                    TextColor="#334155"
+                    CornerRadius="9"
+                    HeightRequest="44"
+                    Padding="12,0"/>
+            <Label Grid.Column="1"
+                   Text="{Binding PageDisplay}"
+                   FontSize="13"
+                   TextColor="#475569"
+                   HorizontalTextAlignment="Center"
+                   VerticalTextAlignment="Center"/>
+            <Button Grid.Column="2"
+                    Text="Далее ›"
+                    Command="{Binding NextPageCommand}"
+                    IsEnabled="{Binding CanGoToNextPage}"
+                    BackgroundColor="#E2E8F0"
+                    TextColor="#334155"
+                    CornerRadius="9"
+                    HeightRequest="44"
+                    Padding="12,0"/>
+        </Grid>
+
+        <Button Grid.Row="5"
                 Text="Закрыть"
                 Clicked="OnCancelClicked"
                 BackgroundColor="#E2E8F0"
