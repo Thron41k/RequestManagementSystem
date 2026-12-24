@@ -127,7 +127,6 @@
                                 CornerRadius="10"
                                 HeightRequest="48"
                                 HorizontalOptions="Fill"
-                                HorizontalTextAlignment="Start"
                                 FontSize="15"
                                 Padding="14,0"
                                 SemanticProperties.Description="Поиск номенклатуры"
