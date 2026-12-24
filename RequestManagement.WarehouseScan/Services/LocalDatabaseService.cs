@@ -225,6 +225,26 @@ public sealed class LocalDatabaseService
             .FirstOrDefaultAsync();
     }
 
+    public async Task<Dictionary<int, double>> GetStockBalancesAsync(int warehouseId)
+    {
+        if (warehouseId <= 0)
+        {
+            return [];
+        }
+
+        await InitializeAsync();
+
+        var stocks = await _database.Table<LocalStock>()
+            .Where(item => item.WarehouseId == warehouseId)
+            .ToListAsync();
+
+        return stocks
+            .GroupBy(item => item.NomenclatureId)
+            .ToDictionary(
+                group => group.Key,
+                group => group.Sum(item => item.FinalQuantity));
+    }
+
     public async Task<double?> GetStockBalanceAsync(int warehouseId, int nomenclatureId)
     {
         await InitializeAsync();
