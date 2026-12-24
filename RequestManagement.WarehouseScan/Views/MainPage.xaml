@@ -132,6 +132,7 @@
                         FontSize="20"
                         FontAttributes="Bold"
                         SemanticProperties.Description="Дополнительные действия"/>
+            </Grid>
             <Button Grid.Column="2"
                     Text="Выход"
                     Clicked="OnSwitchAccountClicked"
