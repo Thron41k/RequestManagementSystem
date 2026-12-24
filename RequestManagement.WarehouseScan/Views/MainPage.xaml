@@ -5,7 +5,6 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:RequestManagement.WarehouseScan.ViewModels"
     xmlns:controls="clr-namespace:ZXing.Net.Maui.Controls;assembly=ZXing.Net.MAUI.Controls"
-    xmlns:shiny="http://shiny.net/maui/controls"
     x:DataType="vm:MainViewModel"
     Title="WarehouseScan"
     BackgroundColor="#101820">
@@ -100,53 +99,115 @@
 
         <Grid Grid.Row="2"
               Padding="12"
-              ColumnDefinitions="56,*,Auto"
-              ColumnSpacing="10"
+              RowDefinitions="Auto,Auto"
+              RowSpacing="8"
               BackgroundColor="#E6101820">
-            <ImageButton Source="flashlight.svg"
-                         Clicked="OnToggleTorchClicked"
-                         BackgroundColor="#334155"
-                         Padding="14"
-                         CornerRadius="10"
-                         WidthRequest="56"
-                         HeightRequest="52"
-                         Aspect="AspectFit"
-                         SemanticProperties.Description="Включить или выключить фонарик"/>
+            <Grid Grid.Row="0"
+                  ColumnDefinitions="56,*,Auto"
+                  ColumnSpacing="10">
+                <Border Grid.Column="1"
+                        x:Name="ActionsMenu"
+                        IsVisible="False"
+                        HorizontalOptions="End"
+                        WidthRequest="260"
+                        Padding="4"
+                        BackgroundColor="White"
+                        Stroke="#E1E1E1"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 8">
+                    <Border.Shadow>
+                        <Shadow Brush="#000000"
+                                Opacity="0.18"
+                                Radius="12"
+                                Offset="0,4"/>
+                    </Border.Shadow>
+                    <Button Text="Поиск номенклатуры"
+                            ImageSource="search.svg"
+                            ContentLayout="Left,12"
+                            Clicked="OnSearchActionClicked"
+                            BackgroundColor="Transparent"
+                            TextColor="#242424"
+                            CornerRadius="4"
+                            HeightRequest="48"
+                            HorizontalOptions="Fill"
+                            FontSize="15"
+                            Padding="14,0"
+                            SemanticProperties.Description="Поиск номенклатуры"
+                            SemanticProperties.Hint="Открывает ручной поиск по наименованию, артикулу и коду"/>
+                </Border>
+            </Grid>
 
-            <shiny:ButtonGroup Grid.Column="1"
-                               HorizontalOptions="Fill"
-                               VerticalOptions="Center">
-                <shiny:ShinyButton Text="Сканировать ещё"
-                                   Clicked="OnRescanButtonClicked"
-                                   Type="Primary"
-                                   HeightRequest="52"
-                                   HorizontalOptions="FillAndExpand"
-                                   ContentPadding="16,10"
-                                   FontSize="15"
-                                   FontAttributes="Bold"
-                                   SemanticProperties.Description="Сканировать ещё"
-                                   SemanticProperties.Hint="Запускает сканирование следующего QR-кода"/>
+            <Grid Grid.Row="1"
+                  ColumnDefinitions="56,*,Auto"
+                  ColumnSpacing="10">
+                <ImageButton Source="flashlight.svg"
+                             Clicked="OnToggleTorchClicked"
+                             BackgroundColor="#334155"
+                             Padding="14"
+                             CornerRadius="10"
+                             WidthRequest="56"
+                             HeightRequest="52"
+                             Aspect="AspectFit"
+                             SemanticProperties.Description="Включить или выключить фонарик"/>
 
-                <shiny:ButtonGroupSeparator />
+                <Border Grid.Column="1"
+                        Padding="0"
+                        Stroke="#0F6CBD"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 8">
+                    <Grid ColumnDefinitions="*,1,48"
+                          ColumnSpacing="0">
+                        <Border BackgroundColor="#0F6CBD"
+                                StrokeThickness="0">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="7,0,0,7"/>
+                            </Border.StrokeShape>
+                            <Button Text="Сканировать ещё"
+                                    Clicked="OnRescanButtonClicked"
+                                    BackgroundColor="Transparent"
+                                    TextColor="White"
+                                    CornerRadius="0"
+                                    HeightRequest="52"
+                                    FontSize="15"
+                                    FontAttributes="Bold"
+                                    Padding="16,0"
+                                    SemanticProperties.Description="Сканировать ещё"
+                                    SemanticProperties.Hint="Запускает сканирование следующего QR-кода"/>
+                        </Border>
 
-                <shiny:ShinyButton RightMotionIcon="chevron-down"
-                                   Clicked="OnActionsDropdownClicked"
-                                   Type="Primary"
-                                   WidthRequest="52"
-                                   HeightRequest="52"
-                                   ContentPadding="12,10"
-                                   IconSize="22"
-                                   SemanticProperties.Description="Дополнительные действия"
-                                   SemanticProperties.Hint="Открывает список дополнительных действий"/>
-            </shiny:ButtonGroup>
+                        <BoxView Grid.Column="1"
+                                 WidthRequest="1"
+                                 Margin="0,10"
+                                 Color="#80FFFFFF"
+                                 InputTransparent="True"/>
 
-            <Button Grid.Column="2"
-                    Text="Выход"
-                    Clicked="OnSwitchAccountClicked"
-                    BackgroundColor="#475569"
-                    TextColor="White"
-                    CornerRadius="10"
-                    HeightRequest="52"/>
+                        <Border Grid.Column="2"
+                                BackgroundColor="#115EA3"
+                                StrokeThickness="0">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="0,7,7,0"/>
+                            </Border.StrokeShape>
+                            <ImageButton x:Name="ActionsDropdownButton"
+                                         Source="chevron-down.svg"
+                                         Clicked="OnActionsDropdownClicked"
+                                         BackgroundColor="Transparent"
+                                         Padding="15"
+                                         HeightRequest="52"
+                                         Aspect="AspectFit"
+                                         SemanticProperties.Description="Дополнительные действия"
+                                         SemanticProperties.Hint="Открывает меню дополнительных действий"/>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <Button Grid.Column="2"
+                        Text="Выход"
+                        Clicked="OnSwitchAccountClicked"
+                        BackgroundColor="#475569"
+                        TextColor="White"
+                        CornerRadius="10"
+                        HeightRequest="52"/>
+            </Grid>
         </Grid>
     </Grid>
 </ContentPage>
