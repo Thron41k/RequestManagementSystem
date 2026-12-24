@@ -42,7 +42,6 @@
                                    Color="#1D4ED8"/>
                 <Button Text="Синхронизировать каталог"
                         Command="{Binding SynchronizeCommand}"
-                        IsEnabled="{Binding IsSyncing, Converter={StaticResource InverseBoolConverter}}"
                         BackgroundColor="#1D4ED8"
                         TextColor="White"
                         CornerRadius="10"
