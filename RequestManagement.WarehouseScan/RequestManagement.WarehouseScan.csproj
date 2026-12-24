@@ -11,8 +11,8 @@
 
     <ApplicationTitle>WarehouseScan</ApplicationTitle>
     <ApplicationId>com.companyname.requestmanagement.warehousescan</ApplicationId>
-    <ApplicationDisplayVersion>1.7</ApplicationDisplayVersion>
-    <ApplicationVersion>8</ApplicationVersion>
+    <ApplicationDisplayVersion>1.8</ApplicationDisplayVersion>
+    <ApplicationVersion>9</ApplicationVersion>
 
     <WindowsPackageType>None</WindowsPackageType>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
@@ -29,6 +29,7 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Maui" Version="18.0.0" />
+    <PackageReference Include="Shiny.Maui.Controls" Version="3.2.0" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
     <PackageReference Include="Microsoft.Maui.Controls" Version="11.0.20" />
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.1" />
