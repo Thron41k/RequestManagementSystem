@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="RequestManagement.WarehouseScan.Views.SettingsPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:RequestManagement.WarehouseScan.ViewModels"
+    x:DataType="vm:MainViewModel"
+    Title="Настройки"
+    BackgroundColor="#F1F5F9">
+
+    <Grid Padding="20"
+          RowDefinitions="Auto,Auto,*,Auto"
+          RowSpacing="16">
+
+        <VerticalStackLayout Grid.Row="0" Spacing="5">
+            <Label Text="Настройки"
+                   FontSize="26"
+                   FontAttributes="Bold"
+                   TextColor="#0F172A"/>
+            <Label Text="Обновление локального каталога номенклатуры и остатков."
+                   FontSize="15"
+                   TextColor="#64748B"/>
+        </VerticalStackLayout>
+
+        <Border Grid.Row="1"
+                Padding="16"
+                BackgroundColor="White"
+                Stroke="#E2E8F0"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 14">
+            <VerticalStackLayout Spacing="12">
+                <Label Text="Синхронизация"
+                       FontSize="18"
+                       FontAttributes="Bold"
+                       TextColor="#0F172A"/>
+                <Label Text="{Binding SyncStatus}"
+                       FontSize="14"
+                       TextColor="#475569"
+                       LineBreakMode="WordWrap"/>
+                <ActivityIndicator IsRunning="{Binding IsSyncing}"
+                                   IsVisible="{Binding IsSyncing}"
+                                   Color="#1D4ED8"/>
+                <Button Text="Синхронизировать каталог"
+                        Command="{Binding SynchronizeCommand}"
+                        IsEnabled="{Binding IsSyncing, Converter={StaticResource InverseBoolConverter}}"
+                        BackgroundColor="#1D4ED8"
+                        TextColor="White"
+                        CornerRadius="10"
+                        HeightRequest="50"/>
+            </VerticalStackLayout>
+        </Border>
+
+        <Button Grid.Row="3"
+                Text="Готово"
+                Clicked="OnCloseClicked"
+                BackgroundColor="#E2E8F0"
+                TextColor="#334155"
+                CornerRadius="10"
+                HeightRequest="50"/>
+    </Grid>
+</ContentPage>
