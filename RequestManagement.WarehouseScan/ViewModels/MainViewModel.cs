@@ -57,9 +57,6 @@ public partial class MainViewModel : ObservableObject
     private string _resultUnit = string.Empty;
 
     [ObservableProperty]
-    private string _resultWarehouse = string.Empty;
-
-    [ObservableProperty]
     private string _resultBalance = string.Empty;
 
     [ObservableProperty]
@@ -250,6 +247,18 @@ public partial class MainViewModel : ObservableObject
         ResultStatus = "Номенклатура не выбрана. Отсканируйте этикетку повторно.";
     }
 
+    public async Task SelectNomenclatureFromSearchAsync(LocalNomenclature nomenclature)
+    {
+        ArgumentNullException.ThrowIfNull(nomenclature);
+
+        LegacyQrCandidates.Clear();
+        _lastResolvedNomenclatureId = nomenclature.Id;
+        _lastResolutionSource = "ручному поиску";
+        IsDetecting = false;
+
+        await DisplayNomenclatureAsync(nomenclature.Id, _lastResolutionSource);
+    }
+
     [RelayCommand]
     private void Rescan()
     {
@@ -272,13 +281,6 @@ public partial class MainViewModel : ObservableObject
     {
         ClearResult();
 
-        if (SelectedWarehouse is null)
-        {
-            ResultStatus = $"Номенклатура распознана по {source}. Выберите склад, чтобы увидеть остаток.";
-            IsDetecting = false;
-            return;
-        }
-
         try
         {
             var nomenclature = await _localDatabase.FindNomenclatureAsync(nomenclatureId);
@@ -292,7 +294,13 @@ public partial class MainViewModel : ObservableObject
             ResultCode = nomenclature.Code;
             ResultArticle = nomenclature.Article;
             ResultUnit = nomenclature.UnitOfMeasure;
-            ResultWarehouse = SelectedWarehouse.Name;
+
+            if (SelectedWarehouse is null)
+            {
+                ResultStatus = $"Номенклатура найдена по {source}. Выберите склад, чтобы увидеть остаток.";
+                IsDetecting = false;
+                return;
+            }
 
             var stockBalance = await _localDatabase.GetStockBalanceAsync(
                 SelectedWarehouse.Id,
@@ -350,7 +358,6 @@ public partial class MainViewModel : ObservableObject
         ResultCode = string.Empty;
         ResultArticle = string.Empty;
         ResultUnit = string.Empty;
-        ResultWarehouse = string.Empty;
         ResultBalance = string.Empty;
     }
 }

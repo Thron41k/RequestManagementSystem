@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="RequestManagement.WarehouseScan.Views.NomenclatureSearchPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:RequestManagement.WarehouseScan.ViewModels"
+    xmlns:models="clr-namespace:RequestManagement.WarehouseScan.Models"
+    x:DataType="vm:NomenclatureSearchViewModel"
+    Title="Поиск номенклатуры"
+    BackgroundColor="#F1F5F9">
+
+    <Grid Padding="16"
+          RowDefinitions="Auto,Auto,*,Auto"
+          RowSpacing="12">
+
+        <VerticalStackLayout Grid.Row="0" Spacing="4">
+            <Label Text="Поиск номенклатуры"
+                   FontSize="24"
+                   FontAttributes="Bold"
+                   TextColor="#0F172A"/>
+            <Label Text="По наименованию, артикулу или коду"
+                   FontSize="14"
+                   TextColor="#64748B"/>
+        </VerticalStackLayout>
+
+        <SearchBar Grid.Row="1"
+                   Text="{Binding SearchText, Mode=TwoWay}"
+                   Placeholder="Введите наименование, артикул или код..."
+                   FontSize="16"
+                   HeightRequest="54"
+                   BackgroundColor="White"
+                   TextColor="#0F172A"
+                   PlaceholderColor="#64748B"
+                   CancelButtonColor="#1D4ED8"/>
+
+        <Grid Grid.Row="2"
+              RowDefinitions="Auto,*"
+              RowSpacing="8">
+            <Label Text="{Binding ResultsSummary}"
+                   FontSize="13"
+                   TextColor="#475569"/>
+
+            <CollectionView Grid.Row="1"
+                            ItemsSource="{Binding Results}"
+                            SelectionMode="Single"
+                            SelectionChanged="OnSelectionChanged"
+                            ItemsLayout="VerticalList">
+
+                <CollectionView.EmptyView>
+                    <VerticalStackLayout Padding="24"
+                                         Spacing="8"
+                                         VerticalOptions="Center"
+                                         HorizontalOptions="Center">
+                        <Label Text="Ничего не найдено"
+                               FontSize="18"
+                               FontAttributes="Bold"
+                               TextColor="#334155"
+                               HorizontalTextAlignment="Center"/>
+                        <Label Text="Измените поисковый запрос или проверьте синхронизацию каталога."
+                               FontSize="14"
+                               TextColor="#64748B"
+                               HorizontalTextAlignment="Center"/>
+                    </VerticalStackLayout>
+                </CollectionView.EmptyView>
+
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="models:LocalNomenclature">
+                        <Border Margin="0,3"
+                                Padding="14"
+                                BackgroundColor="White"
+                                Stroke="#E2E8F0"
+                                StrokeThickness="1"
+                                StrokeShape="RoundRectangle 12">
+                            <Grid ColumnDefinitions="*,Auto"
+                                  ColumnSpacing="10">
+                                <VerticalStackLayout Spacing="5">
+                                    <Label Text="{Binding Name}"
+                                           FontSize="16"
+                                           FontAttributes="Bold"
+                                           TextColor="#0F172A"
+                                           LineBreakMode="WordWrap"/>
+                                    <FlexLayout Direction="Row"
+                                                Wrap="Wrap"
+                                                JustifyContent="Start"
+                                                AlignItems="Center">
+                                        <Label Text="{Binding Article, StringFormat='Артикул: {0}'}"
+                                               FontSize="13"
+                                               TextColor="#475569"
+                                               Margin="0,0,12,0"/>
+                                        <Label Text="{Binding Code, StringFormat='Код: {0}'}"
+                                               FontSize="13"
+                                               TextColor="#475569"
+                                               Margin="0,0,12,0"/>
+                                        <Label Text="{Binding UnitOfMeasure, StringFormat='Ед.: {0}'}"
+                                               FontSize="13"
+                                               TextColor="#64748B"/>
+                                    </FlexLayout>
+                                </VerticalStackLayout>
+                                <Label Grid.Column="1"
+                                       Text="›"
+                                       FontSize="28"
+                                       TextColor="#64748B"
+                                       VerticalOptions="Center"/>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </Grid>
+
+        <Button Grid.Row="3"
+                Text="Закрыть"
+                Clicked="OnCancelClicked"
+                BackgroundColor="#E2E8F0"
+                TextColor="#334155"
+                CornerRadius="10"
+                HeightRequest="50"/>
+    </Grid>
+</ContentPage>

@@ -42,9 +42,7 @@ public partial class MainPage : ContentPage
     {
         base.OnAppearing();
 
-        // Returning from the modal picker must not clear the current scan result.
-        // Other appearances (for example after switching accounts) still initialize
-        // the scanner and synchronize the catalog.
+        // Returning from a modal page must preserve the current scan result.
         if (_isPreparingPage || (_hasInitialized && !_refreshOnNextAppearing))
         {
             return;
@@ -69,8 +67,7 @@ public partial class MainPage : ContentPage
                     "Понятно");
             }
 
-            // Load the local catalog first so the scanner can be used immediately.
-            // Network synchronization runs independently and cannot delay offline scanning.
+            // Load local data before allowing offline scanning.
             await _viewModel.InitializeAsync();
 
             if (cameraPermission == PermissionStatus.Granted)
@@ -80,9 +77,10 @@ public partial class MainPage : ContentPage
             else
             {
                 _viewModel.IsDetecting = false;
-                _viewModel.ResultStatus = "Для сканирования разрешите приложению доступ к камере в настройках Android.";
             }
 
+            // Refresh the catalog in the background. The action is also available
+            // manually in Settings.
             _viewModel.SynchronizeCommand.Execute(null);
         }
         finally
@@ -99,7 +97,7 @@ public partial class MainPage : ContentPage
         {
             await DisplayAlertAsync(
                 "Нет доступных складов",
-                "Локальный список складов пуст. Подключитесь к серверу и выполните синхронизацию.",
+                "Локальный список складов пуст. Откройте настройки и выполните синхронизацию.",
                 "Понятно");
             return;
         }
@@ -122,6 +120,7 @@ public partial class MainPage : ContentPage
             _viewModel.IsDetecting = wasDetecting;
             throw;
         }
+
         if (selectedWarehouse is not null &&
             selectedWarehouse.Id != _viewModel.SelectedWarehouse?.Id)
         {
@@ -129,9 +128,68 @@ public partial class MainPage : ContentPage
         }
         else
         {
-            // Selection was cancelled or the already-selected warehouse was kept.
             _viewModel.IsDetecting = wasDetecting;
         }
+    }
+
+    private async void OnSettingsClicked(object? sender, EventArgs e)
+    {
+        var wasDetecting = _viewModel.IsDetecting;
+        _viewModel.IsDetecting = false;
+
+        var settingsPage = new SettingsPage(_viewModel);
+        try
+        {
+            await Navigation.PushModalAsync(settingsPage);
+            await settingsPage.ClosedTask;
+        }
+        finally
+        {
+            _viewModel.IsDetecting = wasDetecting && _viewModel.SelectedWarehouse is not null;
+        }
+    }
+
+    private async void OnActionsClicked(object? sender, EventArgs e)
+    {
+        var wasDetecting = _viewModel.IsDetecting;
+        _viewModel.IsDetecting = false;
+
+        var action = await DisplayActionSheetAsync(
+            "Выберите действие",
+            "Отмена",
+            null,
+            "Сканировать ещё",
+            "Поиск номенклатуры");
+
+        switch (action)
+        {
+            case "Сканировать ещё":
+                _viewModel.RescanCommand.Execute(null);
+                break;
+
+            case "Поиск номенклатуры":
+                await OpenNomenclatureSearchAsync(wasDetecting);
+                break;
+
+            default:
+                _viewModel.IsDetecting = wasDetecting;
+                break;
+        }
+    }
+
+    private async Task OpenNomenclatureSearchAsync(bool wasDetecting)
+    {
+        var searchPage = _serviceProvider.GetRequiredService<NomenclatureSearchPage>();
+        await Navigation.PushModalAsync(searchPage);
+
+        var selected = await searchPage.SelectionTask;
+        if (selected is null)
+        {
+            _viewModel.IsDetecting = wasDetecting;
+            return;
+        }
+
+        await _viewModel.SelectNomenclatureFromSearchAsync(selected);
     }
 
     private async void OnDetected(object? sender, BarcodeDetectionEventArgs e)
