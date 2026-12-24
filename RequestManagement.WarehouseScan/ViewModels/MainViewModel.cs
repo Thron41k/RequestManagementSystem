@@ -281,13 +281,6 @@ public partial class MainViewModel : ObservableObject
     {
         ClearResult();
 
-        if (SelectedWarehouse is null)
-        {
-            ResultStatus = $"Номенклатура распознана по {source}. Выберите склад, чтобы увидеть остаток.";
-            IsDetecting = false;
-            return;
-        }
-
         try
         {
             var nomenclature = await _localDatabase.FindNomenclatureAsync(nomenclatureId);
@@ -301,6 +294,13 @@ public partial class MainViewModel : ObservableObject
             ResultCode = nomenclature.Code;
             ResultArticle = nomenclature.Article;
             ResultUnit = nomenclature.UnitOfMeasure;
+
+            if (SelectedWarehouse is null)
+            {
+                ResultStatus = $"Номенклатура найдена по {source}. Выберите склад, чтобы увидеть остаток.";
+                IsDetecting = false;
+                return;
+            }
 
             var stockBalance = await _localDatabase.GetStockBalanceAsync(
                 SelectedWarehouse.Id,
