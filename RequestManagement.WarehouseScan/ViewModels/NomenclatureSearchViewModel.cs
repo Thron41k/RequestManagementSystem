@@ -50,6 +50,9 @@ public partial class NomenclatureSearchViewModel(LocalDatabaseService localDatab
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();
 
+    private static bool Contains(string? value, string term) =>
+        value?.Contains(term, StringComparison.OrdinalIgnoreCase) == true;
+
     private void ApplyFilter()
     {
         if (!_initialized)
@@ -61,9 +64,9 @@ public partial class NomenclatureSearchViewModel(LocalDatabaseService localDatab
         var filtered = string.IsNullOrEmpty(term)
             ? _allNomenclatures
             : _allNomenclatures.Where(item =>
-                    item.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                    item.Article.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                    item.Code.Contains(term, StringComparison.OrdinalIgnoreCase))
+                    Contains(item.Name, term) ||
+                    Contains(item.Article, term) ||
+                    Contains(item.Code, term))
                 .ToList();
 
         Results.Clear();
