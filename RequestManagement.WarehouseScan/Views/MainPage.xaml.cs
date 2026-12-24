@@ -149,37 +149,58 @@ public partial class MainPage : ContentPage
         }
     }
 
+    private bool _wasDetectingBeforeActionsMenu;
+
     private void OnRescanButtonClicked(object? sender, EventArgs e)
     {
+        CloseActionsMenu(restoreScanner: false);
         _viewModel.RescanCommand.Execute(null);
     }
 
-    private async void OnActionsDropdownClicked(object? sender, EventArgs e)
+    private void OnActionsDropdownClicked(object? sender, EventArgs e)
     {
-        var wasDetecting = _viewModel.IsDetecting;
+        if (ActionsMenu.IsVisible)
+        {
+            CloseActionsMenu(restoreScanner: true);
+            return;
+        }
+
+        _wasDetectingBeforeActionsMenu = _viewModel.IsDetecting;
         _viewModel.IsDetecting = false;
+        ActionsMenu.IsVisible = true;
+        ActionsDropdownButton.Rotation = 180;
+        SemanticProperties.SetHint(
+            ActionsDropdownButton,
+            "Закрывает меню дополнительных действий");
+    }
+
+    private async void OnSearchActionClicked(object? sender, EventArgs e)
+    {
+        var wasDetecting = _wasDetectingBeforeActionsMenu;
+        CloseActionsMenu(restoreScanner: false);
 
         try
         {
-            var action = await DisplayActionSheetAsync(
-                "Дополнительные действия",
-                "Отмена",
-                null,
-                "Поиск номенклатуры");
-
-            if (action == "Поиск номенклатуры")
-            {
-                await OpenNomenclatureSearchAsync(wasDetecting);
-            }
-            else
-            {
-                _viewModel.IsDetecting = wasDetecting;
-            }
+            await OpenNomenclatureSearchAsync(wasDetecting);
         }
         catch
         {
             _viewModel.IsDetecting = wasDetecting;
             throw;
+        }
+    }
+
+    private void CloseActionsMenu(bool restoreScanner)
+    {
+        ActionsMenu.IsVisible = false;
+        ActionsDropdownButton.Rotation = 0;
+        SemanticProperties.SetHint(
+            ActionsDropdownButton,
+            "Открывает меню дополнительных действий");
+
+        if (restoreScanner)
+        {
+            _viewModel.IsDetecting = _wasDetectingBeforeActionsMenu;
         }
     }
 
