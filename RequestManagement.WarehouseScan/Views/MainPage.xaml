@@ -128,5 +128,47 @@
                     CornerRadius="10"
                     HeightRequest="52"/>
         </Grid>
+
+        <Grid Grid.RowSpan="3"
+              x:Name="ActionsMenuOverlay"
+              IsVisible="False"
+              ZIndex="10">
+            <BoxView Color="#99000000">
+                <BoxView.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnDismissActionsMenu"/>
+                </BoxView.GestureRecognizers>
+            </BoxView>
+
+            <Border HorizontalOptions="Center"
+                    VerticalOptions="End"
+                    Margin="12,0,12,76"
+                    WidthRequest="280"
+                    Padding="8"
+                    BackgroundColor="White"
+                    Stroke="#CBD5E1"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 14">
+                <VerticalStackLayout Spacing="4">
+                    <Button Text="Сканировать ещё"
+                            Clicked="OnRescanActionClicked"
+                            BackgroundColor="White"
+                            TextColor="#0F172A"
+                            CornerRadius="10"
+                            HeightRequest="50"
+                            HorizontalOptions="Fill"
+                            FontSize="16"
+                            Padding="16,0"/>
+                    <Button Text="Поиск номенклатуры"
+                            Clicked="OnSearchActionClicked"
+                            BackgroundColor="White"
+                            TextColor="#0F172A"
+                            CornerRadius="10"
+                            HeightRequest="50"
+                            HorizontalOptions="Fill"
+                            FontSize="16"
+                            Padding="16,0"/>
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
     </Grid>
 </ContentPage>

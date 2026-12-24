@@ -149,31 +149,52 @@ public partial class MainPage : ContentPage
         }
     }
 
-    private async void OnActionsClicked(object? sender, EventArgs e)
+    private bool _wasDetectingBeforeActionsMenu;
+
+    private void OnActionsClicked(object? sender, EventArgs e)
     {
-        var wasDetecting = _viewModel.IsDetecting;
-        _viewModel.IsDetecting = false;
-
-        var action = await DisplayActionSheetAsync(
-            "Выберите действие",
-            "Отмена",
-            null,
-            "Сканировать ещё",
-            "Поиск номенклатуры");
-
-        switch (action)
+        if (ActionsMenuOverlay.IsVisible)
         {
-            case "Сканировать ещё":
-                _viewModel.RescanCommand.Execute(null);
-                break;
+            return;
+        }
 
-            case "Поиск номенклатуры":
-                await OpenNomenclatureSearchAsync(wasDetecting);
-                break;
+        _wasDetectingBeforeActionsMenu = _viewModel.IsDetecting;
+        _viewModel.IsDetecting = false;
+        ActionsMenuOverlay.IsVisible = true;
+    }
 
-            default:
-                _viewModel.IsDetecting = wasDetecting;
-                break;
+    private void OnDismissActionsMenu(object? sender, TappedEventArgs e) =>
+        CloseActionsMenu(restoreScanner: true);
+
+    private void OnRescanActionClicked(object? sender, EventArgs e)
+    {
+        CloseActionsMenu(restoreScanner: false);
+        _viewModel.RescanCommand.Execute(null);
+    }
+
+    private async void OnSearchActionClicked(object? sender, EventArgs e)
+    {
+        var wasDetecting = _wasDetectingBeforeActionsMenu;
+        CloseActionsMenu(restoreScanner: false);
+
+        try
+        {
+            await OpenNomenclatureSearchAsync(wasDetecting);
+        }
+        catch
+        {
+            _viewModel.IsDetecting = wasDetecting;
+            throw;
+        }
+    }
+
+    private void CloseActionsMenu(bool restoreScanner)
+    {
+        ActionsMenuOverlay.IsVisible = false;
+
+        if (restoreScanner)
+        {
+            _viewModel.IsDetecting = _wasDetectingBeforeActionsMenu;
         }
     }
 
