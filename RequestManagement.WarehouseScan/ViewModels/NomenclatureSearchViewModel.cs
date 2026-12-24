@@ -91,6 +91,7 @@ public partial class NomenclatureSearchViewModel(LocalDatabaseService localDatab
                 catch (Exception exception)
                 {
                     CanFilterByStock = false;
+                    IsOnlyInStock = false;
                     StockFilterStatus = $"Не удалось загрузить остатки: {exception.Message}";
                 }
             }
@@ -182,7 +183,7 @@ public partial class NomenclatureSearchViewModel(LocalDatabaseService localDatab
             Contains(item.Article, term) ||
             Contains(item.Code, term));
 
-        if (IsOnlyInStock && _warehouseId.HasValue)
+        if (IsOnlyInStock && CanFilterByStock && _warehouseId.HasValue)
         {
             query = query.Where(item =>
                 _warehouseBalances.TryGetValue(item.Id, out var balance) &&
