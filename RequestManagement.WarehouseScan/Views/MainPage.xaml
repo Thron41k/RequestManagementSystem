@@ -157,7 +157,7 @@
                             HeightRequest="50"
                             HorizontalOptions="Fill"
                             FontSize="16"
-                            HorizontalTextAlignment="Start"/>
+                            Padding="16,0"/>
                     <Button Text="Поиск номенклатуры"
                             Clicked="OnSearchActionClicked"
                             BackgroundColor="White"
@@ -166,7 +166,7 @@
                             HeightRequest="50"
                             HorizontalOptions="Fill"
                             FontSize="16"
-                            HorizontalTextAlignment="Start"/>
+                            Padding="16,0"/>
                 </VerticalStackLayout>
             </Border>
         </Grid>
