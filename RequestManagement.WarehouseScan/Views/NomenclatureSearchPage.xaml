@@ -41,6 +41,7 @@
                    TextColor="#475569"/>
 
             <CollectionView Grid.Row="1"
+                            IsVisible="{Binding HasSearchQuery}"
                             ItemsSource="{Binding Results}"
                             SelectionMode="Single"
                             SelectionChanged="OnSelectionChanged"
