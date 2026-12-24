@@ -4,6 +4,7 @@ using Grpc.Net.ClientFactory;
 using Grpc.Net.Client.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Shiny;
 using RequestManagement.Common.Interfaces;
 using RequestManagement.Server.Controllers;
 using RequestManagement.WarehouseScan.Services;
@@ -23,6 +24,7 @@ public static class MauiProgram
 
         builder
             .UseMauiApp<App>()
+            .UseShinyControls()
             .UseMauiCommunityToolkit()
             .UseBarcodeReader()
             .ConfigureFonts(fonts =>
