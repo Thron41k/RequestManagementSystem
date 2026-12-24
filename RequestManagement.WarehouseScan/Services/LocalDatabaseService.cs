@@ -156,6 +156,14 @@ public sealed class LocalDatabaseService
             .ToListAsync();
     }
 
+    public async Task<List<LocalNomenclature>> GetNomenclaturesAsync()
+    {
+        await InitializeAsync();
+        return await _database.Table<LocalNomenclature>()
+            .OrderBy(item => item.Name)
+            .ToListAsync();
+    }
+
     public async Task<LocalIncomingQrLink?> FindIncomingQrLinkAsync(int incomingId)
     {
         await InitializeAsync();
