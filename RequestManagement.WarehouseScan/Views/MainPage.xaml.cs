@@ -137,9 +137,11 @@ public partial class MainPage : ContentPage
         var wasDetecting = _viewModel.IsDetecting;
         _viewModel.IsDetecting = false;
 
+        var settingsPage = new SettingsPage(_viewModel);
         try
         {
-            await Navigation.PushModalAsync(new SettingsPage(_viewModel));
+            await Navigation.PushModalAsync(settingsPage);
+            await settingsPage.ClosedTask;
         }
         finally
         {
