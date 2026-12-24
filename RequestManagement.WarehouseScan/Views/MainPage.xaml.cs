@@ -169,6 +169,9 @@ public partial class MainPage : ContentPage
         _viewModel.IsDetecting = false;
         ActionsMenu.IsVisible = true;
         ActionsDropdownButton.Text = "▴";
+        SemanticProperties.SetHint(
+            ActionsDropdownButton,
+            "Закрывает меню дополнительных действий");
     }
 
     private async void OnSearchActionClicked(object? sender, EventArgs e)
@@ -191,6 +194,9 @@ public partial class MainPage : ContentPage
     {
         ActionsMenu.IsVisible = false;
         ActionsDropdownButton.Text = "▾";
+        SemanticProperties.SetHint(
+            ActionsDropdownButton,
+            "Открывает меню дополнительных действий");
 
         if (restoreScanner)
         {
