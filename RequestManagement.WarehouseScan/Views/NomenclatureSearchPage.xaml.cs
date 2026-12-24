@@ -9,12 +9,18 @@ public partial class NomenclatureSearchPage : ContentPage
     private readonly TaskCompletionSource<LocalNomenclature?> _selection =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    private readonly MainViewModel _mainViewModel;
+
     public Task<LocalNomenclature?> SelectionTask => _selection.Task;
 
-    public NomenclatureSearchPage(NomenclatureSearchViewModel viewModel)
+    public NomenclatureSearchPage(
+        NomenclatureSearchViewModel viewModel,
+        MainViewModel mainViewModel)
     {
         InitializeComponent();
+
         BindingContext = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        _mainViewModel = mainViewModel ?? throw new ArgumentNullException(nameof(mainViewModel));
     }
 
     protected override async void OnAppearing()
@@ -23,7 +29,9 @@ public partial class NomenclatureSearchPage : ContentPage
 
         if (BindingContext is NomenclatureSearchViewModel viewModel)
         {
-            await viewModel.InitializeAsync();
+            await viewModel.InitializeAsync(
+                _mainViewModel.SelectedWarehouse?.Id,
+                _mainViewModel.SelectedWarehouse?.Name ?? string.Empty);
         }
     }
 
