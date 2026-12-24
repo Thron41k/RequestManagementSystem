@@ -144,8 +144,34 @@ public partial class MainPage : ContentPage
 
         try
         {
-            await MainThread.InvokeOnMainThreadAsync(
-                () => _viewModel.DetectionResult(barcode.Value));
+            await MainThread.InvokeOnMainThreadAsync(async () =>
+            {
+                var requiresLegacySelection = await _viewModel.DetectionResult(barcode.Value);
+                if (!requiresLegacySelection)
+                {
+                    return;
+                }
+
+                var candidates = _viewModel.LegacyQrCandidates.ToList();
+                var choices = candidates
+                    .Select(item => $"{item.Name} | Артикул: {item.Article} | Код: {item.Code} | ID: {item.Id}")
+                    .ToArray();
+
+                var selected = await DisplayActionSheetAsync(
+                    "Старая этикетка неоднозначна. Выберите номенклатуру:",
+                    "Отмена",
+                    null,
+                    choices);
+
+                var selectedIndex = Array.IndexOf(choices, selected);
+                if (selectedIndex < 0)
+                {
+                    _viewModel.CancelLegacyCandidateSelection();
+                    return;
+                }
+
+                await _viewModel.SelectLegacyCandidateAsync(candidates[selectedIndex].Id);
+            });
         }
         finally
         {

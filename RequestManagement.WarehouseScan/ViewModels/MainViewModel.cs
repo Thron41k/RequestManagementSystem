@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Grpc.Core;
 using Microsoft.Maui.Storage;
+using RequestManagement.Common.Utilities;
 using RequestManagement.WarehouseScan.Models;
 using RequestManagement.WarehouseScan.Services;
 
@@ -18,9 +19,12 @@ public partial class MainViewModel : ObservableObject
     private readonly AuthTokenStore _tokenStore;
 
     private bool _initialized;
-    private int? _lastScannedIncomingId;
+    private int? _lastResolvedNomenclatureId;
+    private string _lastResolutionSource = "QR-коду";
 
     public ObservableCollection<LocalWarehouse> Warehouses { get; } = [];
+
+    public ObservableCollection<LocalNomenclature> LegacyQrCandidates { get; } = [];
 
     [ObservableProperty]
     private LocalWarehouse? _selectedWarehouse;
@@ -97,10 +101,10 @@ public partial class MainViewModel : ObservableObject
         SelectedWarehouseDisplay = value?.Name ?? "Выберите склад";
         Preferences.Default.Set(SelectedWarehousePreferenceKey, value?.Id ?? 0);
 
-        if (_lastScannedIncomingId is int incomingId)
+        if (_lastResolvedNomenclatureId is int nomenclatureId)
         {
             IsDetecting = false;
-            _ = ResolveScannedCodeAsync(incomingId);
+            _ = DisplayNomenclatureAsync(nomenclatureId, _lastResolutionSource);
         }
         else
         {
@@ -159,27 +163,98 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    internal async Task DetectionResult(string rawValue)
+    /// <summary>
+    /// Returns true when a legacy numeric QR can refer to two different nomenclatures.
+    /// </summary>
+    internal async Task<bool> DetectionResult(string rawValue)
     {
         IsDetecting = false;
+        _lastResolvedNomenclatureId = null;
+        LegacyQrCandidates.Clear();
+        ClearResult();
 
-        if (!int.TryParse(rawValue.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var incomingId) ||
-            incomingId <= 0)
+        var payload = rawValue.Trim();
+
+        try
         {
-            _lastScannedIncomingId = null;
-            ClearResult();
-            ResultStatus = "QR-код не содержит корректный номер этикетки.";
+            if (NomenclatureQrCode.TryParsePayload(payload, out var nomenclatureId))
+            {
+                _lastResolvedNomenclatureId = nomenclatureId;
+                _lastResolutionSource = "новому QR-коду";
+                await DisplayNomenclatureAsync(nomenclatureId, _lastResolutionSource);
+                return false;
+            }
+
+            // Before the versioned N1 format, WPF labels contained Nomenclature.Id
+            // while LabelPrinter labels contained Incoming.Id. Numeric payloads are
+            // resolved against both sources and never guessed when they conflict.
+            if (!int.TryParse(
+                    payload,
+                    NumberStyles.None,
+                    CultureInfo.InvariantCulture,
+                    out var legacyId) ||
+                legacyId <= 0)
+            {
+                ResultStatus = "QR-код имеет неизвестный формат. Ожидается N1:<номер номенклатуры>.";
+                return false;
+            }
+
+            var candidates = await _localDatabase.FindLegacyQrCandidatesAsync(legacyId);
+            if (candidates.Count == 0)
+            {
+                ResultStatus = $"Старая этикетка №{legacyId} не найдена в локальной базе. Выполните синхронизацию.";
+                return false;
+            }
+
+            if (candidates.Count == 1)
+            {
+                _lastResolvedNomenclatureId = candidates[0].Id;
+                _lastResolutionSource = "старой этикетке";
+                await DisplayNomenclatureAsync(candidates[0].Id, _lastResolutionSource);
+                return false;
+            }
+
+            foreach (var candidate in candidates)
+            {
+                LegacyQrCandidates.Add(candidate);
+            }
+
+            ResultStatus = "Старый QR-код может указывать на разные товары. Выберите номенклатуру.";
+            return true;
+        }
+        catch (Exception exception)
+        {
+            ResultStatus = $"Ошибка чтения локальной базы: {exception.Message}";
+            return false;
+        }
+    }
+
+    public async Task SelectLegacyCandidateAsync(int nomenclatureId)
+    {
+        if (!LegacyQrCandidates.Any(item => item.Id == nomenclatureId))
+        {
             return;
         }
 
-        _lastScannedIncomingId = incomingId;
-        await ResolveScannedCodeAsync(incomingId);
+        LegacyQrCandidates.Clear();
+        _lastResolvedNomenclatureId = nomenclatureId;
+        _lastResolutionSource = "старой этикетке";
+        await DisplayNomenclatureAsync(nomenclatureId, _lastResolutionSource);
+    }
+
+    public void CancelLegacyCandidateSelection()
+    {
+        LegacyQrCandidates.Clear();
+        _lastResolvedNomenclatureId = null;
+        ClearResult();
+        ResultStatus = "Номенклатура не выбрана. Отсканируйте этикетку повторно.";
     }
 
     [RelayCommand]
     private void Rescan()
     {
-        _lastScannedIncomingId = null;
+        _lastResolvedNomenclatureId = null;
+        LegacyQrCandidates.Clear();
         ClearResult();
 
         if (SelectedWarehouse is null)
@@ -193,30 +268,23 @@ public partial class MainViewModel : ObservableObject
         IsDetecting = true;
     }
 
-    private async Task ResolveScannedCodeAsync(int incomingId)
+    private async Task DisplayNomenclatureAsync(int nomenclatureId, string source)
     {
         ClearResult();
 
         if (SelectedWarehouse is null)
         {
-            ResultStatus = "QR-код считан. Выберите склад, чтобы увидеть остаток.";
+            ResultStatus = $"Номенклатура распознана по {source}. Выберите склад, чтобы увидеть остаток.";
             IsDetecting = false;
             return;
         }
 
         try
         {
-            var qrLink = await _localDatabase.FindIncomingQrLinkAsync(incomingId);
-            if (qrLink is null)
-            {
-                ResultStatus = $"Этикетка №{incomingId} отсутствует в локальной базе. Подключитесь к серверу и выполните синхронизацию.";
-                return;
-            }
-
-            var nomenclature = await _localDatabase.FindNomenclatureAsync(qrLink.NomenclatureId);
+            var nomenclature = await _localDatabase.FindNomenclatureAsync(nomenclatureId);
             if (nomenclature is null)
             {
-                ResultStatus = "Номенклатура для этой этикетки не найдена в локальной базе.";
+                ResultStatus = "Номенклатура отсутствует в локальной базе. Выполните синхронизацию.";
                 return;
             }
 
@@ -238,7 +306,7 @@ public partial class MainViewModel : ObservableObject
             }
 
             ResultBalance = stockBalance.Value.ToString("0.###", CultureInfo.CurrentCulture);
-            ResultStatus = $"Найдено. QR этикетки: {incomingId}.";
+            ResultStatus = $"Найдено по {source}. Номенклатура №{nomenclature.Id}.";
         }
         catch (Exception exception)
         {

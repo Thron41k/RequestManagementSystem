@@ -164,6 +164,51 @@ public sealed class LocalDatabaseService
             .FirstOrDefaultAsync();
     }
 
+    /// <summary>
+    /// Resolves a legacy numeric QR as either the old WPF nomenclature ID
+    /// or the old LabelPrinter incoming ID. Both candidates are returned
+    /// when the numeric identifiers collide.
+    /// </summary>
+    public async Task<List<LocalNomenclature>> FindLegacyQrCandidatesAsync(int legacyId)
+    {
+        if (legacyId <= 0)
+        {
+            return [];
+        }
+
+        await InitializeAsync();
+
+        var candidates = new List<LocalNomenclature>(capacity: 2);
+
+        var directNomenclature = await _database.Table<LocalNomenclature>()
+            .Where(item => item.Id == legacyId)
+            .FirstOrDefaultAsync();
+
+        if (directNomenclature is not null)
+        {
+            candidates.Add(directNomenclature);
+        }
+
+        var incomingLink = await _database.Table<LocalIncomingQrLink>()
+            .Where(item => item.IncomingId == legacyId)
+            .FirstOrDefaultAsync();
+
+        if (incomingLink is not null &&
+            candidates.All(item => item.Id != incomingLink.NomenclatureId))
+        {
+            var linkedNomenclature = await _database.Table<LocalNomenclature>()
+                .Where(item => item.Id == incomingLink.NomenclatureId)
+                .FirstOrDefaultAsync();
+
+            if (linkedNomenclature is not null)
+            {
+                candidates.Add(linkedNomenclature);
+            }
+        }
+
+        return candidates;
+    }
+
     public async Task<LocalNomenclature?> FindNomenclatureAsync(int nomenclatureId)
     {
         await InitializeAsync();

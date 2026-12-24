@@ -2,24 +2,22 @@ using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using QRCoder;
+using RequestManagement.Common.Utilities;
 
 namespace RequestManagement.LabelPrinter.Services;
 
 public sealed class QrCodeService
 {
     /// <summary>
-    /// The QR payload is the incoming record ID. The warehouse scanner resolves
-    /// this identifier through the FindIncomingById endpoint.
+    /// Creates a QR code that identifies the nomenclature, independently of
+    /// the incoming document used to print the label.
     /// </summary>
-    public ImageSource CreateForIncoming(int incomingId)
+    public ImageSource CreateForNomenclature(int nomenclatureId)
     {
-        if (incomingId <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(incomingId));
-        }
+        var payload = NomenclatureQrCode.CreatePayload(nomenclatureId);
 
         using var generator = new QRCodeGenerator();
-        using var data = generator.CreateQrCode(incomingId.ToString(), QRCodeGenerator.ECCLevel.H);
+        using var data = generator.CreateQrCode(payload, QRCodeGenerator.ECCLevel.H);
         var qr = new PngByteQRCode(data);
         var pngBytes = qr.GetGraphic(6, drawQuietZones: false);
 
