@@ -159,7 +159,7 @@ public partial class MainPage : ContentPage
 
     private void OnActionsDropdownClicked(object? sender, EventArgs e)
     {
-        if (ActionsMenuOverlay.IsVisible)
+        if (ActionsMenu.IsVisible)
         {
             CloseActionsMenu(restoreScanner: true);
             return;
@@ -167,11 +167,9 @@ public partial class MainPage : ContentPage
 
         _wasDetectingBeforeActionsMenu = _viewModel.IsDetecting;
         _viewModel.IsDetecting = false;
-        ActionsMenuOverlay.IsVisible = true;
+        ActionsMenu.IsVisible = true;
+        ActionsDropdownButton.Text = "▴";
     }
-
-    private void OnDismissActionsMenu(object? sender, TappedEventArgs e) =>
-        CloseActionsMenu(restoreScanner: true);
 
     private async void OnSearchActionClicked(object? sender, EventArgs e)
     {
@@ -191,7 +189,8 @@ public partial class MainPage : ContentPage
 
     private void CloseActionsMenu(bool restoreScanner)
     {
-        ActionsMenuOverlay.IsVisible = false;
+        ActionsMenu.IsVisible = false;
+        ActionsDropdownButton.Text = "▾";
 
         if (restoreScanner)
         {
