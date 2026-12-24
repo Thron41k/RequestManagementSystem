@@ -151,10 +151,17 @@ public partial class MainPage : ContentPage
 
     private bool _wasDetectingBeforeActionsMenu;
 
-    private void OnActionsClicked(object? sender, EventArgs e)
+    private void OnRescanButtonClicked(object? sender, EventArgs e)
+    {
+        CloseActionsMenu(restoreScanner: false);
+        _viewModel.RescanCommand.Execute(null);
+    }
+
+    private void OnActionsDropdownClicked(object? sender, EventArgs e)
     {
         if (ActionsMenuOverlay.IsVisible)
         {
+            CloseActionsMenu(restoreScanner: true);
             return;
         }
 
@@ -165,12 +172,6 @@ public partial class MainPage : ContentPage
 
     private void OnDismissActionsMenu(object? sender, TappedEventArgs e) =>
         CloseActionsMenu(restoreScanner: true);
-
-    private void OnRescanActionClicked(object? sender, EventArgs e)
-    {
-        CloseActionsMenu(restoreScanner: false);
-        _viewModel.RescanCommand.Execute(null);
-    }
 
     private async void OnSearchActionClicked(object? sender, EventArgs e)
     {
