@@ -100,7 +100,7 @@
         <Grid Grid.Row="2"
               Padding="12"
               RowDefinitions="Auto,Auto"
-              RowSpacing="8"
+              RowSpacing="4"
               BackgroundColor="#E6101820">
             <Grid Grid.Row="0"
                   ColumnDefinitions="56,*,Auto"
@@ -109,31 +109,50 @@
                         x:Name="ActionsMenu"
                         IsVisible="False"
                         HorizontalOptions="End"
-                        WidthRequest="260"
-                        Padding="4"
+                        WidthRequest="276"
+                        Padding="6"
                         BackgroundColor="White"
-                        Stroke="#E1E1E1"
+                        Stroke="#D9D9D9"
                         StrokeThickness="1"
-                        StrokeShape="RoundRectangle 8">
+                        StrokeShape="RoundRectangle 12">
                     <Border.Shadow>
                         <Shadow Brush="#000000"
-                                Opacity="0.18"
-                                Radius="12"
-                                Offset="0,4"/>
+                                Opacity="0.20"
+                                Radius="14"
+                                Offset="0,5"/>
                     </Border.Shadow>
-                    <Button Text="Поиск номенклатуры"
-                            ImageSource="search.svg"
-                            ContentLayout="Left,12"
-                            Clicked="OnSearchActionClicked"
-                            BackgroundColor="Transparent"
-                            TextColor="#242424"
-                            CornerRadius="4"
-                            HeightRequest="48"
-                            HorizontalOptions="Fill"
-                            FontSize="15"
-                            Padding="14,0"
-                            SemanticProperties.Description="Поиск номенклатуры"
-                            SemanticProperties.Hint="Открывает ручной поиск по наименованию, артикулу и коду"/>
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="ДОПОЛНИТЕЛЬНЫЕ ДЕЙСТВИЯ"
+                               Margin="12,6,12,2"
+                               FontSize="11"
+                               FontAttributes="Bold"
+                               TextColor="#777777"/>
+                        <Button Text="Поиск номенклатуры"
+                                ImageSource="search.svg"
+                                ContentLayout="Left,12"
+                                Clicked="OnSearchActionClicked"
+                                BackgroundColor="White"
+                                TextColor="#202124"
+                                CornerRadius="8"
+                                HeightRequest="56"
+                                HorizontalOptions="Fill"
+                                FontSize="15"
+                                Padding="14,0"
+                                SemanticProperties.Description="Поиск номенклатуры"
+                                SemanticProperties.Hint="Открывает ручной поиск по наименованию, артикулу и коду">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup Name="CommonStates">
+                                    <VisualState Name="Normal"/>
+                                    <VisualState Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Property="BackgroundColor" Value="#DCEBFA"/>
+                                            <Setter Property="TextColor" Value="#0F6CBD"/>
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                        </Button>
+                    </VerticalStackLayout>
                 </Border>
             </Grid>
 
