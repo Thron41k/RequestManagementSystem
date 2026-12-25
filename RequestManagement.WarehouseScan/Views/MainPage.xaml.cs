@@ -298,8 +298,8 @@ public partial class MainPage : ContentPage
         _viewModel.IsDetecting = false;
         _viewModel.IsTorchOn = false;
 
+        await _viewModel.EndSessionAsync();
         await _tokenStore.ClearTokenAsync();
-        _viewModel.EndSession();
 
         var window = Application.Current?.Windows.FirstOrDefault();
         if (window is not null)
