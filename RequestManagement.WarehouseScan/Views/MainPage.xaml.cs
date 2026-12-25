@@ -79,9 +79,12 @@ public partial class MainPage : ContentPage
                 _viewModel.IsDetecting = false;
             }
 
-            // Refresh the catalog in the background. The action is also available
-            // manually in Settings.
-            _viewModel.SynchronizeCommand.Execute(null);
+            // Online sessions refresh the catalog in the background.
+            // Offline sessions never start a synchronization request.
+            if (_viewModel.CanSynchronize)
+            {
+                _viewModel.SynchronizeCommand.Execute(null);
+            }
         }
         finally
         {
@@ -89,15 +92,23 @@ public partial class MainPage : ContentPage
         }
     }
 
-    public void RefreshForSession() => _refreshOnNextAppearing = true;
+    public void RefreshForSession(bool offlineMode)
+    {
+        _viewModel.StartSession(offlineMode);
+        _refreshOnNextAppearing = true;
+    }
 
     private async void OnSelectWarehouseClicked(object? sender, EventArgs e)
     {
         if (_viewModel.Warehouses.Count == 0)
         {
+            var message = _viewModel.IsOfflineMode
+                ? "В локальной базе нет складов. Для загрузки данных войдите в систему и выполните синхронизацию."
+                : "Локальный список складов пуст. Откройте настройки и выполните синхронизацию.";
+
             await DisplayAlertAsync(
                 "Нет доступных складов",
-                "Локальный список складов пуст. Откройте настройки и выполните синхронизацию.",
+                message,
                 "Понятно");
             return;
         }
@@ -287,6 +298,10 @@ public partial class MainPage : ContentPage
     private async void OnSwitchAccountClicked(object? sender, EventArgs e)
     {
         CloseActionsMenu(restoreScanner: false);
+        _viewModel.IsDetecting = false;
+        _viewModel.IsTorchOn = false;
+
+        await _viewModel.EndSessionAsync();
         await _tokenStore.ClearTokenAsync();
 
         var window = Application.Current?.Windows.FirstOrDefault();
