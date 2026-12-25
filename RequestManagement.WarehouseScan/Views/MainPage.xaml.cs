@@ -79,9 +79,12 @@ public partial class MainPage : ContentPage
                 _viewModel.IsDetecting = false;
             }
 
-            // Refresh the catalog in the background. The action is also available
-            // manually in Settings.
-            _viewModel.SynchronizeCommand.Execute(null);
+            // Online sessions refresh the catalog in the background.
+            // Offline sessions never start a synchronization request.
+            if (_viewModel.CanSynchronize)
+            {
+                _viewModel.SynchronizeCommand.Execute(null);
+            }
         }
         finally
         {
