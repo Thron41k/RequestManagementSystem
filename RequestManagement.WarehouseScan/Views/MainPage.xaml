@@ -99,6 +99,7 @@
                            TextColor="#0F172A"
                            FontSize="20"
                            FontAttributes="Bold"
+                           HorizontalOptions="Fill"
                            LineBreakMode="WordWrap"
                            VerticalOptions="Start"/>
                 </Grid>
