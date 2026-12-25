@@ -68,6 +68,7 @@
                        TextColor="#0F172A"
                        FontSize="30"
                        FontAttributes="Bold"
+                       HorizontalOptions="Fill"
                        LineBreakMode="WordWrap"/>
                 <Grid ColumnDefinitions="Auto,*"
                       RowDefinitions="Auto,Auto"
@@ -84,6 +85,7 @@
                            TextColor="#0F172A"
                            FontSize="20"
                            FontAttributes="Bold"
+                           HorizontalOptions="Fill"
                            LineBreakMode="WordWrap"
                            VerticalOptions="Start"/>
                     <Label Grid.Row="1" Grid.Column="0"
