@@ -8,7 +8,7 @@ public sealed class AuthTokenStore
     private const string SecureTokenKey = "warehouse-scan.auth-token";
 
     private string? _token;
-    private UserRole _role;
+    private UserRole? _role;
 
     public bool HasToken => !string.IsNullOrWhiteSpace(_token);
 
@@ -38,16 +38,20 @@ public sealed class AuthTokenStore
 
     public void SetToken(string token) => _token = token;
 
-    public void ClearToken() => _token = null;
-
-    public async Task ClearTokenAsync()
+    public void ClearToken()
     {
         _token = null;
+        _role = null;
+    }
+
+    public Task ClearTokenAsync()
+    {
+        ClearToken();
         SecureStorage.Default.Remove(SecureTokenKey);
-        await Task.CompletedTask;
+        return Task.CompletedTask;
     }
 
     public void SetRole(UserRole role) => _role = role;
 
-    public UserRole GetRole() => _role;
+    public UserRole? GetRole() => _role;
 }
