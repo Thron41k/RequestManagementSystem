@@ -42,6 +42,8 @@ public sealed class WarehouseScanSyncClient(
             deadline: DateTime.UtcNow.Add(SyncTimeout),
             cancellationToken: cancellationToken);
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         var synchronizedAt = DateTime.UtcNow;
         if (response.IsUpToDate)
         {
@@ -80,6 +82,8 @@ public sealed class WarehouseScanSyncClient(
             IncomingId = item.IncomingId,
             NomenclatureId = item.NomenclatureId
         }).ToList();
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         await _localDatabase.ApplySnapshotAsync(
             response.Version,
