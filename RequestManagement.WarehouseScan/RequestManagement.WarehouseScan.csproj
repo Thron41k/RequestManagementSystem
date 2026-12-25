@@ -11,8 +11,8 @@
 
     <ApplicationTitle>WarehouseScan</ApplicationTitle>
     <ApplicationId>com.companyname.requestmanagement.warehousescan</ApplicationId>
-    <ApplicationDisplayVersion>1.9</ApplicationDisplayVersion>
-    <ApplicationVersion>10</ApplicationVersion>
+    <ApplicationDisplayVersion>1.10</ApplicationDisplayVersion>
+    <ApplicationVersion>11</ApplicationVersion>
 
     <WindowsPackageType>None</WindowsPackageType>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
