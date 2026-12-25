@@ -26,6 +26,11 @@ public partial class MainViewModel : ObservableObject
 
     public ObservableCollection<LocalNomenclature> LegacyQrCandidates { get; } = [];
 
+    public bool CanSynchronize => _tokenStore.HasToken && !IsOfflineMode;
+
+    partial void OnIsOfflineModeChanged(bool value) =>
+        OnPropertyChanged(nameof(CanSynchronize));
+
     [ObservableProperty]
     private LocalWarehouse? _selectedWarehouse;
 
@@ -42,6 +47,9 @@ public partial class MainViewModel : ObservableObject
     private bool _isSyncing;
 
     [ObservableProperty]
+    private bool _isOfflineMode = true;
+
+    [ObservableProperty]
     private string _syncStatus = "Подготовка локальной базы...";
 
     [ObservableProperty]
@@ -52,9 +60,6 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string _resultArticle = string.Empty;
-
-    [ObservableProperty]
-    private string _resultUnit = string.Empty;
 
     [ObservableProperty]
     private string _resultBalance = string.Empty;
@@ -72,6 +77,26 @@ public partial class MainViewModel : ObservableObject
         _tokenStore = tokenStore ?? throw new ArgumentNullException(nameof(tokenStore));
     }
 
+    public void StartSession(bool offlineMode)
+    {
+        _lastResolvedNomenclatureId = null;
+        LegacyQrCandidates.Clear();
+        ClearResult();
+
+        IsDetecting = false;
+        IsTorchOn = false;
+        IsOfflineMode = offlineMode || !_tokenStore.HasToken;
+        ResultStatus = "Выберите склад и отсканируйте QR-код.";
+        SyncStatus = IsOfflineMode
+            ? "Оффлайн-режим. Используется локальная база."
+            : "Локальная база загружена. Проверка обновлений...";
+    }
+
+    public void EndSession()
+    {
+        StartSession(offlineMode: true);
+    }
+
     public async Task InitializeAsync()
     {
         if (_initialized)
@@ -83,7 +108,7 @@ public partial class MainViewModel : ObservableObject
         await LoadWarehousesAsync();
         _initialized = true;
 
-        if (_tokenStore.HasToken)
+        if (_tokenStore.HasToken && !IsOfflineMode)
         {
             SyncStatus = "Локальная база загружена. Проверка обновлений...";
         }
@@ -120,7 +145,7 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        if (!_tokenStore.HasToken)
+        if (!CanSynchronize)
         {
             await SetOfflineStatusAsync();
             return;
@@ -133,6 +158,7 @@ public partial class MainViewModel : ObservableObject
         {
             var updated = await _syncClient.SynchronizeAsync();
             await LoadWarehousesAsync();
+            IsOfflineMode = false;
 
             var lastSync = await _localDatabase.GetLastSyncAtUtcAsync();
             var timeText = lastSync?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "неизвестно";
@@ -143,7 +169,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (RpcException exception) when (exception.StatusCode == StatusCode.Unauthenticated)
         {
-            SyncStatus = "Сессия истекла. Войдите снова для обновления базы.";
+            await SetOfflineStatusAsync("Сессия истекла. Выполните выход и войдите снова.");
         }
         catch (RpcException exception) when (
             exception.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded)
@@ -293,7 +319,6 @@ public partial class MainViewModel : ObservableObject
             ResultName = nomenclature.Name;
             ResultCode = nomenclature.Code;
             ResultArticle = nomenclature.Article;
-            ResultUnit = nomenclature.UnitOfMeasure;
 
             if (SelectedWarehouse is null)
             {
@@ -343,6 +368,8 @@ public partial class MainViewModel : ObservableObject
 
     private async Task SetOfflineStatusAsync(string? message = null)
     {
+        IsOfflineMode = true;
+
         var hasSnapshot = await _localDatabase.HasSnapshotAsync();
         var lastSync = await _localDatabase.GetLastSyncAtUtcAsync();
         var timeText = lastSync?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "ещё не выполнялась";
@@ -357,7 +384,6 @@ public partial class MainViewModel : ObservableObject
         ResultName = string.Empty;
         ResultCode = string.Empty;
         ResultArticle = string.Empty;
-        ResultUnit = string.Empty;
         ResultBalance = string.Empty;
     }
 }
