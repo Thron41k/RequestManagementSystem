@@ -19,6 +19,7 @@ public partial class MainViewModel : ObservableObject
     private readonly AuthTokenStore _tokenStore;
 
     private bool _initialized;
+    private CancellationTokenSource? _syncCancellation;
     private int? _lastResolvedNomenclatureId;
     private string _lastResolutionSource = "QR-коду";
 
@@ -92,8 +93,16 @@ public partial class MainViewModel : ObservableObject
             : "Локальная база загружена. Проверка обновлений...";
     }
 
-    public void EndSession()
+    public async Task EndSessionAsync()
     {
+        _syncCancellation?.Cancel();
+
+        var activeSync = SynchronizeCommand.ExecutionTask;
+        if (activeSync is not null)
+        {
+            await activeSync;
+        }
+
         StartSession(offlineMode: true);
     }
 
@@ -151,13 +160,18 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
+        using var cancellation = new CancellationTokenSource();
+        _syncCancellation = cancellation;
         IsSyncing = true;
         SyncStatus = "Проверка данных на сервере...";
 
         try
         {
-            var updated = await _syncClient.SynchronizeAsync();
+            var updated = await _syncClient.SynchronizeAsync(cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
+
             await LoadWarehousesAsync();
+            cancellation.Token.ThrowIfCancellationRequested();
             IsOfflineMode = false;
 
             var lastSync = await _localDatabase.GetLastSyncAtUtcAsync();
@@ -166,6 +180,10 @@ public partial class MainViewModel : ObservableObject
             SyncStatus = updated
                 ? $"База обновлена. Синхронизация: {timeText}"
                 : $"База актуальна. Проверено: {timeText}";
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            // The session was closed while the sync request was running.
         }
         catch (RpcException exception) when (exception.StatusCode == StatusCode.Unauthenticated)
         {
@@ -182,6 +200,11 @@ public partial class MainViewModel : ObservableObject
         }
         finally
         {
+            if (ReferenceEquals(_syncCancellation, cancellation))
+            {
+                _syncCancellation = null;
+            }
+
             IsSyncing = false;
         }
     }
