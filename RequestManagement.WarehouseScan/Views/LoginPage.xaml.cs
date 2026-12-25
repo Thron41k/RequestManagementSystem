@@ -34,9 +34,12 @@ public partial class LoginPage : ContentPage
 
         if (_tokenStore.HasToken)
         {
-            OpenScanner();
+            OpenScanner(offlineMode: false);
             return;
         }
+
+        ErrorLabel.IsVisible = false;
+        PasswordEntry.Text = string.Empty;
 
         var hasLocalSnapshot = await _localDatabase.HasSnapshotAsync();
         OfflineButton.IsEnabled = hasLocalSnapshot;
@@ -78,7 +81,7 @@ public partial class LoginPage : ContentPage
             }
 
             _tokenStore.SetRole((UserRole)response.Role);
-            OpenScanner();
+            OpenScanner(offlineMode: false);
         }
         catch (Exception exception)
         {
@@ -97,16 +100,16 @@ public partial class LoginPage : ContentPage
     {
         if (OfflineButton.IsEnabled)
         {
-            OpenScanner();
+            OpenScanner(offlineMode: true);
         }
     }
 
-    private void OpenScanner()
+    private void OpenScanner(bool offlineMode)
     {
         var window = Application.Current?.Windows.FirstOrDefault();
         if (window is not null)
         {
-            _mainPage.RefreshForSession();
+            _mainPage.RefreshForSession(offlineMode);
             window.Page = _mainPage;
         }
     }
