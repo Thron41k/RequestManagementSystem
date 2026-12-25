@@ -102,8 +102,7 @@ public partial class MainPage : ContentPage
             return;
         }
 
-        var wasDetecting = _viewModel.IsDetecting;
-        _viewModel.IsDetecting = false;
+        var wasDetecting = PauseScannerForNavigation();
 
         var picker = new WarehousePickerPage(
             _viewModel.Warehouses,
@@ -134,8 +133,7 @@ public partial class MainPage : ContentPage
 
     private async void OnSettingsClicked(object? sender, EventArgs e)
     {
-        var wasDetecting = _viewModel.IsDetecting;
-        _viewModel.IsDetecting = false;
+        var wasDetecting = PauseScannerForNavigation();
 
         var settingsPage = new SettingsPage(_viewModel);
         try
@@ -155,6 +153,18 @@ public partial class MainPage : ContentPage
     {
         CloseActionsMenu(restoreScanner: false);
         _viewModel.RescanCommand.Execute(null);
+    }
+
+    private bool PauseScannerForNavigation()
+    {
+        var wasDetecting = ActionsMenu.IsVisible
+            ? _wasDetectingBeforeActionsMenu
+            : _viewModel.IsDetecting;
+
+        CloseActionsMenu(restoreScanner: false);
+        _viewModel.IsDetecting = false;
+
+        return wasDetecting;
     }
 
     private void OnActionsDropdownClicked(object? sender, EventArgs e)
@@ -266,11 +276,17 @@ public partial class MainPage : ContentPage
 
     private void OnToggleTorchClicked(object? sender, EventArgs e)
     {
+        if (ActionsMenu.IsVisible)
+        {
+            CloseActionsMenu(restoreScanner: true);
+        }
+
         _viewModel.IsTorchOn = !_viewModel.IsTorchOn;
     }
 
     private async void OnSwitchAccountClicked(object? sender, EventArgs e)
     {
+        CloseActionsMenu(restoreScanner: false);
         await _tokenStore.ClearTokenAsync();
 
         var window = Application.Current?.Windows.FirstOrDefault();
