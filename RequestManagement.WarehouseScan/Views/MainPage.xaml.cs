@@ -89,15 +89,23 @@ public partial class MainPage : ContentPage
         }
     }
 
-    public void RefreshForSession() => _refreshOnNextAppearing = true;
+    public void RefreshForSession(bool offlineMode)
+    {
+        _viewModel.StartSession(offlineMode);
+        _refreshOnNextAppearing = true;
+    }
 
     private async void OnSelectWarehouseClicked(object? sender, EventArgs e)
     {
         if (_viewModel.Warehouses.Count == 0)
         {
+            var message = _viewModel.IsOfflineMode
+                ? "В локальной базе нет складов. Для загрузки данных войдите в систему и выполните синхронизацию."
+                : "Локальный список складов пуст. Откройте настройки и выполните синхронизацию.";
+
             await DisplayAlertAsync(
                 "Нет доступных складов",
-                "Локальный список складов пуст. Откройте настройки и выполните синхронизацию.",
+                message,
                 "Понятно");
             return;
         }
@@ -287,7 +295,11 @@ public partial class MainPage : ContentPage
     private async void OnSwitchAccountClicked(object? sender, EventArgs e)
     {
         CloseActionsMenu(restoreScanner: false);
+        _viewModel.IsDetecting = false;
+        _viewModel.IsTorchOn = false;
+
         await _tokenStore.ClearTokenAsync();
+        _viewModel.EndSession();
 
         var window = Application.Current?.Windows.FirstOrDefault();
         if (window is not null)
