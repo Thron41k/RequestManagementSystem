@@ -40,8 +40,15 @@
                 <ActivityIndicator IsRunning="{Binding IsSyncing}"
                                    IsVisible="{Binding IsSyncing}"
                                    Color="#1D4ED8"/>
+                <Label Text="Синхронизация недоступна в оффлайн-режиме."
+                       IsVisible="{Binding IsOfflineMode}"
+                       FontSize="13"
+                       TextColor="#64748B"
+                       LineBreakMode="WordWrap"/>
                 <Button Text="Синхронизировать каталог"
                         Command="{Binding SynchronizeCommand}"
+                        IsVisible="{Binding CanSynchronize}"
+                        IsEnabled="{Binding CanSynchronize}"
                         BackgroundColor="#1D4ED8"
                         TextColor="White"
                         CornerRadius="10"
