@@ -99,7 +99,7 @@
 
         <Grid Grid.Row="2"
               Padding="12"
-              ColumnDefinitions="56,*,Auto"
+              ColumnDefinitions="56,*"
               ColumnSpacing="10"
               BackgroundColor="#E6101820">
             <ImageButton Source="flashlight.svg"
@@ -161,71 +161,55 @@
                     </Border>
                 </Grid>
             </Border>
-
-            <Button Grid.Column="2"
-                    Text="Выход"
-                    Clicked="OnSwitchAccountClicked"
-                    BackgroundColor="#475569"
-                    TextColor="White"
-                    CornerRadius="10"
-                    HeightRequest="52"
-                    WidthRequest="80"
-                    Padding="0"/>
         </Grid>
 
-        <!-- A compact anchored menu, not a full-screen overlay.
-             It floats above the split button without resizing the footer. -->
-        <Border Grid.RowSpan="3"
-                x:Name="ActionsMenu"
-                IsVisible="False"
-                HorizontalOptions="End"
-                VerticalOptions="End"
-                Margin="0,0,102,68"
-                WidthRequest="276"
-                Padding="6"
-                BackgroundColor="White"
-                Stroke="#D9D9D9"
-                StrokeThickness="1"
-                StrokeShape="RoundRectangle 12"
-                ZIndex="20">
-            <Border.Shadow>
-                <Shadow Brush="#000000"
-                        Opacity="0.20"
-                        Radius="14"
-                        Offset="0,5"/>
-            </Border.Shadow>
-            <VerticalStackLayout Spacing="4">
-                <Label Text="ДОПОЛНИТЕЛЬНЫЕ ДЕЙСТВИЯ"
-                       Margin="12,6,12,2"
-                       FontSize="11"
-                       FontAttributes="Bold"
-                       TextColor="#777777"/>
-                <Button Text="Поиск номенклатуры"
-                        ImageSource="search.svg"
-                        ContentLayout="Left,12"
-                        Clicked="OnSearchActionClicked"
-                        BackgroundColor="White"
-                        TextColor="#202124"
-                        CornerRadius="8"
-                        HeightRequest="56"
-                        HorizontalOptions="Fill"
-                        FontSize="15"
-                        Padding="14,0"
-                        SemanticProperties.Description="Поиск номенклатуры"
-                        SemanticProperties.Hint="Открывает ручной поиск по наименованию, артикулу и коду">
-                    <VisualStateManager.VisualStateGroups>
-                        <VisualStateGroup Name="CommonStates">
-                            <VisualState Name="Normal"/>
-                            <VisualState Name="Pressed">
-                                <VisualState.Setters>
-                                    <Setter Property="BackgroundColor" Value="#DCEBFA"/>
-                                    <Setter Property="TextColor" Value="#0F6CBD"/>
-                                </VisualState.Setters>
-                            </VisualState>
-                        </VisualStateGroup>
-                    </VisualStateManager.VisualStateGroups>
-                </Button>
-            </VerticalStackLayout>
-        </Border>
+        <!-- Dropdown aligned to the full split button width. -->
+        <Grid Grid.RowSpan="3"
+              Padding="12,0"
+              ColumnDefinitions="56,*"
+              ColumnSpacing="10"
+              HorizontalOptions="Fill"
+              VerticalOptions="End"
+              Margin="0,0,0,72"
+              ZIndex="20">
+            <Border Grid.Column="1"
+                    x:Name="ActionsMenu"
+                    IsVisible="False"
+                    HorizontalOptions="Fill"
+                    Padding="6"
+                    BackgroundColor="White"
+                    Stroke="#D9D9D9"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 12">
+                <Border.Shadow>
+                    <Shadow Brush="#000000"
+                            Opacity="0.20"
+                            Radius="14"
+                            Offset="0,5"/>
+                </Border.Shadow>
+                <VerticalStackLayout Spacing="4">
+                    <Button Text="Поиск номенклатуры"
+                            Clicked="OnSearchActionClicked"
+                            BackgroundColor="White"
+                            TextColor="#202124"
+                            CornerRadius="8"
+                            HeightRequest="56"
+                            HorizontalOptions="Fill"
+                            FontSize="15"
+                            Padding="14,0"
+                            SemanticProperties.Description="Поиск номенклатуры"/>
+                    <Button Text="Выход"
+                            Clicked="OnSwitchAccountClicked"
+                            BackgroundColor="White"
+                            TextColor="#202124"
+                            CornerRadius="8"
+                            HeightRequest="56"
+                            HorizontalOptions="Fill"
+                            FontSize="15"
+                            Padding="14,0"
+                            SemanticProperties.Description="Выход из учётной записи"/>
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
     </Grid>
 </ContentPage>
