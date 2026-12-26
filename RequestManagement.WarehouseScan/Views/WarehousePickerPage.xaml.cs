@@ -25,6 +25,12 @@ public partial class WarehousePickerPage : ContentPage
         BindingContext = _viewModel;
     }
 
+    private void OnPreviousPageClicked(object? sender, EventArgs e) =>
+        _viewModel.MoveToPreviousPage();
+
+    private void OnNextPageClicked(object? sender, EventArgs e) =>
+        _viewModel.MoveToNextPage();
+
     private async void OnAcceptClicked(object? sender, EventArgs e)
     {
         if (_viewModel.SelectedWarehouse is not { } selectedWarehouse)
