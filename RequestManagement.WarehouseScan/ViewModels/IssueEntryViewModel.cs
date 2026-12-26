@@ -185,15 +185,20 @@ public partial class IssueEntryViewModel(LocalDatabaseService localDatabase) : O
         }
 
         var normalizedQuantity = QuantityText.Trim().Replace(',', '.');
-        if (!double.TryParse(
+        if (!decimal.TryParse(
                 normalizedQuantity,
                 NumberStyles.AllowDecimalPoint,
                 CultureInfo.InvariantCulture,
                 out var quantity) ||
-            !double.IsFinite(quantity) ||
             quantity <= 0)
         {
             StatusMessage = "Укажите корректное количество больше нуля.";
+            return false;
+        }
+
+        if (decimal.Round(quantity, 3) != quantity)
+        {
+            StatusMessage = "Количество можно указать максимум с тремя знаками после запятой.";
             return false;
         }
 
@@ -205,7 +210,7 @@ public partial class IssueEntryViewModel(LocalDatabaseService localDatabase) : O
             NomenclatureCode = Nomenclature.Code,
             NomenclatureArticle = Nomenclature.Article,
             UnitOfMeasure = Nomenclature.UnitOfMeasure,
-            Quantity = quantity,
+            Quantity = (double)quantity,
             SourceWarehouseId = SourceWarehouse.Id,
             SourceWarehouseName = SourceWarehouse.Name,
             DestinationWarehouseId = SelectedDestinationWarehouse.Id,
