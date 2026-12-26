@@ -11,13 +11,15 @@ using IncomingEntity = RequestManagement.Common.Models.Incoming;
 namespace RequestManagement.Server.Services;
 
 /// <summary>
-/// Creates the expense and matching receipt for one WarehouseScan issue.
-/// Both documents and both stock balance updates are committed atomically.
+/// Adds an issue as expense and receipt lines to a document grouped by
+/// equipment and destination warehouse. Both stock updates and document lines
+/// are committed atomically for each issue.
 /// </summary>
 public sealed class WarehouseScanIssueUploadService(
     ApplicationDbContext dbContext,
     ILogger<WarehouseScanIssueUploadService> logger)
 {
+    private const string WarehouseScanDocumentType = "Перемещение WarehouseScan";
     private readonly ApplicationDbContext _dbContext =
         dbContext ?? throw new ArgumentNullException(nameof(dbContext));
 
@@ -70,7 +72,7 @@ public sealed class WarehouseScanIssueUploadService(
 
         var equipmentId = item.EquipmentId > 0 ? item.EquipmentId : 1;
         var driverId = item.DriverId > 0 ? item.DriverId : 1;
-        var transferCode = $"WS-{clientIssueId:N}";
+        var legacyTransferCode = $"WS-{clientIssueId:N}";
         var transferDate = createdAt.UtcDateTime;
 
         await using var transaction = await _dbContext.Database.BeginTransactionAsync(
@@ -79,22 +81,26 @@ public sealed class WarehouseScanIssueUploadService(
 
         try
         {
-            var existingExpense = await _dbContext.Expenses
+            var existingExpenses = await _dbContext.Expenses
                 .AsNoTracking()
-                .FirstOrDefaultAsync(
-                    expense => expense.ClientIssueId == clientIssueId,
-                    cancellationToken);
+                .Include(expense => expense.Stock)
+                .Where(expense => expense.ClientIssueId == clientIssueId)
+                .OrderBy(expense => expense.Id)
+                .ToListAsync(cancellationToken);
 
             var existingIncoming = await _dbContext.Incomings
                 .AsNoTracking()
+                .Include(incoming => incoming.Stock)
                 .FirstOrDefaultAsync(
                     incoming => incoming.ClientIssueId == clientIssueId,
                     cancellationToken);
 
-            if (existingExpense is not null && existingIncoming is not null)
+            if (existingExpenses.Count > 0 && existingIncoming is not null)
             {
                 var sameTransfer = await IsSameTransferAsync(
-                    transferCode,
+                    existingExpenses[0],
+                    existingIncoming,
+                    clientIssueId,
                     item.SourceWarehouseId,
                     item.DestinationWarehouseId,
                     item.NomenclatureId,
@@ -111,10 +117,10 @@ public sealed class WarehouseScanIssueUploadService(
                 }
 
                 await transaction.CommitAsync(cancellationToken);
-                return Success(item.ClientIssueId, existingExpense.Id, existingIncoming.Id, alreadyProcessed: true);
+                return Success(item.ClientIssueId, existingExpenses[0].Id, existingIncoming.Id, alreadyProcessed: true);
             }
 
-            if (existingExpense is not null || existingIncoming is not null)
+            if (existingExpenses.Count > 0 || existingIncoming is not null)
             {
                 throw new InvalidOperationException(
                     "На сервере обнаружена неполная пара документов для этой выдачи. Повторная запись остановлена; требуется проверка данных.");
@@ -195,6 +201,14 @@ public sealed class WarehouseScanIssueUploadService(
                 _dbContext.Stocks.Add(destinationStock);
             }
 
+            // Reuse the latest WarehouseScan document for the equipment and
+            // destination warehouse. A deterministic fallback keeps concurrent
+            // uploads for the same pair on the same document code.
+            var transferCode = await FindOrCreateTransferDocumentCodeAsync(
+                equipmentId,
+                item.DestinationWarehouseId,
+                cancellationToken);
+
             // A warehouse may contain multiple Stock rows for the same
             // nomenclature. Split the expense across available rows so the
             // aggregate balance shown by WarehouseScan is respected.
@@ -214,8 +228,8 @@ public sealed class WarehouseScanIssueUploadService(
 
                 expenses.Add(new ExpenseEntity
                 {
-                    // One row anchors the idempotency key; additional rows
-                    // share the transfer code and remain in this transaction.
+                    // The unique client id stays on one anchor row. Additional
+                    // rows share the document code and commit in this transaction.
                     ClientIssueId = expenses.Count == 0 ? clientIssueId : null,
                     Code = transferCode,
                     StockId = stock.Id,
@@ -243,7 +257,7 @@ public sealed class WarehouseScanIssueUploadService(
             {
                 ClientIssueId = clientIssueId,
                 Code = transferCode,
-                DocType = "Перемещение WarehouseScan",
+                DocType = WarehouseScanDocumentType,
                 Stock = destinationStock,
                 Quantity = quantity,
                 Date = transferDate,
@@ -276,21 +290,37 @@ public sealed class WarehouseScanIssueUploadService(
             // first. The unique indexes enforce this even when requests race.
             try
             {
-                var persistedExpense = await _dbContext.Expenses
+                var persistedExpenses = await _dbContext.Expenses
                     .AsNoTracking()
-                    .FirstOrDefaultAsync(
-                        expense => expense.ClientIssueId == clientIssueId, cancellationToken);
+                    .Include(expense => expense.Stock)
+                    .Where(expense => expense.ClientIssueId == clientIssueId)
+                    .OrderBy(expense => expense.Id)
+                    .ToListAsync(cancellationToken);
 
                 var persistedIncoming = await _dbContext.Incomings
                     .AsNoTracking()
+                    .Include(incoming => incoming.Stock)
                     .FirstOrDefaultAsync(
                         incoming => incoming.ClientIssueId == clientIssueId, cancellationToken);
 
-                if (persistedExpense is not null && persistedIncoming is not null)
+                if (persistedExpenses.Count > 0 &&
+                    persistedIncoming is not null &&
+                    await IsSameTransferAsync(
+                        persistedExpenses[0],
+                        persistedIncoming,
+                        clientIssueId,
+                        item.SourceWarehouseId,
+                        item.DestinationWarehouseId,
+                        item.NomenclatureId,
+                        quantity,
+                        equipmentId,
+                        driverId,
+                        transferDate,
+                        cancellationToken))
                 {
                     return Success(
                         item.ClientIssueId,
-                        persistedExpense.Id,
+                        persistedExpenses[0].Id,
                         persistedIncoming.Id,
                         alreadyProcessed: true);
                 }
@@ -317,8 +347,31 @@ public sealed class WarehouseScanIssueUploadService(
         }
     }
 
+    private async Task<string> FindOrCreateTransferDocumentCodeAsync(
+        int equipmentId,
+        int destinationWarehouseId,
+        CancellationToken cancellationToken)
+    {
+        var existingDocumentCode = await (
+            from expense in _dbContext.Expenses.AsNoTracking()
+            join incoming in _dbContext.Incomings.AsNoTracking()
+                on expense.Code equals incoming.Code
+            where expense.EquipmentId == equipmentId &&
+                  expense.Code != null &&
+                  incoming.DocType == WarehouseScanDocumentType &&
+                  incoming.Stock.WarehouseId == destinationWarehouseId
+            group incoming by expense.Code into document
+            orderby document.Max(item => item.Date) descending
+            select document.Key
+        ).FirstOrDefaultAsync(cancellationToken);
+
+        return existingDocumentCode ?? $"WS-G{equipmentId}-{destinationWarehouseId}";
+    }
+
     private async Task<bool> IsSameTransferAsync(
-        string transferCode,
+        ExpenseEntity expenseAnchor,
+        IncomingEntity incoming,
+        Guid clientIssueId,
         int sourceWarehouseId,
         int destinationWarehouseId,
         int nomenclatureId,
@@ -328,37 +381,49 @@ public sealed class WarehouseScanIssueUploadService(
         DateTime transferDate,
         CancellationToken cancellationToken)
     {
-        var incoming = await _dbContext.Incomings
-            .AsNoTracking()
-            .Include(item => item.Stock)
-            .FirstOrDefaultAsync(
-                item => item.Code == transferCode,
-                cancellationToken);
-
-        if (incoming is null ||
+        if (incoming.ClientIssueId != clientIssueId ||
             incoming.Quantity != quantity ||
             incoming.Date != transferDate ||
-            incoming.InWarehouseId != sourceWarehouseId ||
+            incoming.DocType != WarehouseScanDocumentType ||
             incoming.Stock.WarehouseId != destinationWarehouseId ||
-            incoming.Stock.NomenclatureId != nomenclatureId)
+            incoming.Stock.NomenclatureId != nomenclatureId ||
+            incoming.InWarehouseId != sourceWarehouseId ||
+            expenseAnchor.Code != incoming.Code ||
+            expenseAnchor.Stock.WarehouseId != sourceWarehouseId ||
+            expenseAnchor.Stock.NomenclatureId != nomenclatureId ||
+            expenseAnchor.EquipmentId != equipmentId ||
+            expenseAnchor.DriverId != driverId ||
+            expenseAnchor.Date != transferDate)
         {
             return false;
         }
 
-        var expenses = await _dbContext.Expenses
+        // Compatibility with records uploaded before document grouping: their
+        // document code was unique per client issue, so every split expense row
+        // can still be found and its total verified.
+        var legacyTransferCode = $"WS-{clientIssueId:N}";
+        if (!string.Equals(incoming.Code, legacyTransferCode, StringComparison.OrdinalIgnoreCase))
+        {
+            // New grouped documents contain many issues under the same code.
+            // Incoming.ClientIssueId verifies the full line quantity; the
+            // expense anchor verifies the matching equipment/driver/source.
+            return true;
+        }
+
+        var legacyExpenses = await _dbContext.Expenses
             .AsNoTracking()
-            .Include(item => item.Stock)
-            .Where(item => item.Code == transferCode)
+            .Include(expense => expense.Stock)
+            .Where(expense => expense.Code == legacyTransferCode)
             .ToListAsync(cancellationToken);
 
-        return expenses.Count > 0 &&
-               expenses.Sum(item => item.Quantity) == quantity &&
-               expenses.All(item =>
-                   item.Stock.WarehouseId == sourceWarehouseId &&
-                   item.Stock.NomenclatureId == nomenclatureId &&
-                   item.EquipmentId == equipmentId &&
-                   item.DriverId == driverId &&
-                   item.Date == transferDate);
+        return legacyExpenses.Count > 0 &&
+               legacyExpenses.Sum(expense => expense.Quantity) == quantity &&
+               legacyExpenses.All(expense =>
+                   expense.Stock.WarehouseId == sourceWarehouseId &&
+                   expense.Stock.NomenclatureId == nomenclatureId &&
+                   expense.EquipmentId == equipmentId &&
+                   expense.DriverId == driverId &&
+                   expense.Date == transferDate);
     }
 
     private static WarehouseScanIssueUploadResult Success(
