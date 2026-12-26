@@ -215,6 +215,7 @@ public partial class MainPage : ContentPage
     {
         var nomenclatureId = _viewModel.CurrentNomenclatureId;
         var sourceWarehouse = _viewModel.SelectedWarehouse;
+        var wasDetecting = _wasDetectingBeforeActionsMenu;
 
         CloseActionsMenu(restoreScanner: false);
 
@@ -230,6 +231,9 @@ public partial class MainPage : ContentPage
         var page = _serviceProvider.GetRequiredService<IssueEntryPage>();
         await page.InitializeForCreateAsync(nomenclatureId.Value, sourceWarehouse);
         await Navigation.PushModalAsync(page);
+        await page.ClosedTask;
+
+        _viewModel.IsDetecting = wasDetecting && _viewModel.SelectedWarehouse is not null;
     }
 
     private async void OnPendingIssuesClicked(object? sender, EventArgs e)
