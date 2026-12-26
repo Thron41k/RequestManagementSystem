@@ -60,4 +60,25 @@ public sealed class LocalIssue
     [Ignore]
     public string RouteDisplay =>
         $"{SourceWarehouseName} → {DestinationWarehouseName}";
+
+    [Ignore]
+    public string AssignmentDisplay
+    {
+        get
+        {
+            var assignments = new[] { EquipmentName, DriverName }
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .ToArray();
+
+            return assignments.Length == 0
+                ? "Техника и водитель не указаны"
+                : string.Join(" · ", assignments);
+        }
+    }
+
+    [Ignore]
+    public string CreatedAtDisplay =>
+        DateTime.TryParse(CreatedAtUtc, out var createdAt)
+            ? createdAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+            : string.Empty;
 }
