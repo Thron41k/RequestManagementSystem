@@ -83,6 +83,24 @@ public sealed class WarehouseScanSyncClient(
             NomenclatureId = item.NomenclatureId
         }).ToList();
 
+        var equipment = response.Equipment.Select(item => new LocalEquipment
+        {
+            Id = item.Id,
+            Name = item.Name,
+            LicensePlate = item.LicensePlate,
+            Code = item.Code,
+            ShortName = item.ShortName
+        }).ToList();
+
+        var drivers = response.Drivers.Select(item => new LocalDriver
+        {
+            Id = item.Id,
+            FullName = item.FullName,
+            ShortName = item.ShortName,
+            Position = item.Position,
+            Code = item.Code
+        }).ToList();
+
         cancellationToken.ThrowIfCancellationRequested();
 
         await _localDatabase.ApplySnapshotAsync(
@@ -91,6 +109,8 @@ public sealed class WarehouseScanSyncClient(
             warehouses,
             stocks,
             incomingQrLinks,
+            equipment,
+            drivers,
             synchronizedAt);
 
         return true;
