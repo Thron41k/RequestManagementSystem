@@ -234,10 +234,14 @@ public partial class MainPage : ContentPage
 
     private async void OnPendingIssuesClicked(object? sender, EventArgs e)
     {
+        var wasDetecting = _wasDetectingBeforeActionsMenu;
         CloseActionsMenu(restoreScanner: false);
 
         var page = _serviceProvider.GetRequiredService<PendingIssuesPage>();
         await Navigation.PushModalAsync(page);
+        await page.ClosedTask;
+
+        _viewModel.IsDetecting = wasDetecting && _viewModel.SelectedWarehouse is not null;
     }
 
     private void CloseActionsMenu(bool restoreScanner)
