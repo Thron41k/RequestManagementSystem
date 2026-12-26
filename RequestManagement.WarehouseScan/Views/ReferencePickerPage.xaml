@@ -34,7 +34,7 @@
                    CancelButtonColor="#1D4ED8"/>
 
         <Grid Grid.Row="2"
-              RowDefinitions="Auto,*"
+              RowDefinitions="Auto,*,Auto"
               RowSpacing="8">
             <Label Text="{Binding ResultsSummary}"
                    FontSize="12"
@@ -107,6 +107,34 @@
                     </DataTemplate>
                 </CollectionView.ItemTemplate>
             </CollectionView>
+            <Grid Grid.Row="2"
+                  ColumnDefinitions="*,Auto,*"
+                  ColumnSpacing="8"
+                  IsVisible="{Binding HasMultiplePages}">
+                <Button Text="‹ Назад"
+                        Clicked="OnPreviousPageClicked"
+                        IsEnabled="{Binding CanGoPrevious}"
+                        BackgroundColor="#E2E8F0"
+                        TextColor="#334155"
+                        CornerRadius="8"
+                        HeightRequest="42"
+                        FontSize="13"/>
+                <Label Grid.Column="1"
+                       Text="{Binding PageDisplay}"
+                       FontSize="12"
+                       TextColor="#64748B"
+                       HorizontalTextAlignment="Center"
+                       VerticalTextAlignment="Center"/>
+                <Button Grid.Column="2"
+                        Text="Вперёд ›"
+                        Clicked="OnNextPageClicked"
+                        IsEnabled="{Binding CanGoNext}"
+                        BackgroundColor="#E2E8F0"
+                        TextColor="#334155"
+                        CornerRadius="8"
+                        HeightRequest="42"
+                        FontSize="13"/>
+            </Grid>
         </Grid>
 
         <Grid Grid.Row="3"
