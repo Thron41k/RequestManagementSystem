@@ -3,11 +3,13 @@ using System.Text.Json;
 using Grpc.Core;
 using Microsoft.EntityFrameworkCore;
 using RequestManagement.Server.Data;
+using RequestManagement.Server.Services;
 
 namespace RequestManagement.Server.Controllers;
 
 public sealed class WarehouseScanSyncController(
     ApplicationDbContext dbContext,
+    WarehouseScanIssueUploadService issueUploadService,
     ILogger<WarehouseScanSyncController> logger)
     : WarehouseScanSyncService.WarehouseScanSyncServiceBase
 {
@@ -16,6 +18,9 @@ public sealed class WarehouseScanSyncController(
 
     private readonly ILogger<WarehouseScanSyncController> _logger =
         logger ?? throw new ArgumentNullException(nameof(logger));
+
+    private readonly WarehouseScanIssueUploadService _issueUploadService =
+        issueUploadService ?? throw new ArgumentNullException(nameof(issueUploadService));
 
     public override async Task<WarehouseScanSyncResponse> GetSnapshot(
         WarehouseScanSyncRequest request,
@@ -189,6 +194,39 @@ public sealed class WarehouseScanSyncController(
             incomingQrLinks.Count,
             equipment.Count,
             drivers.Count);
+
+        return response;
+    }
+
+    public override async Task<UploadWarehouseScanIssuesResponse> UploadIssues(
+        UploadWarehouseScanIssuesRequest request,
+        ServerCallContext context)
+    {
+        if (context.GetHttpContext().User.Identity?.IsAuthenticated != true)
+        {
+            throw new RpcException(new Status(StatusCode.Unauthenticated, "User is not authenticated."));
+        }
+
+        if (request.Issues.Count > 100)
+        {
+            throw new RpcException(new Status(
+                StatusCode.InvalidArgument,
+                "За один запрос можно передать не более 100 выдач."));
+        }
+
+        var response = new UploadWarehouseScanIssuesResponse();
+        foreach (var issue in request.Issues)
+        {
+            context.CancellationToken.ThrowIfCancellationRequested();
+            response.Results.Add(await _issueUploadService.UploadAsync(
+                issue,
+                context.CancellationToken));
+        }
+
+        _logger.LogInformation(
+            "WarehouseScan issue upload processed: {Requested}, {Succeeded}.",
+            request.Issues.Count,
+            response.Results.Count(result => result.Success));
 
         return response;
     }

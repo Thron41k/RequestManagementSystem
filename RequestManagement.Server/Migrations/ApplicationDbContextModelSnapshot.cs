@@ -412,6 +412,9 @@ namespace RequestManagement.Server.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<Guid?>("ClientIssueId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("Date")
                         .HasColumnType("timestamp with time zone");
 
@@ -434,6 +437,9 @@ namespace RequestManagement.Server.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ClientIssueId")
+                        .IsUnique();
 
                     b.HasIndex("Date");
 
@@ -464,6 +470,9 @@ namespace RequestManagement.Server.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<Guid?>("ClientIssueId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("Date")
                         .HasColumnType("timestamp with time zone");
 
@@ -484,6 +493,9 @@ namespace RequestManagement.Server.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ApplicationId");
+
+                    b.HasIndex("ClientIssueId")
+                        .IsUnique();
 
                     b.HasIndex("Date");
 

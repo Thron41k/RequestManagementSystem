@@ -53,7 +53,7 @@
                                FontAttributes="Bold"
                                TextColor="#0F172A"/>
                         <Entry Text="{Binding QuantityText, Mode=TwoWay}"
-                               Keyboard="Decimal"
+                               Keyboard="Default"
                                FontSize="22"
                                FontAttributes="Bold"
                                TextColor="#0F172A"

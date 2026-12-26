@@ -80,6 +80,11 @@
                             <Label Text="{Binding CreatedAtDisplay}"
                                    FontSize="12"
                                    TextColor="#94A3B8"/>
+                            <Label Text="{Binding UploadErrorDisplay}"
+                                   IsVisible="{Binding HasUploadError}"
+                                   FontSize="12"
+                                   TextColor="#B91C1C"
+                                   LineBreakMode="WordWrap"/>
                             <Grid ColumnDefinitions="*,*"
                                   ColumnSpacing="8">
                                 <Button Text="Изменить"

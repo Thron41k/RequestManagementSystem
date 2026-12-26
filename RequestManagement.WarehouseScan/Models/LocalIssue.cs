@@ -13,6 +13,11 @@ public sealed class LocalIssue
     [PrimaryKey, AutoIncrement]
     public int Id { get; set; }
 
+    /// <summary>
+    /// Stable client-generated identity retained across edits and retries.
+    /// </summary>
+    public string ClientIssueId { get; set; } = Guid.NewGuid().ToString("D");
+
     [Indexed]
     public int NomenclatureId { get; set; }
 
@@ -47,6 +52,15 @@ public sealed class LocalIssue
     public string CreatedAtUtc { get; set; } = string.Empty;
 
     public string UpdatedAtUtc { get; set; } = string.Empty;
+
+    public string LastUploadError { get; set; } = string.Empty;
+
+    [Ignore]
+    public bool HasUploadError => !string.IsNullOrWhiteSpace(LastUploadError);
+
+    [Ignore]
+    public string UploadErrorDisplay =>
+        HasUploadError ? $"Ошибка отправки: {LastUploadError}" : string.Empty;
 
     [Ignore]
     public string QuantityDisplay =>
