@@ -1,13 +1,9 @@
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 using RequestManagement.Server.Data;
 
 #nullable disable
 
 namespace RequestManagement.Server.Migrations;
 
-[DbContext(typeof(ApplicationDbContext))]
-[Migration("20261226090000_AddWarehouseScanIssueIdempotency")]
 public partial class AddWarehouseScanIssueIdempotency : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
