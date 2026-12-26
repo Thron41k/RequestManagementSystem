@@ -1,3 +1,4 @@
+using Microsoft.Maui.ApplicationModel;
 using RequestManagement.WarehouseScan.Models;
 using RequestManagement.WarehouseScan.ViewModels;
 
