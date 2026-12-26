@@ -13,8 +13,12 @@ using MaterialsInUse = RequestManagement.Common.Models.MaterialsInUse;
 
 namespace RequestManagement.Server.Services;
 
-public class ExpenseService(ApplicationDbContext dbContext) : IExpenseService
+public class ExpenseService(
+    ApplicationDbContext dbContext,
+    WarehouseScanTransferDeletionService transferDeletionService) : IExpenseService
 {
+    private readonly WarehouseScanTransferDeletionService _transferDeletionService =
+        transferDeletionService ?? throw new ArgumentNullException(nameof(transferDeletionService));
     private readonly record struct NomenclatureKey(string Name, string Code, string Article, string UnitOfMeasure);
 
     public async Task<List<RequestManagement.Common.Models.Expense>> GetAllExpensesAsync(string filter, int requestWarehouseId, int requestEquipmentId, int requestDriverId,
@@ -335,32 +339,8 @@ public class ExpenseService(ApplicationDbContext dbContext) : IExpenseService
         await dbContext.SaveChangesAsync();
         return true;
     }
-    public async Task<bool> DeleteExpenseAsync(int id)
-    {
-        var expense = await dbContext.Expenses
-            .FirstOrDefaultAsync(e => e.Id == id);
-
-        if (expense == null)
-        {
-            return false;
-        }
-
-        // Проверка наличия записи в Stock
-        var stock = await dbContext.Stocks
-            .FirstOrDefaultAsync(s => s.Id == expense.StockId);
-
-        if (stock == null)
-        {
-            throw new InvalidOperationException("Stock with the given ID does not exist.");
-        }
-
-        // Уменьшение ConsumedQuantity
-        stock.ConsumedQuantity -= expense.Quantity;
-
-        dbContext.Expenses.Remove(expense);
-        await dbContext.SaveChangesAsync();
-        return true;
-    }
+    public Task<bool> DeleteExpenseAsync(int id) =>
+        _transferDeletionService.DeleteExpenseAsync(id);
 
     public async Task<UserLastSelection?> GetUserLastSelectionAsync(int userId)
     {
@@ -445,23 +425,7 @@ public class ExpenseService(ApplicationDbContext dbContext) : IExpenseService
         await dbContext.SaveChangesAsync();
     }
 
-    public async Task<bool> DeleteExpensesAsync(List<int> requestIds)
-    {
-        var expenses = await dbContext.Expenses
-            .Where(e => requestIds.Contains(e.Id))
-            .Include(e => e.Stock)
-            .ToListAsync();
-        if (!expenses.Any())
-        {
-            return false;
-        }
+    public Task<bool> DeleteExpensesAsync(List<int> requestIds) =>
+        _transferDeletionService.DeleteExpensesAsync(requestIds);
 
-        foreach (var expense in expenses)
-        {
-            expense.Stock.ConsumedQuantity -= expense.Quantity;
-        }
-        dbContext.Expenses.RemoveRange(expenses);
-        var deletedCount = await dbContext.SaveChangesAsync();
-        return deletedCount > 0;
-    }
 }

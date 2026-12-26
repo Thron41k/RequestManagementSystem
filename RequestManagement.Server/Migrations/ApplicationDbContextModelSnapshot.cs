@@ -438,8 +438,7 @@ namespace RequestManagement.Server.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ClientIssueId")
-                        .IsUnique();
+                    b.HasIndex("ClientIssueId");
 
                     b.HasIndex("Date");
 

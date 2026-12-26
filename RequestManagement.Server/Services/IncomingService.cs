@@ -16,8 +16,12 @@ using Warehouse = RequestManagement.Common.Models.Warehouse;
 
 namespace RequestManagement.Server.Services;
 
-public class IncomingService(ApplicationDbContext dbContext) : IIncomingService
+public class IncomingService(
+    ApplicationDbContext dbContext,
+    WarehouseScanTransferDeletionService transferDeletionService) : IIncomingService
 {
+    private readonly WarehouseScanTransferDeletionService _transferDeletionService =
+        transferDeletionService ?? throw new ArgumentNullException(nameof(transferDeletionService));
     public async Task<List<Incoming>> GetAllIncomingsAsync(string filter, int requestWarehouseId, string requestFromDate, string requestToDate)
     {
         var query = dbContext.Incomings
@@ -573,54 +577,11 @@ public class IncomingService(ApplicationDbContext dbContext) : IIncomingService
         await dbContext.SaveChangesAsync();
         return true;
     }
-    public async Task<bool> DeleteIncomingAsync(int id)
-    {
-        var incoming = await dbContext.Incomings
-            .FirstOrDefaultAsync(e => e.Id == id);
+    public Task<bool> DeleteIncomingAsync(int id) =>
+        _transferDeletionService.DeleteIncomingAsync(id);
 
-        if (incoming == null)
-        {
-            return false;
-        }
-
-        // Проверка наличия записи в Stock
-        var stock = await dbContext.Stocks
-            .FirstOrDefaultAsync(s => s.Id == incoming.StockId);
-
-        if (stock == null)
-        {
-            throw new InvalidOperationException("Stock with the given ID does not exist.");
-        }
-
-        // Уменьшение ReceivedQuantity
-        stock.ReceivedQuantity -= incoming.Quantity;
-
-        dbContext.Incomings.Remove(incoming);
-        await dbContext.SaveChangesAsync();
-        return true;
-    }
-
-
-
-    public async Task<bool> DeleteIncomingsAsync(List<int> requestIds)
-    {
-        var incomings = await dbContext.Incomings
-            .Where(e => requestIds.Contains(e.Id))
-            .Include(e => e.Stock)
-            .ToListAsync();
-        if (!incomings.Any())
-        {
-            return false;
-        }
-
-        foreach (var incoming in incomings)
-        {
-            incoming.Stock.ReceivedQuantity -= incoming.Quantity;
-        }
-        dbContext.Incomings.RemoveRange(incomings);
-        var deletedCount = await dbContext.SaveChangesAsync();
-        return deletedCount > 0;
-    }
+    public Task<bool> DeleteIncomingsAsync(List<int> requestIds) =>
+        _transferDeletionService.DeleteIncomingsAsync(requestIds);
 
     public async Task<Incoming> FindIncomingByIdAsync(int id)
     {

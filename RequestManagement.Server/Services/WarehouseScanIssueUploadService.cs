@@ -227,9 +227,10 @@ public sealed class WarehouseScanIssueUploadService(
 
                 expenses.Add(new ExpenseEntity
                 {
-                    // The unique client id stays on one anchor row. Additional
-                    // rows share the document code and commit in this transaction.
-                    ClientIssueId = expenses.Count == 0 ? clientIssueId : null,
+                    // All split rows belonging to one local issue share its id.
+                    // Deletion can therefore reverse the complete transfer from
+                    // either the incoming or any expense row.
+                    ClientIssueId = clientIssueId,
                     Code = transferCode,
                     StockId = stock.Id,
                     Quantity = allocatedQuantity,
