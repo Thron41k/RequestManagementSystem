@@ -76,6 +76,14 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
             string.Equals(account.Login, login, StringComparison.OrdinalIgnoreCase));
         var accountId = existingAccount?.Id ?? Guid.NewGuid();
 
+        if (vault.Accounts.Count > 0 && !OpenKeyStore().ContainsAlias(KeyAlias))
+        {
+            // If app data was restored without its Android Keystore key, old entries
+            // are unrecoverable and must not be presented as working accounts.
+            ResetVaultAndKey();
+            vault = new CredentialVault(VaultVersion, []);
+        }
+
         ISecretKey key;
         try
         {
