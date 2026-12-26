@@ -108,7 +108,7 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
 
         try
         {
-            cipher.Init(CipherMode.EncryptMode, key);
+            cipher.Init(Javax.Crypto.CipherMode.EncryptMode, key);
         }
         catch (Exception exception) when (IsPermanentlyInvalidatedKey(exception))
         {
@@ -118,7 +118,7 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
             vault = new CredentialVault(VaultVersion, []);
             key = GetOrCreateKey();
             cipher = CreateCipher();
-            cipher.Init(CipherMode.EncryptMode, key);
+            cipher.Init(Javax.Crypto.CipherMode.EncryptMode, key);
         }
 
         var initializationVector = cipher.GetIV()
@@ -194,7 +194,7 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
             try
             {
                 cipher.Init(
-                    CipherMode.DecryptMode,
+                    Javax.Crypto.CipherMode.DecryptMode,
                     key,
                     new GCMParameterSpec(AuthenticationTagSizeBits, initializationVector));
             }
