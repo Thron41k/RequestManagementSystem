@@ -312,7 +312,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
                 .HasForeignKey(e => e.DefectId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(e => e.Date);
-            entity.HasIndex(e => e.ClientIssueId).IsUnique();
+            entity.HasIndex(e => e.ClientIssueId);
         });
     }
 
