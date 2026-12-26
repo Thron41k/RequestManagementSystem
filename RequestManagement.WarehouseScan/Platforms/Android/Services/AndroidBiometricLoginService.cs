@@ -5,7 +5,6 @@ using Android.Security.Keystore;
 using AndroidX.Biometric;
 using AndroidX.Core.Content;
 using AndroidX.Fragment.App;
-using Java.Lang;
 using Java.Security;
 using Javax.Crypto;
 using Javax.Crypto.Spec;
@@ -430,7 +429,7 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
             completion.TrySetResult(authenticatedCipher);
         }
 
-        public override void OnAuthenticationError(int errorCode, ICharSequence errorString)
+        public override void OnAuthenticationError(int errorCode, Java.Lang.ICharSequence errorString)
         {
             if (errorCode is ErrorUserCanceled or ErrorNegativeButton)
             {
