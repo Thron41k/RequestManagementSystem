@@ -6,7 +6,9 @@ namespace RequestManagement.WarehouseScan.ViewModels;
 
 public partial class ReferencePickerViewModel : ObservableObject
 {
+    private const int PageSize = 10;
     private readonly IReadOnlyList<ReferencePickerItem> _allItems;
+    private IReadOnlyList<ReferencePickerItem> _matchingItems = [];
 
     public ObservableCollection<ReferencePickerItem> FilteredItems { get; } = [];
 
@@ -24,6 +26,18 @@ public partial class ReferencePickerViewModel : ObservableObject
 
     [ObservableProperty]
     private string _resultsSummary = string.Empty;
+
+    public int CurrentPage { get; private set; } = 1;
+
+    public int TotalPages => Math.Max(1, (int)Math.Ceiling(_matchingItems.Count / (double)PageSize));
+
+    public string PageDisplay => $"Страница {CurrentPage} из {TotalPages}";
+
+    public bool HasMultiplePages => TotalPages > 1;
+
+    public bool CanGoPrevious => CurrentPage > 1;
+
+    public bool CanGoNext => CurrentPage < TotalPages;
 
     public bool CanSelect => SelectedItem is not null;
 
@@ -50,7 +64,7 @@ public partial class ReferencePickerViewModel : ObservableObject
             .ToArray();
 
         _selectedItem = _allItems.FirstOrDefault(item => item.Id == selectedId);
-        ApplyFilter();
+        ApplyFilter(resetToSelectedPage: true);
     }
 
     partial void OnSearchTextChanged(string value)
@@ -62,10 +76,27 @@ public partial class ReferencePickerViewModel : ObservableObject
     partial void OnSelectedItemChanged(ReferencePickerItem? value) =>
         OnPropertyChanged(nameof(CanSelect));
 
-    private void ApplyFilter()
+    public void MoveToPreviousPage() => ChangePage(CurrentPage - 1);
+
+    public void MoveToNextPage() => ChangePage(CurrentPage + 1);
+
+    private void ChangePage(int page)
+    {
+        var targetPage = Math.Clamp(page, 1, TotalPages);
+        if (targetPage == CurrentPage)
+        {
+            return;
+        }
+
+        SelectedItem = null;
+        CurrentPage = targetPage;
+        RefreshPage();
+    }
+
+    private void ApplyFilter(bool resetToSelectedPage = false)
     {
         var query = SearchText.Trim();
-        var filtered = _allItems
+        _matchingItems = _allItems
             .Where(item =>
                 string.IsNullOrEmpty(query) ||
                 Contains(item.Title, query) ||
@@ -73,15 +104,42 @@ public partial class ReferencePickerViewModel : ObservableObject
                 Contains(item.SearchText, query))
             .ToArray();
 
-        FilteredItems.Clear();
-        foreach (var item in filtered)
+        CurrentPage = 1;
+        if (resetToSelectedPage && SelectedItem is not null)
         {
-            FilteredItems.Add(item);
+            var selectedIndex = Array.FindIndex(
+                _matchingItems.ToArray(),
+                item => item.Id == SelectedItem.Id);
+            if (selectedIndex >= 0)
+            {
+                CurrentPage = selectedIndex / PageSize + 1;
+            }
         }
 
         ResultsSummary = string.IsNullOrEmpty(query)
             ? $"Всего вариантов: {_allItems.Count}"
-            : $"Найдено: {filtered.Length} из {_allItems.Count}";
+            : $"Найдено: {_matchingItems.Count} из {_allItems.Count}";
+
+        RefreshPage();
+    }
+
+    private void RefreshPage()
+    {
+        CurrentPage = Math.Clamp(CurrentPage, 1, TotalPages);
+
+        FilteredItems.Clear();
+        foreach (var item in _matchingItems
+                     .Skip((CurrentPage - 1) * PageSize)
+                     .Take(PageSize))
+        {
+            FilteredItems.Add(item);
+        }
+
+        OnPropertyChanged(nameof(CurrentPage));
+        OnPropertyChanged(nameof(PageDisplay));
+        OnPropertyChanged(nameof(HasMultiplePages));
+        OnPropertyChanged(nameof(CanGoPrevious));
+        OnPropertyChanged(nameof(CanGoNext));
     }
 
     private static bool Contains(string? source, string value) =>
