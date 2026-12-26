@@ -174,7 +174,8 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
             {
                 ResetVaultAndKey();
                 throw new InvalidOperationException(
-                    "Ключ быстрого входа отсутствует. Войдите по логину и паролю, чтобы включить биометрию заново.");
+                    "Запись сохранённой учётной записи есть, но ключ шифрования действительно отсутствует в Android Keystore. " +
+                    "Войти по биометрии с этой записью невозможно. Войдите по логину и паролю и включите быстрый вход заново.");
             }
 
             ISecretKey key;
