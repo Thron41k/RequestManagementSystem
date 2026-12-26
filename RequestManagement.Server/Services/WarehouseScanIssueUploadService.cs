@@ -65,6 +65,11 @@ public sealed class WarehouseScanIssueUploadService(
             return Failure(item.ClientIssueId, "Не удалось определить дату выдачи.");
         }
 
+        var equipmentId = item.EquipmentId > 0 ? item.EquipmentId : 1;
+        var driverId = item.DriverId > 0 ? item.DriverId : 1;
+        var transferCode = $"WS-{clientIssueId:N}";
+        var transferDate = createdAt.UtcDateTime;
+
         await using var transaction = await _dbContext.Database.BeginTransactionAsync(
             IsolationLevel.Serializable,
             cancellationToken);
@@ -85,6 +90,23 @@ public sealed class WarehouseScanIssueUploadService(
 
             if (existingExpense is not null && existingIncoming is not null)
             {
+                var sameTransfer = await IsSameTransferAsync(
+                    transferCode,
+                    item.SourceWarehouseId,
+                    item.DestinationWarehouseId,
+                    item.NomenclatureId,
+                    quantity,
+                    equipmentId,
+                    driverId,
+                    transferDate,
+                    cancellationToken);
+
+                if (!sameTransfer)
+                {
+                    throw new InvalidOperationException(
+                        "Эта выдача уже проведена на сервере, но локальные данные после отправки были изменены. Проверьте документы и остатки на сервере; повторное перемещение не создано.");
+                }
+
                 await transaction.CommitAsync(cancellationToken);
                 return Success(item.ClientIssueId, existingExpense.Id, existingIncoming.Id, alreadyProcessed: true);
             }
@@ -112,11 +134,6 @@ public sealed class WarehouseScanIssueUploadService(
             {
                 throw new InvalidOperationException("Номенклатура не найдена на сервере. Синхронизируйте справочники.");
             }
-
-            // Expense requires equipment, driver and defect foreign keys.
-            // ID 1 is the existing empty/default catalog entry for optional fields.
-            var equipmentId = item.EquipmentId > 0 ? item.EquipmentId : 1;
-            var driverId = item.DriverId > 0 ? item.DriverId : 1;
 
             if (!await _dbContext.Equipments.AnyAsync(
                     equipment => equipment.Id == equipmentId, cancellationToken))
@@ -174,9 +191,6 @@ public sealed class WarehouseScanIssueUploadService(
                 };
                 _dbContext.Stocks.Add(destinationStock);
             }
-
-            var transferCode = $"WS-{clientIssueId:N}";
-            var transferDate = createdAt.UtcDateTime;
 
             // A warehouse may contain multiple Stock rows for the same
             // nomenclature. Split the expense across available rows so the
@@ -298,6 +312,50 @@ public sealed class WarehouseScanIssueUploadService(
                 item.ClientIssueId,
                 "Не удалось провести перемещение на сервере. Запись сохранена на устройстве; повторите отправку.");
         }
+    }
+
+    private async Task<bool> IsSameTransferAsync(
+        string transferCode,
+        int sourceWarehouseId,
+        int destinationWarehouseId,
+        int nomenclatureId,
+        decimal quantity,
+        int equipmentId,
+        int driverId,
+        DateTime transferDate,
+        CancellationToken cancellationToken)
+    {
+        var incoming = await _dbContext.Incomings
+            .AsNoTracking()
+            .Include(item => item.Stock)
+            .FirstOrDefaultAsync(
+                item => item.Code == transferCode,
+                cancellationToken);
+
+        if (incoming is null ||
+            incoming.Quantity != quantity ||
+            incoming.Date != transferDate ||
+            incoming.InWarehouseId != sourceWarehouseId ||
+            incoming.Stock.WarehouseId != destinationWarehouseId ||
+            incoming.Stock.NomenclatureId != nomenclatureId)
+        {
+            return false;
+        }
+
+        var expenses = await _dbContext.Expenses
+            .AsNoTracking()
+            .Include(item => item.Stock)
+            .Where(item => item.Code == transferCode)
+            .ToListAsync(cancellationToken);
+
+        return expenses.Count > 0 &&
+               expenses.Sum(item => item.Quantity) == quantity &&
+               expenses.All(item =>
+                   item.Stock.WarehouseId == sourceWarehouseId &&
+                   item.Stock.NomenclatureId == nomenclatureId &&
+                   item.EquipmentId == equipmentId &&
+                   item.DriverId == driverId &&
+                   item.Date == transferDate);
     }
 
     private static WarehouseScanIssueUploadResult Success(
