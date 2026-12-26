@@ -36,6 +36,9 @@ public partial class IssueEntryViewModel(LocalDatabaseService localDatabase) : O
     private string _quantityText = "1";
 
     [ObservableProperty]
+    private double _quantityStepperValue = 1;
+
+    [ObservableProperty]
     private double _availableQuantity;
 
     [ObservableProperty]
@@ -74,8 +77,46 @@ public partial class IssueEntryViewModel(LocalDatabaseService localDatabase) : O
     public string AvailableQuantityDisplay =>
         $"Доступно к выдаче: {AvailableQuantity.ToString("0.###", CultureInfo.CurrentCulture)}";
 
-    partial void OnAvailableQuantityChanged(double value) =>
+    public double QuantityStepperMaximum =>
+        Math.Max(0.001, Math.Max(AvailableQuantity, QuantityStepperValue));
+
+    partial void OnAvailableQuantityChanged(double value)
+    {
         OnPropertyChanged(nameof(AvailableQuantityDisplay));
+        OnPropertyChanged(nameof(QuantityStepperMaximum));
+    }
+
+    partial void OnQuantityTextChanged(string value)
+    {
+        var normalized = value.Trim().Replace(',', '.');
+        if (double.TryParse(
+                normalized,
+                NumberStyles.AllowDecimalPoint,
+                CultureInfo.InvariantCulture,
+                out var quantity) &&
+            double.IsFinite(quantity) &&
+            quantity >= 0)
+        {
+            QuantityStepperValue = quantity;
+        }
+    }
+
+    partial void OnQuantityStepperValueChanged(double value)
+    {
+        if (!double.IsFinite(value))
+        {
+            return;
+        }
+
+        var normalized = Math.Max(0, value);
+        var text = normalized.ToString("0.###", CultureInfo.CurrentCulture);
+        if (!string.Equals(QuantityText, text, StringComparison.Ordinal))
+        {
+            QuantityText = text;
+        }
+
+        OnPropertyChanged(nameof(QuantityStepperMaximum));
+    }
 
     public async Task InitializeForCreateAsync(int nomenclatureId, LocalWarehouse sourceWarehouse)
     {
