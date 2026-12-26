@@ -40,6 +40,29 @@ public sealed class LocalDatabaseService
             await _database.CreateTableAsync<LocalIssue>();
             await _database.CreateTableAsync<LocalSyncState>();
 
+            // Backfill stable upload keys for issues created by older app versions.
+            var legacyIssues = await _database.Table<LocalIssue>().ToListAsync();
+            foreach (var issue in legacyIssues)
+            {
+                var changed = false;
+                if (string.IsNullOrWhiteSpace(issue.ClientIssueId))
+                {
+                    issue.ClientIssueId = Guid.NewGuid().ToString("D");
+                    changed = true;
+                }
+
+                if (issue.LastUploadError is null)
+                {
+                    issue.LastUploadError = string.Empty;
+                    changed = true;
+                }
+
+                if (changed)
+                {
+                    await _database.UpdateAsync(issue);
+                }
+            }
+
             _initialized = true;
         }
         finally
@@ -431,8 +454,14 @@ public sealed class LocalDatabaseService
             }
 
             var now = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+            issue.ClientIssueId = string.IsNullOrWhiteSpace(existing?.ClientIssueId)
+                ? (string.IsNullOrWhiteSpace(issue.ClientIssueId)
+                    ? Guid.NewGuid().ToString("D")
+                    : issue.ClientIssueId)
+                : existing.ClientIssueId;
             issue.CreatedAtUtc = existing?.CreatedAtUtc ?? now;
             issue.UpdatedAtUtc = now;
+            issue.LastUploadError = string.Empty;
 
             if (existing is null)
             {
@@ -443,6 +472,24 @@ public sealed class LocalDatabaseService
                 connection.Update(issue);
             }
         });
+    }
+
+    public async Task SetPendingIssueUploadErrorAsync(int issueId, string error)
+    {
+        if (issueId <= 0)
+        {
+            return;
+        }
+
+        await InitializeAsync();
+        var issue = await _database.FindAsync<LocalIssue>(issueId);
+        if (issue is null)
+        {
+            return;
+        }
+
+        issue.LastUploadError = error ?? string.Empty;
+        await _database.UpdateAsync(issue);
     }
 
     public async Task DeletePendingIssueAsync(int issueId)
