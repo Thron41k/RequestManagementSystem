@@ -24,6 +24,7 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
     private const int MaximumSavedAccounts = 20;
     private const int AuthenticationTagSizeBits = 128;
     private const int StrongBiometricAuthenticator = 0x000F;
+    private const int ErrorCanceled = 5;
     private const int ErrorUserCanceled = 10;
     private const int ErrorNegativeButton = 13;
 
@@ -167,6 +168,13 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
 
         try
         {
+            if (!OpenKeyStore().ContainsAlias(KeyAlias))
+            {
+                ResetVaultAndKey();
+                throw new InvalidOperationException(
+                    "Ключ быстрого входа отсутствует. Войдите по логину и паролю, чтобы включить биометрию заново.");
+            }
+
             ISecretKey key;
             try
             {
@@ -475,7 +483,7 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
 
         public override void OnAuthenticationError(int errorCode, Java.Lang.ICharSequence errorString)
         {
-            if (errorCode is ErrorUserCanceled or ErrorNegativeButton)
+            if (errorCode is ErrorCanceled or ErrorUserCanceled or ErrorNegativeButton)
             {
                 completion.TrySetCanceled();
                 return;
