@@ -5,6 +5,7 @@ using Android.Security.Keystore;
 using AndroidX.Biometric;
 using AndroidX.Core.Content;
 using AndroidX.Fragment.App;
+using Java.Interop;
 using Java.Security;
 using Javax.Crypto;
 using Javax.Crypto.Spec;
@@ -171,9 +172,12 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
         {
             if (!OpenKeyStore().ContainsAlias(KeyAlias))
             {
-                ResetVaultAndKey();
+                // Keep the account entry visible. Once the user signs in with a password
+                // and re-enables biometric login, SaveCredentialsAsync replaces the
+                // orphaned vault and creates a new Keystore key.
                 throw new InvalidOperationException(
-                    "Ключ быстрого входа отсутствует. Войдите по логину и паролю, чтобы включить биометрию заново.");
+                    "Запись быстрого входа сохранена, но ключ шифрования отсутствует в Android Keystore. " +
+                    "Сохранённые данные нельзя расшифровать. Войдите по логину и паролю и включите быстрый вход заново.");
             }
 
             ISecretKey key;
@@ -310,10 +314,20 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
     private static ISecretKey GetOrCreateKey()
     {
         var keyStore = OpenKeyStore();
-        var existingKey = keyStore.GetKey(KeyAlias, null) as ISecretKey;
+        var existingKey = keyStore.GetKey(KeyAlias, null);
         if (existingKey is not null)
         {
-            return existingKey;
+            // KeyStore.GetKey is declared as Java.Security.IKey. A normal C# "as"
+            // does not reliably materialize Java interface wrappers; JavaCast does.
+            return existingKey.JavaCast<ISecretKey>()
+                ?? throw new InvalidOperationException(
+                    $"Ключ Android Keystore «{KeyAlias}» не является симметричным секретным ключом.");
+        }
+
+        if (keyStore.ContainsAlias(KeyAlias))
+        {
+            throw new InvalidOperationException(
+                $"Запись «{KeyAlias}» существует в Android Keystore, но не содержит доступного ключа.");
         }
 
         var builder = new KeyGenParameterSpec.Builder(
@@ -344,9 +358,24 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
 
     private static ISecretKey GetExistingKey()
     {
-        var key = OpenKeyStore().GetKey(KeyAlias, null) as ISecretKey;
-        return key ?? throw new InvalidOperationException(
-            "Ключ быстрого входа отсутствует. Войдите по логину и паролю, чтобы включить биометрию заново.");
+        var keyStore = OpenKeyStore();
+        var key = keyStore.GetKey(KeyAlias, null);
+
+        if (key is null)
+        {
+            var reason = keyStore.ContainsAlias(KeyAlias)
+                ? "Запись найдена, но Android Keystore не вернул ключ."
+                : "Запись отсутствует.";
+
+            throw new InvalidOperationException(
+                $"Не удалось получить ключ быстрого входа. {reason} " +
+                "Войдите по логину и паролю, чтобы включить биометрию заново.");
+        }
+
+        // GetKey returns IKey; use JNI-aware casting for the Java SecretKey interface.
+        return key.JavaCast<ISecretKey>()
+            ?? throw new InvalidOperationException(
+                $"Ключ «{KeyAlias}» в Android Keystore имеет неподдерживаемый тип.");
     }
 
     private static Cipher CreateCipher() =>
