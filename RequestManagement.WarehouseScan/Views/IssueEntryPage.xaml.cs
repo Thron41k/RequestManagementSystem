@@ -26,6 +26,12 @@ public partial class IssueEntryPage : ContentPage
     public Task InitializeForEditAsync(int issueId) =>
         _viewModel.InitializeForEditAsync(issueId);
 
+    private void OnClearEquipmentClicked(object? sender, EventArgs e) =>
+        _viewModel.SelectedEquipment = null;
+
+    private void OnClearDriverClicked(object? sender, EventArgs e) =>
+        _viewModel.SelectedDriver = null;
+
     private async void OnSaveClicked(object? sender, EventArgs e)
     {
         if (await _viewModel.SaveAsync())
