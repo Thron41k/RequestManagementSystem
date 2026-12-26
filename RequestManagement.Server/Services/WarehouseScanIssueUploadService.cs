@@ -148,14 +148,11 @@ public sealed class WarehouseScanIssueUploadService(
                 .OrderBy(stock => stock.Id)
                 .ToListAsync(cancellationToken);
 
-            var sourceStock = sourceStocks.FirstOrDefault(stock => stock.FinalQuantity >= quantity);
-            if (sourceStock is null)
+            var available = sourceStocks.Sum(stock => stock.FinalQuantity);
+            if (available < quantity)
             {
-                var available = sourceStocks.Sum(stock => stock.FinalQuantity);
                 throw new InvalidOperationException(
-                    available < quantity
-                        ? $"Недостаточно остатка на складе списания. Доступно: {available:0.###}."
-                        : "На сервере несколько записей остатка по этой номенклатуре, и ни одна из них не содержит нужного количества. Требуется сверка остатков.");
+                    $"Недостаточно остатка на складе списания. Доступно: {available:0.###}.");
             }
 
             var destinationStock = await _dbContext.Stocks
@@ -181,17 +178,49 @@ public sealed class WarehouseScanIssueUploadService(
             var transferCode = $"WS-{clientIssueId:N}";
             var transferDate = createdAt.UtcDateTime;
 
-            var expense = new Expense
+            // A warehouse may contain multiple Stock rows for the same
+            // nomenclature. Split the expense across available rows so the
+            // aggregate balance shown by WarehouseScan is respected.
+            var expenses = new List<Expense>();
+            var remainingQuantity = quantity;
+
+            foreach (var stock in sourceStocks)
             {
-                ClientIssueId = clientIssueId,
-                Code = transferCode,
-                StockId = sourceStock.Id,
-                Quantity = quantity,
-                EquipmentId = equipmentId,
-                DriverId = driverId,
-                DefectId = defaultDefectId,
-                Date = transferDate
-            };
+                var stockAvailable = Math.Max(0, stock.FinalQuantity);
+                var allocatedQuantity = Math.Min(stockAvailable, remainingQuantity);
+                if (allocatedQuantity <= 0)
+                {
+                    continue;
+                }
+
+                stock.ConsumedQuantity += allocatedQuantity;
+
+                expenses.Add(new Expense
+                {
+                    // One row anchors the idempotency key; additional rows
+                    // share the transfer code and remain in this transaction.
+                    ClientIssueId = expenses.Count == 0 ? clientIssueId : null,
+                    Code = transferCode,
+                    StockId = stock.Id,
+                    Quantity = allocatedQuantity,
+                    EquipmentId = equipmentId,
+                    DriverId = driverId,
+                    DefectId = defaultDefectId,
+                    Date = transferDate
+                });
+
+                remainingQuantity -= allocatedQuantity;
+                if (remainingQuantity == 0)
+                {
+                    break;
+                }
+            }
+
+            if (remainingQuantity > 0)
+            {
+                throw new InvalidOperationException(
+                    "Не удалось распределить количество по остаткам склада. Синхронизируйте остатки и повторите отправку.");
+            }
 
             var incoming = new Incoming
             {
@@ -205,16 +234,15 @@ public sealed class WarehouseScanIssueUploadService(
                 InWarehouseId = item.SourceWarehouseId
             };
 
-            sourceStock.ConsumedQuantity += quantity;
             destinationStock.ReceivedQuantity += quantity;
 
-            _dbContext.Expenses.Add(expense);
+            _dbContext.Expenses.AddRange(expenses);
             _dbContext.Incomings.Add(incoming);
 
             await _dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
-            return Success(item.ClientIssueId, expense.Id, incoming.Id, alreadyProcessed: false);
+            return Success(item.ClientIssueId, expenses[0].Id, incoming.Id, alreadyProcessed: false);
         }
         catch (OperationCanceledException)
         {
