@@ -76,7 +76,18 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
             string.Equals(account.Login, login, StringComparison.OrdinalIgnoreCase));
         var accountId = existingAccount?.Id ?? Guid.NewGuid();
 
-        var key = GetOrCreateKey();
+        ISecretKey key;
+        try
+        {
+            key = GetOrCreateKey();
+        }
+        catch (Exception exception) when (IsPermanentlyInvalidatedKey(exception))
+        {
+            ResetVaultAndKey();
+            vault = new CredentialVault(VaultVersion, []);
+            key = GetOrCreateKey();
+        }
+
         var cipher = Cipher.GetInstance(CipherTransformation);
 
         try
@@ -142,7 +153,19 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
 
         try
         {
-            var key = GetExistingKey();
+            ISecretKey key;
+            try
+            {
+                key = GetExistingKey();
+            }
+            catch (Exception exception) when (IsPermanentlyInvalidatedKey(exception))
+            {
+                ResetVaultAndKey();
+                throw new InvalidOperationException(
+                    "Биометрия устройства изменилась. Войдите по логину и паролю, чтобы настроить быстрый вход заново.",
+                    exception);
+            }
+
             var cipher = Cipher.GetInstance(CipherTransformation);
 
             try
