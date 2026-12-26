@@ -158,7 +158,7 @@ public sealed class WarehouseScanTransferDeletionService(
             }
 
             var incomingsByIssue = transferIssueIds.Count == 0
-                ? []
+                ? new List<Incoming>()
                 : await _dbContext.Incomings
                     .Include(incoming => incoming.Stock)
                     .Where(incoming =>

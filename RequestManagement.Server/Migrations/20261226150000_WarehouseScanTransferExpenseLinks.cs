@@ -48,10 +48,9 @@ public partial class WarehouseScanTransferExpenseLinks : Migration
             )
             UPDATE "Expenses" AS expense
             SET "ClientIssueId" = candidate."ClientIssueId"
-            FROM transfer_candidates AS candidate
-            INNER JOIN "Stocks" AS source_stock
-                ON source_stock."Id" = expense."StockId"
-            WHERE expense."ClientIssueId" IS NULL
+            FROM transfer_candidates AS candidate, "Stocks" AS source_stock
+            WHERE source_stock."Id" = expense."StockId"
+                AND expense."ClientIssueId" IS NULL
                 AND candidate."CandidateCount" = 1
                 AND expense."Code" = candidate."Code"
                 AND expense."Date" = candidate."Date"
