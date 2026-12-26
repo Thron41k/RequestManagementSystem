@@ -18,6 +18,7 @@ builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IExpenseService, ExpenseService>();
 builder.Services.AddScoped<IIncomingService, IncomingService>();
+builder.Services.AddScoped<WarehouseScanIssueUploadService>();
 builder.Services.AddScoped<IWarehouseService, WarehouseService>();
 builder.Services.AddScoped<ICommissionsService, CommissionsService>();
 builder.Services.AddScoped<INomenclatureAnalogService, NomenclatureAnalogService>();
