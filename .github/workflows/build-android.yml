@@ -45,6 +45,12 @@ jobs:
             throw "Expected .NET SDK 11.x, got $(dotnet --version)"
           }
 
+      - name: Restore Server
+        run: dotnet restore RequestManagement.Server/RequestManagement.Server.csproj
+
+      - name: Build Server
+        run: dotnet build RequestManagement.Server/RequestManagement.Server.csproj --configuration Release --no-restore -p:ContinuousIntegrationBuild=true
+
       - name: Install MAUI Android workload
         run: dotnet workload install maui-android --skip-manifest-update
 

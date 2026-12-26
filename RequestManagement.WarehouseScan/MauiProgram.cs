@@ -37,6 +37,9 @@ public static class MauiProgram
         builder.Services.AddSingleton<LoginPage>();
         builder.Services.AddTransient<NomenclatureSearchViewModel>();
         builder.Services.AddTransient<NomenclatureSearchPage>();
+        builder.Services.AddTransient<IssueEntryViewModel>();
+        builder.Services.AddTransient<IssueEntryPage>();
+        builder.Services.AddTransient<PendingIssuesPage>();
         builder.Services.AddSingleton<GrpcAuthService>();
         builder.Services.AddSingleton<WarehouseScanSyncClient>();
 

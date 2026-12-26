@@ -74,12 +74,38 @@ public sealed class WarehouseScanSyncController(
                 item.Stock.NomenclatureId))
             .ToListAsync(cancellationToken);
 
+        var equipment = await _dbContext.Equipments
+            .AsNoTracking()
+            .Where(item => item.Id > 1 && item.Name != string.Empty)
+            .OrderBy(item => item.Id)
+            .Select(item => new EquipmentSnapshot(
+                item.Id,
+                item.Name,
+                item.StateNumber ?? string.Empty,
+                item.Code ?? string.Empty,
+                item.ShortName ?? string.Empty))
+            .ToListAsync(cancellationToken);
+
+        var drivers = await _dbContext.Drivers
+            .AsNoTracking()
+            .Where(item => item.Id > 1 && item.FullName != string.Empty)
+            .OrderBy(item => item.Id)
+            .Select(item => new DriverSnapshot(
+                item.Id,
+                item.FullName,
+                item.ShortName ?? string.Empty,
+                item.Position ?? string.Empty,
+                item.Code ?? string.Empty))
+            .ToListAsync(cancellationToken);
+
         var payload = JsonSerializer.SerializeToUtf8Bytes(new
         {
             Nomenclatures = nomenclatures,
             Warehouses = warehouses,
             Stocks = stocks,
-            IncomingQrLinks = incomingQrLinks
+            IncomingQrLinks = incomingQrLinks,
+            Equipment = equipment,
+            Drivers = drivers
         });
 
         var version = Convert.ToHexString(SHA256.HashData(payload));
@@ -134,13 +160,35 @@ public sealed class WarehouseScanSyncController(
                 NomenclatureId = item.NomenclatureId
             }));
 
+        response.Equipment.AddRange(equipment.Select(item =>
+            new WarehouseScanEquipmentItem
+            {
+                Id = item.Id,
+                Name = item.Name,
+                LicensePlate = item.LicensePlate,
+                Code = item.Code,
+                ShortName = item.ShortName
+            }));
+
+        response.Drivers.AddRange(drivers.Select(item =>
+            new WarehouseScanDriverItem
+            {
+                Id = item.Id,
+                FullName = item.FullName,
+                ShortName = item.ShortName,
+                Position = item.Position,
+                Code = item.Code
+            }));
+
         _logger.LogInformation(
-            "WarehouseScan snapshot {Version} prepared: {Nomenclatures} nomenclatures, {Warehouses} warehouses, {Stocks} stocks, {QrLinks} QR links.",
+            "WarehouseScan snapshot {Version} prepared: {Nomenclatures} nomenclatures, {Warehouses} warehouses, {Stocks} stocks, {QrLinks} QR links, {Equipment} equipment, {Drivers} drivers.",
             version,
             nomenclatures.Count,
             warehouses.Count,
             stocks.Count,
-            incomingQrLinks.Count);
+            incomingQrLinks.Count,
+            equipment.Count,
+            drivers.Count);
 
         return response;
     }
@@ -168,4 +216,18 @@ public sealed class WarehouseScanSyncController(
     private sealed record IncomingQrSnapshot(
         int IncomingId,
         int NomenclatureId);
+
+    private sealed record EquipmentSnapshot(
+        int Id,
+        string Name,
+        string LicensePlate,
+        string Code,
+        string ShortName);
+
+    private sealed record DriverSnapshot(
+        int Id,
+        string FullName,
+        string ShortName,
+        string Position,
+        string Code);
 }

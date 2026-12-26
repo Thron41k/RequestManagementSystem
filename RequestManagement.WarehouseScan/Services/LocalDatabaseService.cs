@@ -35,6 +35,9 @@ public sealed class LocalDatabaseService
             await _database.CreateTableAsync<LocalWarehouse>();
             await _database.CreateTableAsync<LocalStock>();
             await _database.CreateTableAsync<LocalIncomingQrLink>();
+            await _database.CreateTableAsync<LocalEquipment>();
+            await _database.CreateTableAsync<LocalDriver>();
+            await _database.CreateTableAsync<LocalIssue>();
             await _database.CreateTableAsync<LocalSyncState>();
 
             _initialized = true;
@@ -93,6 +96,8 @@ public sealed class LocalDatabaseService
         IReadOnlyCollection<LocalWarehouse> warehouses,
         IReadOnlyCollection<LocalStock> stocks,
         IReadOnlyCollection<LocalIncomingQrLink> incomingQrLinks,
+        IReadOnlyCollection<LocalEquipment> equipment,
+        IReadOnlyCollection<LocalDriver> drivers,
         DateTime synchronizedAtUtc)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(version);
@@ -100,6 +105,8 @@ public sealed class LocalDatabaseService
         ArgumentNullException.ThrowIfNull(warehouses);
         ArgumentNullException.ThrowIfNull(stocks);
         ArgumentNullException.ThrowIfNull(incomingQrLinks);
+        ArgumentNullException.ThrowIfNull(equipment);
+        ArgumentNullException.ThrowIfNull(drivers);
 
         await InitializeAsync();
 
@@ -110,6 +117,8 @@ public sealed class LocalDatabaseService
         await _database.RunInTransactionAsync(connection =>
         {
             connection.DeleteAll<LocalIncomingQrLink>();
+            connection.DeleteAll<LocalEquipment>();
+            connection.DeleteAll<LocalDriver>();
             connection.DeleteAll<LocalStock>();
             connection.DeleteAll<LocalNomenclature>();
             connection.DeleteAll<LocalWarehouse>();
@@ -134,6 +143,17 @@ public sealed class LocalDatabaseService
                 connection.Insert(item);
             }
 
+            foreach (var item in equipment)
+            {
+                connection.Insert(item);
+            }
+
+            foreach (var item in drivers)
+            {
+                connection.Insert(item);
+            }
+
+            // PendingIssues is deliberately not part of the synchronized snapshot.
             connection.InsertOrReplace(new LocalSyncState
             {
                 Key = VersionKey,
@@ -258,5 +278,181 @@ public sealed class LocalDatabaseService
         return stocks.Count == 0
             ? null
             : stocks.Sum(item => item.FinalQuantity);
+    }
+
+    public async Task<Dictionary<int, double>> GetAvailableStockBalancesAsync(int warehouseId)
+    {
+        if (warehouseId <= 0)
+        {
+            return [];
+        }
+
+        await InitializeAsync();
+
+        var balances = await GetStockBalancesAsync(warehouseId);
+        var pendingIssues = await _database.Table<LocalIssue>()
+            .Where(item => item.SourceWarehouseId == warehouseId)
+            .ToListAsync();
+
+        foreach (var group in pendingIssues.GroupBy(item => item.NomenclatureId))
+        {
+            if (balances.TryGetValue(group.Key, out var balance))
+            {
+                balances[group.Key] = Math.Max(0, balance - group.Sum(item => item.Quantity));
+            }
+        }
+
+        return balances;
+    }
+
+    public async Task<double> GetAvailableQuantityForIssueAsync(
+        int sourceWarehouseId,
+        int nomenclatureId,
+        int? excludedIssueId = null)
+    {
+        if (sourceWarehouseId <= 0 || nomenclatureId <= 0)
+        {
+            return 0;
+        }
+
+        await InitializeAsync();
+
+        var stocks = await _database.Table<LocalStock>()
+            .Where(item =>
+                item.WarehouseId == sourceWarehouseId &&
+                item.NomenclatureId == nomenclatureId)
+            .ToListAsync();
+
+        var pendingIssues = await _database.Table<LocalIssue>()
+            .Where(item =>
+                item.SourceWarehouseId == sourceWarehouseId &&
+                item.NomenclatureId == nomenclatureId)
+            .ToListAsync();
+
+        var reserved = pendingIssues
+            .Where(item => item.Id != excludedIssueId)
+            .Sum(item => item.Quantity);
+
+        return Math.Max(0, stocks.Sum(item => item.FinalQuantity) - reserved);
+    }
+
+    public async Task<List<LocalEquipment>> GetEquipmentAsync()
+    {
+        await InitializeAsync();
+        return await _database.Table<LocalEquipment>()
+            .OrderBy(item => item.Name)
+            .ToListAsync();
+    }
+
+    public async Task<List<LocalDriver>> GetDriversAsync()
+    {
+        await InitializeAsync();
+        return await _database.Table<LocalDriver>()
+            .OrderBy(item => item.FullName)
+            .ToListAsync();
+    }
+
+    public async Task<List<LocalIssue>> GetPendingIssuesAsync()
+    {
+        await InitializeAsync();
+        return await _database.Table<LocalIssue>()
+            .OrderByDescending(item => item.CreatedAtUtc)
+            .ToListAsync();
+    }
+
+    public async Task<LocalIssue?> GetPendingIssueAsync(int issueId)
+    {
+        await InitializeAsync();
+        return await _database.Table<LocalIssue>()
+            .Where(item => item.Id == issueId)
+            .FirstOrDefaultAsync();
+    }
+
+    public async Task SavePendingIssueAsync(LocalIssue issue)
+    {
+        ArgumentNullException.ThrowIfNull(issue);
+
+        if (issue.NomenclatureId <= 0 ||
+            issue.SourceWarehouseId <= 0 ||
+            issue.DestinationWarehouseId <= 0)
+        {
+            throw new InvalidOperationException("Не выбрана номенклатура или склад.");
+        }
+
+        if (issue.SourceWarehouseId == issue.DestinationWarehouseId)
+        {
+            throw new InvalidOperationException("Склад назначения должен отличаться от склада списания.");
+        }
+
+        if (!double.IsFinite(issue.Quantity) || issue.Quantity <= 0)
+        {
+            throw new InvalidOperationException("Количество должно быть больше нуля.");
+        }
+
+        await InitializeAsync();
+
+        await _database.RunInTransactionAsync(connection =>
+        {
+            var existing = issue.Id > 0 ? connection.Find<LocalIssue>(issue.Id) : null;
+            if (issue.Id > 0 && existing is null)
+            {
+                throw new InvalidOperationException("Выдача уже удалена или недоступна для изменения.");
+            }
+
+            if (connection.Find<LocalWarehouse>(issue.SourceWarehouseId) is null)
+            {
+                throw new InvalidOperationException("Склад списания отсутствует в локальной базе.");
+            }
+
+            if (connection.Find<LocalWarehouse>(issue.DestinationWarehouseId) is null)
+            {
+                throw new InvalidOperationException("Склад назначения отсутствует в локальной базе.");
+            }
+
+            var stocks = connection.Table<LocalStock>()
+                .Where(item =>
+                    item.WarehouseId == issue.SourceWarehouseId &&
+                    item.NomenclatureId == issue.NomenclatureId)
+                .ToList();
+
+            var reserved = connection.Table<LocalIssue>()
+                .Where(item =>
+                    item.SourceWarehouseId == issue.SourceWarehouseId &&
+                    item.NomenclatureId == issue.NomenclatureId)
+                .ToList()
+                .Where(item => item.Id != issue.Id)
+                .Sum(item => item.Quantity);
+
+            var available = Math.Max(0, stocks.Sum(item => item.FinalQuantity) - reserved);
+            if (issue.Quantity > available + 0.0000001)
+            {
+                throw new InvalidOperationException(
+                    $"Недостаточно остатка. Доступно: {available:0.###}.");
+            }
+
+            var now = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+            issue.CreatedAtUtc = existing?.CreatedAtUtc ?? now;
+            issue.UpdatedAtUtc = now;
+
+            if (existing is null)
+            {
+                connection.Insert(issue);
+            }
+            else
+            {
+                connection.Update(issue);
+            }
+        });
+    }
+
+    public async Task DeletePendingIssueAsync(int issueId)
+    {
+        if (issueId <= 0)
+        {
+            return;
+        }
+
+        await InitializeAsync();
+        await _database.DeleteAsync<LocalIssue>(issueId);
     }
 }
