@@ -62,7 +62,8 @@
                 Stroke="#CBD5E1"
                 StrokeThickness="1"
                 StrokeShape="RoundRectangle 16"
-                VerticalOptions="End">
+                VerticalOptions="End"
+                IsVisible="{Binding HasNomenclatureResult}">
             <VerticalStackLayout Spacing="13">
                 <Label Text="{Binding ResultName}"
                        TextColor="#0F172A"
@@ -223,6 +224,61 @@
                             FontAttributes="Bold"
                             Padding="14,0"
                             SemanticProperties.Description="Поиск номенклатуры">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup Name="CommonStates">
+                                <VisualState Name="Normal"/>
+                                <VisualState Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Property="BackgroundColor" Value="#115EA3"/>
+                                        <Setter Property="TextColor" Value="White"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Button>
+                    <BoxView HeightRequest="1"
+                             Margin="12,0"
+                             Color="#80FFFFFF"
+                             InputTransparent="True"/>
+                    <Button Text="Выдать"
+                            Clicked="OnIssueActionClicked"
+                            IsEnabled="{Binding HasNomenclatureResult}"
+                            BackgroundColor="Transparent"
+                            TextColor="White"
+                            CornerRadius="8"
+                            HeightRequest="56"
+                            HorizontalOptions="Fill"
+                            FontSize="15"
+                            FontAttributes="Bold"
+                            Padding="14,0"
+                            SemanticProperties.Description="Оформить выдачу выбранной номенклатуры">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup Name="CommonStates">
+                                <VisualState Name="Normal"/>
+                                <VisualState Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Property="BackgroundColor" Value="#115EA3"/>
+                                        <Setter Property="TextColor" Value="White"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Button>
+                    <BoxView HeightRequest="1"
+                             Margin="12,0"
+                             Color="#80FFFFFF"
+                             InputTransparent="True"/>
+                    <Button Text="Неотправленные выдачи"
+                            Clicked="OnPendingIssuesClicked"
+                            BackgroundColor="Transparent"
+                            TextColor="White"
+                            CornerRadius="8"
+                            HeightRequest="56"
+                            HorizontalOptions="Fill"
+                            FontSize="15"
+                            FontAttributes="Bold"
+                            Padding="14,0"
+                            SemanticProperties.Description="Открыть список неотправленных выдач">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup Name="CommonStates">
                                 <VisualState Name="Normal"/>
