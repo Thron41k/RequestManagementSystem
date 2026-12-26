@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="RequestManagement.WarehouseScan.Views.IssueEntryPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:RequestManagement.WarehouseScan.ViewModels"
+    x:DataType="vm:IssueEntryViewModel"
+    Title="Оформление выдачи"
+    BackgroundColor="#F1F5F9">
+
+    <Grid RowDefinitions="*,Auto"
+          RowSpacing="12">
+        <ScrollView Grid.Row="0">
+            <VerticalStackLayout Padding="16"
+                                 Spacing="14">
+                <Label Text="{Binding FormTitle}"
+                       FontSize="26"
+                       FontAttributes="Bold"
+                       TextColor="#0F172A"/>
+
+                <Border Padding="16"
+                        BackgroundColor="White"
+                        Stroke="#E2E8F0"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 14">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="НОМЕНКЛАТУРА"
+                               FontSize="12"
+                               FontAttributes="Bold"
+                               TextColor="#64748B"/>
+                        <Label Text="{Binding Nomenclature.Name}"
+                               FontSize="20"
+                               FontAttributes="Bold"
+                               TextColor="#0F172A"
+                               LineBreakMode="WordWrap"/>
+                        <Label Text="{Binding Nomenclature.Code, StringFormat='Код: {0}'}"
+                               FontSize="15"
+                               TextColor="#334155"/>
+                        <Label Text="{Binding Nomenclature.Article, StringFormat='Артикул: {0}'}"
+                               FontSize="15"
+                               TextColor="#334155"/>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Padding="16"
+                        BackgroundColor="White"
+                        Stroke="#E2E8F0"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 14">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="Количество"
+                               FontSize="18"
+                               FontAttributes="Bold"
+                               TextColor="#0F172A"/>
+                        <Entry Text="{Binding QuantityText, Mode=TwoWay}"
+                               Keyboard="Numeric"
+                               FontSize="22"
+                               FontAttributes="Bold"
+                               TextColor="#0F172A"
+                               Placeholder="0"/>
+                        <Label Text="{Binding AvailableQuantityDisplay}"
+                               FontSize="15"
+                               FontAttributes="Bold"
+                               TextColor="#1D4ED8"/>
+                        <Label Text="{Binding SourceWarehouse.Name, StringFormat='Склад списания: {0}'}"
+                               FontSize="14"
+                               TextColor="#64748B"
+                               LineBreakMode="WordWrap"/>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Padding="16"
+                        BackgroundColor="White"
+                        Stroke="#E2E8F0"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 14">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="Передача"
+                               FontSize="18"
+                               FontAttributes="Bold"
+                               TextColor="#0F172A"/>
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Техника (необязательно)"
+                                   FontSize="14"
+                                   FontAttributes="Bold"
+                                   TextColor="#334155"/>
+                            <Picker Title="Не выбрана"
+                                    ItemsSource="{Binding EquipmentOptions}"
+                                    SelectedItem="{Binding SelectedEquipment}"
+                                    ItemDisplayBinding="{Binding DisplayName}"
+                                    FontSize="16"
+                                    TextColor="#0F172A"/>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Водитель (необязательно)"
+                                   FontSize="14"
+                                   FontAttributes="Bold"
+                                   TextColor="#334155"/>
+                            <Picker Title="Не выбран"
+                                    ItemsSource="{Binding DriverOptions}"
+                                    SelectedItem="{Binding SelectedDriver}"
+                                    ItemDisplayBinding="{Binding DisplayName}"
+                                    FontSize="16"
+                                    TextColor="#0F172A"/>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Склад назначения *"
+                                   FontSize="14"
+                                   FontAttributes="Bold"
+                                   TextColor="#334155"/>
+                            <Picker Title="Выберите склад"
+                                    ItemsSource="{Binding DestinationWarehouses}"
+                                    SelectedItem="{Binding SelectedDestinationWarehouse}"
+                                    ItemDisplayBinding="{Binding Name}"
+                                    FontSize="16"
+                                    TextColor="#0F172A"/>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Label Text="{Binding StatusMessage}"
+                       IsVisible="{Binding StatusMessage, Converter={StaticResource StringNotEmptyConverter}}"
+                       FontSize="14"
+                       TextColor="#B91C1C"
+                       LineBreakMode="WordWrap"/>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Grid Grid.Row="1"
+              Padding="16,8"
+              ColumnDefinitions="*,*"
+              ColumnSpacing="10"
+              BackgroundColor="White">
+            <Button Text="Отмена"
+                    Clicked="OnCancelClicked"
+                    BackgroundColor="#E2E8F0"
+                    TextColor="#334155"
+                    CornerRadius="10"
+                    HeightRequest="52"/>
+            <Button Grid.Column="1"
+                    Text="Добавить"
+                    Clicked="OnSaveClicked"
+                    BackgroundColor="#0F6CBD"
+                    TextColor="White"
+                    FontAttributes="Bold"
+                    CornerRadius="10"
+                    HeightRequest="52"/>
+        </Grid>
+    </Grid>
+</ContentPage>
