@@ -115,15 +115,6 @@ public partial class PendingIssuesPage : ContentPage
             issue.IsSelected = selectAll;
         }
 
-        Issues.Clear();
-        // Re-add to refresh the item-template checkbox bindings after bulk selection.
-        var refreshedIssues = _localDatabase.GetPendingIssuesAsync().GetAwaiter().GetResult();
-        foreach (var issue in refreshedIssues)
-        {
-            issue.IsSelected = selectAll;
-            Issues.Add(issue);
-        }
-
         UpdateSelectionProperties();
     }
 
