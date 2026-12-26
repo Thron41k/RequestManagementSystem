@@ -6,7 +6,9 @@ namespace RequestManagement.WarehouseScan.ViewModels;
 
 public partial class WarehousePickerViewModel : ObservableObject
 {
+    private const int PageSize = 10;
     private readonly IReadOnlyList<LocalWarehouse> _allWarehouses;
+    private IReadOnlyList<LocalWarehouse> _matchingWarehouses = [];
 
     public ObservableCollection<LocalWarehouse> FilteredWarehouses { get; } = [];
 
@@ -18,6 +20,18 @@ public partial class WarehousePickerViewModel : ObservableObject
 
     [ObservableProperty]
     private string _resultsSummary = string.Empty;
+
+    public int CurrentPage { get; private set; } = 1;
+
+    public int TotalPages => Math.Max(1, (int)Math.Ceiling(_matchingWarehouses.Count / (double)PageSize));
+
+    public string PageDisplay => $"Страница {CurrentPage} из {TotalPages}";
+
+    public bool HasMultiplePages => TotalPages > 1;
+
+    public bool CanGoPrevious => CurrentPage > 1;
+
+    public bool CanGoNext => CurrentPage < TotalPages;
 
     public bool CanSelect => SelectedWarehouse is not null;
 
@@ -35,13 +49,12 @@ public partial class WarehousePickerViewModel : ObservableObject
         _selectedWarehouse = _allWarehouses
             .FirstOrDefault(item => item.Id == selectedWarehouse?.Id);
 
-        ApplyFilter();
+        ApplyFilter(resetToSelectedPage: true);
     }
 
     partial void OnSearchTextChanged(string value)
     {
-        // Typing a new query must not leave a previously selected, now hidden
-        // warehouse available for accidental confirmation.
+        // A new query must not retain a selection hidden by filtering.
         SelectedWarehouse = null;
         ApplyFilter();
     }
@@ -49,26 +62,69 @@ public partial class WarehousePickerViewModel : ObservableObject
     partial void OnSelectedWarehouseChanged(LocalWarehouse? value) =>
         OnPropertyChanged(nameof(CanSelect));
 
-    private void ApplyFilter()
+    public void MoveToPreviousPage() => ChangePage(CurrentPage - 1);
+
+    public void MoveToNextPage() => ChangePage(CurrentPage + 1);
+
+    private void ChangePage(int page)
+    {
+        var targetPage = Math.Clamp(page, 1, TotalPages);
+        if (targetPage == CurrentPage)
+        {
+            return;
+        }
+
+        SelectedWarehouse = null;
+        CurrentPage = targetPage;
+        RefreshPage();
+    }
+
+    private void ApplyFilter(bool resetToSelectedPage = false)
     {
         var query = SearchText.Trim();
-
-        var filtered = _allWarehouses
+        _matchingWarehouses = _allWarehouses
             .Where(item =>
                 string.IsNullOrEmpty(query) ||
                 Contains(item.Name, query) ||
                 Contains(item.Code, query))
             .ToArray();
 
-        FilteredWarehouses.Clear();
-        foreach (var warehouse in filtered)
+        CurrentPage = 1;
+        if (resetToSelectedPage && SelectedWarehouse is not null)
         {
-            FilteredWarehouses.Add(warehouse);
+            var selectedIndex = Array.FindIndex(
+                _matchingWarehouses.ToArray(),
+                item => item.Id == SelectedWarehouse.Id);
+            if (selectedIndex >= 0)
+            {
+                CurrentPage = selectedIndex / PageSize + 1;
+            }
         }
 
         ResultsSummary = string.IsNullOrEmpty(query)
             ? $"Всего складов: {_allWarehouses.Count}"
-            : $"Найдено: {filtered.Length} из {_allWarehouses.Count}";
+            : $"Найдено: {_matchingWarehouses.Count} из {_allWarehouses.Count}";
+
+        RefreshPage();
+    }
+
+    private void RefreshPage()
+    {
+        CurrentPage = Math.Clamp(CurrentPage, 1, TotalPages);
+
+        FilteredWarehouses.Clear();
+        foreach (var warehouse in _matchingWarehouses
+                     .Skip((CurrentPage - 1) * PageSize)
+                     .Take(PageSize))
+        {
+            FilteredWarehouses.Add(warehouse);
+        }
+
+        OnPropertyChanged(nameof(CurrentPage));
+        OnPropertyChanged(nameof(PageDisplay));
+        OnPropertyChanged(nameof(HasMultiplePages));
+        OnPropertyChanged(nameof(CanGoPrevious));
+        OnPropertyChanged(nameof(CanGoNext));
     }
 
     private static bool Contains(string? source, string value) =>

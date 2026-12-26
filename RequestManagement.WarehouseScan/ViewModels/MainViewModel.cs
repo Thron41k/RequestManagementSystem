@@ -51,7 +51,30 @@ public partial class MainViewModel : ObservableObject
     private bool _isOfflineMode = true;
 
     [ObservableProperty]
+    private int _pendingIssueCount;
+
+    [ObservableProperty]
     private string _syncStatus = "Подготовка локальной базы...";
+
+    public bool HasPendingIssues => PendingIssueCount > 0;
+
+    public string PendingIssueCountDisplay =>
+        PendingIssueCount.ToString(CultureInfo.CurrentCulture);
+
+    public double PendingIssueBadgeWidth =>
+        Math.Max(28, PendingIssueCountDisplay.Length * 9 + 10);
+
+    partial void OnPendingIssueCountChanged(int value)
+    {
+        OnPropertyChanged(nameof(HasPendingIssues));
+        OnPropertyChanged(nameof(PendingIssueCountDisplay));
+        OnPropertyChanged(nameof(PendingIssueBadgeWidth));
+    }
+
+    public async Task RefreshPendingIssueCountAsync()
+    {
+        PendingIssueCount = await _localDatabase.GetPendingIssueCountAsync();
+    }
 
     [ObservableProperty]
     private bool _hasNomenclatureResult;

@@ -69,6 +69,7 @@ public partial class MainPage : ContentPage
 
             // Load local data before allowing offline scanning.
             await _viewModel.InitializeAsync();
+            await _viewModel.RefreshPendingIssueCountAsync();
 
             if (cameraPermission == PermissionStatus.Granted)
             {
@@ -232,6 +233,7 @@ public partial class MainPage : ContentPage
         await page.InitializeForCreateAsync(nomenclatureId.Value, sourceWarehouse);
         await Navigation.PushModalAsync(page);
         await page.ClosedTask;
+        await _viewModel.RefreshPendingIssueCountAsync();
 
         _viewModel.IsDetecting = wasDetecting && _viewModel.SelectedWarehouse is not null;
     }
@@ -244,6 +246,7 @@ public partial class MainPage : ContentPage
         var page = _serviceProvider.GetRequiredService<PendingIssuesPage>();
         await Navigation.PushModalAsync(page);
         await page.ClosedTask;
+        await _viewModel.RefreshPendingIssueCountAsync();
 
         _viewModel.IsDetecting = wasDetecting && _viewModel.SelectedWarehouse is not null;
     }
