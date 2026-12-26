@@ -11,6 +11,11 @@ public partial class PendingIssuesPage : ContentPage
     private readonly LocalDatabaseService _localDatabase;
     private readonly IServiceProvider _serviceProvider;
 
+    private readonly TaskCompletionSource _closed =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public Task ClosedTask => _closed.Task;
+
     public ObservableCollection<LocalIssue> Issues { get; } = [];
 
     public string CountDisplay => $"Неотправленных выдач: {Issues.Count}";
@@ -91,11 +96,15 @@ public partial class PendingIssuesPage : ContentPage
             "Понятно");
     }
 
-    private async void OnCloseClicked(object? sender, EventArgs e) =>
+    private async void OnCloseClicked(object? sender, EventArgs e)
+    {
+        _closed.TrySetResult();
         await Navigation.PopModalAsync();
+    }
 
     protected override bool OnBackButtonPressed()
     {
+        _closed.TrySetResult();
         MainThread.BeginInvokeOnMainThread(async () => await Navigation.PopModalAsync());
         return true;
     }
