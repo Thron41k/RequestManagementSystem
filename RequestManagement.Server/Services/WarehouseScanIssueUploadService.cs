@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore;
 using RequestManagement.Common.Models;
 using RequestManagement.Server.Controllers;
 using RequestManagement.Server.Data;
+using StockEntity = RequestManagement.Common.Models.Stock;
+using ExpenseEntity = RequestManagement.Common.Models.Expense;
+using IncomingEntity = RequestManagement.Common.Models.Incoming;
 
 namespace RequestManagement.Server.Services;
 
@@ -181,7 +184,7 @@ public sealed class WarehouseScanIssueUploadService(
 
             if (destinationStock is null)
             {
-                destinationStock = new Stock
+                destinationStock = new StockEntity
                 {
                     WarehouseId = item.DestinationWarehouseId,
                     NomenclatureId = item.NomenclatureId,
@@ -195,7 +198,7 @@ public sealed class WarehouseScanIssueUploadService(
             // A warehouse may contain multiple Stock rows for the same
             // nomenclature. Split the expense across available rows so the
             // aggregate balance shown by WarehouseScan is respected.
-            var expenses = new List<Expense>();
+            var expenses = new List<ExpenseEntity>();
             var remainingQuantity = quantity;
 
             foreach (var stock in sourceStocks)
@@ -209,7 +212,7 @@ public sealed class WarehouseScanIssueUploadService(
 
                 stock.ConsumedQuantity += allocatedQuantity;
 
-                expenses.Add(new Expense
+                expenses.Add(new ExpenseEntity
                 {
                     // One row anchors the idempotency key; additional rows
                     // share the transfer code and remain in this transaction.
@@ -236,7 +239,7 @@ public sealed class WarehouseScanIssueUploadService(
                     "Не удалось распределить количество по остаткам склада. Синхронизируйте остатки и повторите отправку.");
             }
 
-            var incoming = new Incoming
+            var incoming = new IncomingEntity
             {
                 ClientIssueId = clientIssueId,
                 Code = transferCode,
