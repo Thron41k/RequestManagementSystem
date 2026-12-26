@@ -45,7 +45,7 @@ public partial class NomenclatureSearchViewModel(LocalDatabaseService localDatab
     private bool _canFilterByStock;
 
     [ObservableProperty]
-    private bool _isOnlyInStock;
+    private bool _isOnlyInStock = true;
 
     [ObservableProperty]
     private int _currentPage = 1;
@@ -86,7 +86,7 @@ public partial class NomenclatureSearchViewModel(LocalDatabaseService localDatab
             {
                 try
                 {
-                    _warehouseBalances = await _localDatabase.GetStockBalancesAsync(selectedWarehouseId);
+                    _warehouseBalances = await _localDatabase.GetAvailableStockBalancesAsync(selectedWarehouseId);
                 }
                 catch (Exception exception)
                 {
