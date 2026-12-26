@@ -32,11 +32,8 @@ public partial class LoginPage : ContentPage
         await _localDatabase.InitializeAsync();
         await _tokenStore.RestoreAsync();
 
-        if (_tokenStore.HasToken)
-        {
-            OpenScanner(offlineMode: false);
-            return;
-        }
+        // A previously stored token must not bypass the login screen.
+        // The user explicitly chooses to sign in or continue offline on every launch.
 
         ErrorLabel.IsVisible = false;
         PasswordEntry.Text = string.Empty;
