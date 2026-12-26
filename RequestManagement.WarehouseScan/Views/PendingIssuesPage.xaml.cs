@@ -26,6 +26,17 @@ public partial class PendingIssuesPage : ContentPage
 
     public bool HasIssues => Issues.Count > 0;
 
+    public int SelectedIssueCount => Issues.Count(issue => issue.IsSelected);
+
+    public bool HasSelectedIssues => SelectedIssueCount > 0;
+
+    public bool CanEditSelectedIssues => HasSelectedIssues && !_isUploading;
+
+    public string SelectedCountDisplay => $"Выбрано: {SelectedIssueCount}";
+
+    public string SelectionToggleText =>
+        HasIssues && SelectedIssueCount == Issues.Count ? "Снять выбор" : "Выбрать все";
+
     public bool IsSendEnabled => HasIssues && !_isUploading && _hasInternetAccess;
 
     public string SendButtonText => _isUploading
@@ -73,18 +84,51 @@ public partial class PendingIssuesPage : ContentPage
 
     private async Task LoadIssuesAsync()
     {
+        var selectedIds = Issues
+            .Where(issue => issue.IsSelected)
+            .Select(issue => issue.Id)
+            .ToHashSet();
+
         var issues = await _localDatabase.GetPendingIssuesAsync();
 
         Issues.Clear();
         foreach (var issue in issues)
         {
+            issue.IsSelected = selectedIds.Contains(issue.Id);
             Issues.Add(issue);
         }
 
         OnPropertyChanged(nameof(CountDisplay));
         OnPropertyChanged(nameof(HasIssues));
         OnPropertyChanged(nameof(IsSendEnabled));
+        UpdateSelectionProperties();
     }
+
+    private void OnIssueSelectionChanged(object? sender, CheckedChangedEventArgs e) =>
+        UpdateSelectionProperties();
+
+    private void OnToggleSelectAllClicked(object? sender, EventArgs e)
+    {
+        var selectAll = SelectedIssueCount != Issues.Count;
+        foreach (var issue in Issues)
+        {
+            issue.IsSelected = selectAll;
+        }
+
+        UpdateSelectionProperties();
+    }
+
+    private void UpdateSelectionProperties()
+    {
+        OnPropertyChanged(nameof(SelectedIssueCount));
+        OnPropertyChanged(nameof(HasSelectedIssues));
+        OnPropertyChanged(nameof(CanEditSelectedIssues));
+        OnPropertyChanged(nameof(SelectedCountDisplay));
+        OnPropertyChanged(nameof(SelectionToggleText));
+    }
+
+    private List<int> GetSelectedIssueIds() =>
+        Issues.Where(issue => issue.IsSelected).Select(issue => issue.Id).ToList();
 
     private async void OnEditClicked(object? sender, EventArgs e)
     {
@@ -97,6 +141,8 @@ public partial class PendingIssuesPage : ContentPage
         var page = _serviceProvider.GetRequiredService<IssueEntryPage>();
         await page.InitializeForEditAsync(issue.Id);
         await Navigation.PushModalAsync(page);
+        await page.ClosedTask;
+        await LoadIssuesAsync();
     }
 
     private async void OnDeleteClicked(object? sender, EventArgs e)
@@ -122,8 +168,183 @@ public partial class PendingIssuesPage : ContentPage
         await LoadIssuesAsync();
     }
 
+    private void OnActionsDropdownClicked(object? sender, EventArgs e)
+    {
+        ActionsMenu.IsVisible = !ActionsMenu.IsVisible;
+        ActionsDropdownButton.Rotation = ActionsMenu.IsVisible ? 180 : 0;
+    }
+
+    private void CloseActionsMenu()
+    {
+        ActionsMenu.IsVisible = false;
+        ActionsDropdownButton.Rotation = 0;
+    }
+
+    private async void OnChangeDestinationClicked(object? sender, EventArgs e)
+    {
+        CloseActionsMenu();
+        if (!CanEditSelectedIssues)
+        {
+            return;
+        }
+
+        var selectedIssues = Issues.Where(issue => issue.IsSelected).ToList();
+        var warehouses = (await _localDatabase.GetWarehousesAsync())
+            .Where(warehouse => selectedIssues.All(issue => issue.SourceWarehouseId != warehouse.Id))
+            .ToList();
+
+        if (warehouses.Count == 0)
+        {
+            await DisplayAlertAsync(
+                "Нет доступных складов",
+                "Нет склада, который можно назначить получателем для всех отмеченных выдач.",
+                "Понятно");
+            return;
+        }
+
+        var picker = new WarehousePickerPage(warehouses, null);
+        await Navigation.PushModalAsync(picker);
+        var selectedWarehouse = await picker.SelectionTask;
+        if (selectedWarehouse is null)
+        {
+            return;
+        }
+
+        var issueIds = selectedIssues.Select(issue => issue.Id).ToArray();
+        await ApplyBulkChangeAsync(
+            issueIds,
+            () => _localDatabase.UpdatePendingIssuesDestinationAsync(issueIds, selectedWarehouse),
+            "Склад назначения обновлён.");
+    }
+
+    private async void OnChangeEquipmentClicked(object? sender, EventArgs e)
+    {
+        CloseActionsMenu();
+        if (!CanEditSelectedIssues)
+        {
+            return;
+        }
+
+        var selectedIssues = Issues.Where(issue => issue.IsSelected).ToList();
+        var equipment = await _localDatabase.GetEquipmentAsync();
+        var pickerItems = new List<ReferencePickerItem>
+        {
+            new(0, "Не выбрана", "Очистить технику у отмеченных выдач", "не выбрана очистить")
+        };
+        pickerItems.AddRange(equipment.Select(item => new ReferencePickerItem(
+            item.Id,
+            item.DisplayName,
+            BuildDetails(item.ShortName, item.Code),
+            BuildSearchText(item.Name, item.LicensePlate, item.ShortName, item.Code))));
+
+        var picker = new ReferencePickerPage(
+            "Выбор техники",
+            "Выберите технику для всех отмеченных выдач.",
+            "Поиск техники...",
+            pickerItems);
+
+        await Navigation.PushModalAsync(picker);
+        var selected = await picker.SelectionTask;
+        if (selected is null)
+        {
+            return;
+        }
+
+        var selectedEquipment = selected.Id == 0
+            ? null
+            : equipment.FirstOrDefault(item => item.Id == selected.Id);
+
+        var issueIds = selectedIssues.Select(issue => issue.Id).ToArray();
+        await ApplyBulkChangeAsync(
+            issueIds,
+            () => _localDatabase.UpdatePendingIssuesEquipmentAsync(issueIds, selectedEquipment),
+            selectedEquipment is null ? "Техника очищена." : "Техника обновлена.");
+    }
+
+    private async void OnChangeDriverClicked(object? sender, EventArgs e)
+    {
+        CloseActionsMenu();
+        if (!CanEditSelectedIssues)
+        {
+            return;
+        }
+
+        var selectedIssues = Issues.Where(issue => issue.IsSelected).ToList();
+        var drivers = await _localDatabase.GetDriversAsync();
+        var pickerItems = new List<ReferencePickerItem>
+        {
+            new(0, "Не выбран", "Очистить водителя у отмеченных выдач", "не выбран очистить")
+        };
+        pickerItems.AddRange(drivers.Select(item => new ReferencePickerItem(
+            item.Id,
+            item.FullName,
+            BuildDetails(item.Position, item.Code),
+            BuildSearchText(item.FullName, item.ShortName, item.Position, item.Code))));
+
+        var picker = new ReferencePickerPage(
+            "Выбор водителя",
+            "Выберите водителя для всех отмеченных выдач.",
+            "Поиск водителя...",
+            pickerItems);
+
+        await Navigation.PushModalAsync(picker);
+        var selected = await picker.SelectionTask;
+        if (selected is null)
+        {
+            return;
+        }
+
+        var selectedDriver = selected.Id == 0
+            ? null
+            : drivers.FirstOrDefault(item => item.Id == selected.Id);
+
+        var issueIds = selectedIssues.Select(issue => issue.Id).ToArray();
+        await ApplyBulkChangeAsync(
+            issueIds,
+            () => _localDatabase.UpdatePendingIssuesDriverAsync(issueIds, selectedDriver),
+            selectedDriver is null ? "Водитель очищен." : "Водитель обновлён.");
+    }
+
+    private async Task ApplyBulkChangeAsync(
+        IReadOnlyCollection<int> issueIds,
+        Func<Task> change,
+        string successMessage)
+    {
+        try
+        {
+            await change();
+            await LoadIssuesAsync();
+            await DisplayAlertAsync(
+                "Пакетное изменение",
+                $"{successMessage}\nОбработано выдач: {issueIds.Count}.",
+                "Понятно");
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync(
+                "Не удалось изменить выдачи",
+                $"Изменения не сохранены.\n{exception.Message}",
+                "Понятно");
+        }
+    }
+
+    private static string BuildDetails(params string?[] values)
+    {
+        var details = values
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Select(value => value!.Trim())
+            .ToArray();
+
+        return details.Length == 0 ? "Дополнительные данные не указаны" : string.Join(" · ", details);
+    }
+
+    private static string BuildSearchText(params string?[] values) =>
+        string.Join(" ", values.Where(value => !string.IsNullOrWhiteSpace(value)));
+
     private async void OnSendToServerClicked(object? sender, EventArgs e)
     {
+        CloseActionsMenu();
+
         if (_isUploading || !HasIssues)
         {
             return;
@@ -196,6 +417,7 @@ public partial class PendingIssuesPage : ContentPage
         _isUploading = value;
         OnPropertyChanged(nameof(IsSendEnabled));
         OnPropertyChanged(nameof(SendButtonText));
+        OnPropertyChanged(nameof(CanEditSelectedIssues));
     }
 
     private async void OnCloseClicked(object? sender, EventArgs e)
@@ -204,6 +426,8 @@ public partial class PendingIssuesPage : ContentPage
         {
             return;
         }
+
+        CloseActionsMenu();
 
         try
         {

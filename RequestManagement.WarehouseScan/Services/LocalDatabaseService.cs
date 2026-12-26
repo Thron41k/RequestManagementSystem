@@ -498,6 +498,124 @@ public sealed class LocalDatabaseService
         await _database.UpdateAsync(issue);
     }
 
+    public Task UpdatePendingIssuesDestinationAsync(
+        IEnumerable<int> issueIds,
+        LocalWarehouse destinationWarehouse)
+    {
+        ArgumentNullException.ThrowIfNull(destinationWarehouse);
+        if (destinationWarehouse.Id <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(destinationWarehouse));
+        }
+
+        return UpdatePendingIssuesAsync(issueIds, (connection, issues, updatedAt) =>
+        {
+            var storedWarehouse = connection.Find<LocalWarehouse>(destinationWarehouse.Id)
+                ?? throw new InvalidOperationException("Склад назначения отсутствует в локальной базе.");
+
+            if (issues.Any(issue => issue.SourceWarehouseId == storedWarehouse.Id))
+            {
+                throw new InvalidOperationException(
+                    "Выбранный склад назначения совпадает со складом списания хотя бы одной отмеченной выдачи.");
+            }
+
+            foreach (var issue in issues)
+            {
+                issue.DestinationWarehouseId = storedWarehouse.Id;
+                issue.DestinationWarehouseName = storedWarehouse.Name;
+                issue.UpdatedAtUtc = updatedAt;
+                issue.LastUploadError = string.Empty;
+                connection.Update(issue);
+            }
+        });
+    }
+
+    public Task UpdatePendingIssuesEquipmentAsync(
+        IEnumerable<int> issueIds,
+        LocalEquipment? equipment)
+    {
+        if (equipment is { Id: <= 0 })
+        {
+            throw new ArgumentOutOfRangeException(nameof(equipment));
+        }
+
+        return UpdatePendingIssuesAsync(issueIds, (connection, issues, updatedAt) =>
+        {
+            var storedEquipment = equipment is null
+                ? null
+                : connection.Find<LocalEquipment>(equipment.Id)
+                    ?? throw new InvalidOperationException("Техника отсутствует в локальной базе.");
+
+            foreach (var issue in issues)
+            {
+                issue.EquipmentId = storedEquipment?.Id;
+                issue.EquipmentName = storedEquipment?.DisplayName ?? string.Empty;
+                issue.UpdatedAtUtc = updatedAt;
+                issue.LastUploadError = string.Empty;
+                connection.Update(issue);
+            }
+        });
+    }
+
+    public Task UpdatePendingIssuesDriverAsync(
+        IEnumerable<int> issueIds,
+        LocalDriver? driver)
+    {
+        if (driver is { Id: <= 0 })
+        {
+            throw new ArgumentOutOfRangeException(nameof(driver));
+        }
+
+        return UpdatePendingIssuesAsync(issueIds, (connection, issues, updatedAt) =>
+        {
+            var storedDriver = driver is null
+                ? null
+                : connection.Find<LocalDriver>(driver.Id)
+                    ?? throw new InvalidOperationException("Водитель отсутствует в локальной базе.");
+
+            foreach (var issue in issues)
+            {
+                issue.DriverId = storedDriver?.Id;
+                issue.DriverName = storedDriver?.FullName ?? string.Empty;
+                issue.UpdatedAtUtc = updatedAt;
+                issue.LastUploadError = string.Empty;
+                connection.Update(issue);
+            }
+        });
+    }
+
+    private async Task UpdatePendingIssuesAsync(
+        IEnumerable<int> issueIds,
+        Action<SQLiteConnection, IReadOnlyList<LocalIssue>, string> update)
+    {
+        ArgumentNullException.ThrowIfNull(issueIds);
+        ArgumentNullException.ThrowIfNull(update);
+
+        var ids = issueIds.Where(id => id > 0).Distinct().ToArray();
+        if (ids.Length == 0)
+        {
+            throw new InvalidOperationException("Не выбраны выдачи для изменения.");
+        }
+
+        await InitializeAsync();
+
+        await _database.RunInTransactionAsync(connection =>
+        {
+            var loadedIssues = ids
+                .Select(id => connection.Find<LocalIssue>(id))
+                .ToArray();
+
+            if (loadedIssues.Any(issue => issue is null))
+            {
+                throw new InvalidOperationException(
+                    "Одна или несколько отмеченных выдач уже удалены. Обновите список и повторите операцию.");
+            }
+
+            var updatedAt = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+            update(connection, loadedIssues.Select(issue => issue!).ToArray(), updatedAt);
+        });
+    }
+
     public async Task DeletePendingIssueAsync(int issueId)
     {
         if (issueId <= 0)
