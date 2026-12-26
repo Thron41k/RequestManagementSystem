@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using SQLite;
 
 namespace RequestManagement.WarehouseScan.Models;
@@ -8,7 +10,7 @@ namespace RequestManagement.WarehouseScan.Models;
 /// even if a synchronized catalog item is later changed or removed.
 /// </summary>
 [Table("PendingIssues")]
-public sealed class LocalIssue
+public sealed class LocalIssue : INotifyPropertyChanged
 {
     [PrimaryKey, AutoIncrement]
     public int Id { get; set; }
@@ -55,8 +57,28 @@ public sealed class LocalIssue
 
     public string LastUploadError { get; set; } = string.Empty;
 
+    private bool _isSelected;
+
     [Ignore]
-    public bool IsSelected { get; set; }
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (_isSelected == value)
+            {
+                return;
+            }
+
+            _isSelected = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 
     [Ignore]
     public bool HasUploadError => !string.IsNullOrWhiteSpace(LastUploadError);
