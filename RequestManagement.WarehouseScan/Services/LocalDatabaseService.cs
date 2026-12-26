@@ -616,6 +616,37 @@ public sealed class LocalDatabaseService
         });
     }
 
+    public async Task DeletePendingIssuesAsync(IEnumerable<int> issueIds)
+    {
+        ArgumentNullException.ThrowIfNull(issueIds);
+
+        var ids = issueIds.Where(id => id > 0).Distinct().ToArray();
+        if (ids.Length == 0)
+        {
+            throw new InvalidOperationException("Не выбраны выдачи для удаления.");
+        }
+
+        await InitializeAsync();
+
+        await _database.RunInTransactionAsync(connection =>
+        {
+            var issues = ids
+                .Select(id => connection.Find<LocalIssue>(id))
+                .ToArray();
+
+            if (issues.Any(issue => issue is null))
+            {
+                throw new InvalidOperationException(
+                    "Одна или несколько отмеченных выдач уже удалены. Обновите список и повторите операцию.");
+            }
+
+            foreach (var issue in issues)
+            {
+                connection.Delete(issue!);
+            }
+        });
+    }
+
     public async Task DeletePendingIssueAsync(int issueId)
     {
         if (issueId <= 0)
