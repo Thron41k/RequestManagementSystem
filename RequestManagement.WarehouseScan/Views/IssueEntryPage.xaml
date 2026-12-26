@@ -121,7 +121,6 @@
                 </Border>
 
                 <Label Text="{Binding StatusMessage}"
-                       IsVisible="{Binding StatusMessage, Converter={StaticResource StringNotEmptyConverter}}"
                        FontSize="14"
                        TextColor="#B91C1C"
                        LineBreakMode="WordWrap"/>
