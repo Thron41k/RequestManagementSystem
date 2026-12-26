@@ -59,7 +59,7 @@ public sealed class WarehouseScanIssueUploadService(
         if (!DateTimeOffset.TryParse(
                 item.CreatedAtUtc,
                 CultureInfo.InvariantCulture,
-                DateTimeStyles.RoundtripKind,
+                DateTimeStyles.None,
                 out var createdAt))
         {
             return Failure(item.ClientIssueId, "Не удалось определить дату выдачи.");
