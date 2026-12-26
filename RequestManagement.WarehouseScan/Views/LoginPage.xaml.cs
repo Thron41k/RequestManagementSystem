@@ -222,11 +222,15 @@ public partial class LoginPage : ContentPage
         try
         {
             var accounts = _biometricLoginService.GetAccounts();
-            if (!_biometricLoginService.IsAvailable || accounts.Count == 0)
+            if (accounts.Count == 0)
             {
                 SavedAccountsPanel.IsVisible = false;
+                BiometricUnavailableHint.IsVisible = false;
                 return;
             }
+
+            var biometricAvailable = _biometricLoginService.IsAvailable;
+            BiometricUnavailableHint.IsVisible = !biometricAvailable;
 
             foreach (var account in accounts)
             {
@@ -262,6 +266,7 @@ public partial class LoginPage : ContentPage
                     BackgroundColor = Color.FromArgb("#1D4ED8"),
                     TextColor = Colors.White
                 };
+                signInButton.IsEnabled = biometricAvailable;
                 signInButton.Clicked += async (_, _) => await OnBiometricLoginClickedAsync(account.Id);
 
                 var removeButton = new Button
@@ -304,6 +309,7 @@ public partial class LoginPage : ContentPage
         catch (Exception exception)
         {
             SavedAccountsPanel.IsVisible = false;
+            BiometricUnavailableHint.IsVisible = false;
             ShowError($"Не удалось прочитать сохранённые данные быстрого входа. {exception.Message}");
         }
     }
