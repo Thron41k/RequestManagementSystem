@@ -142,9 +142,11 @@
                     Stroke="#0F6CBD"
                     StrokeThickness="1"
                     StrokeShape="RoundRectangle 8">
-                <Grid ColumnDefinitions="*,1,48"
+                <Grid ColumnDefinitions="*,48"
                       ColumnSpacing="0">
-                    <Border BackgroundColor="#0F6CBD"
+                    <Border Margin="0"
+                            Padding="0"
+                            BackgroundColor="#0F6CBD"
                             StrokeThickness="0">
                         <Border.StrokeShape>
                             <RoundRectangle CornerRadius="7,0,0,7"/>
@@ -155,6 +157,7 @@
                                 TextColor="White"
                                 CornerRadius="0"
                                 HeightRequest="52"
+                                Margin="0"
                                 FontSize="15"
                                 FontAttributes="Bold"
                                 Padding="16,0"
@@ -162,13 +165,9 @@
                                 SemanticProperties.Hint="Запускает сканирование следующего QR-кода"/>
                     </Border>
 
-                    <BoxView Grid.Column="1"
-                             WidthRequest="1"
-                             Margin="0,10"
-                             Color="#80FFFFFF"
-                             InputTransparent="True"/>
-
-                    <Border Grid.Column="2"
+                    <Border Grid.Column="1"
+                            Margin="0"
+                            Padding="0"
                             BackgroundColor="#115EA3"
                             StrokeThickness="0">
                         <Border.StrokeShape>
@@ -179,6 +178,7 @@
                                      Clicked="OnActionsDropdownClicked"
                                      BackgroundColor="Transparent"
                                      Padding="15"
+                                     Margin="0"
                                      HeightRequest="52"
                                      Aspect="AspectFit"
                                      SemanticProperties.Description="Дополнительные действия"
@@ -195,7 +195,7 @@
               ColumnSpacing="10"
               HorizontalOptions="Fill"
               VerticalOptions="End"
-              Margin="0,0,0,72"
+              Margin="0,0,0,64"
               ZIndex="20">
             <Border Grid.Column="1"
                     x:Name="ActionsMenu"
