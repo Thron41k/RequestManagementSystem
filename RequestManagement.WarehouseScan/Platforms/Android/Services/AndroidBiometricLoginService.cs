@@ -102,7 +102,7 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
             key = GetOrCreateKey();
         }
 
-        var cipher = Cipher.GetInstance(CipherTransformation);
+        var cipher = CreateCipher();
 
         try
         {
@@ -180,7 +180,7 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
                     exception);
             }
 
-            var cipher = Cipher.GetInstance(CipherTransformation);
+            var cipher = CreateCipher();
 
             try
             {
@@ -325,10 +325,12 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
             builder.SetUserAuthenticationValidityDurationSeconds(-1);
         }
 
-        var generator = KeyGenerator.GetInstance("AES", KeyStoreProvider);
+        var generator = KeyGenerator.GetInstance("AES", KeyStoreProvider)
+            ?? throw new InvalidOperationException("Не удалось создать генератор ключей Android Keystore.");
         generator.Init(builder.Build());
 
-        return generator.GenerateKey();
+        return generator.GenerateKey()
+            ?? throw new InvalidOperationException("Android Keystore не создал ключ шифрования.");
     }
 
     private static ISecretKey GetExistingKey()
@@ -338,10 +340,15 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
             "Ключ быстрого входа отсутствует. Войдите по логину и паролю, чтобы включить биометрию заново.");
     }
 
+    private static Cipher CreateCipher() =>
+        Cipher.GetInstance(CipherTransformation)
+        ?? throw new InvalidOperationException("Не удалось создать AES/GCM шифратор.");
+
     private static KeyStore OpenKeyStore()
     {
-        var keyStore = KeyStore.GetInstance(KeyStoreProvider);
-        keyStore.Load(null);
+        var keyStore = KeyStore.GetInstance(KeyStoreProvider)
+            ?? throw new InvalidOperationException("Android Keystore недоступен.");
+        keyStore.Load((System.IO.Stream?)null, null);
         return keyStore;
     }
 
