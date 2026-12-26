@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Android.OS;
 using Android.Security.Keystore;
 using AndroidX.Biometric;
 using AndroidX.Core.Content;
