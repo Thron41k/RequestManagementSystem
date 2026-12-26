@@ -66,11 +66,19 @@ public sealed class LocalIssue
     {
         get
         {
-            var assignments = new[] { EquipmentName, DriverName }
-                .Where(value => !string.IsNullOrWhiteSpace(value))
-                .ToArray();
+            var assignments = new List<string>(capacity: 2);
 
-            return assignments.Length == 0
+            if (!string.IsNullOrWhiteSpace(EquipmentName))
+            {
+                assignments.Add($"Техника: {EquipmentName}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(DriverName))
+            {
+                assignments.Add($"Водитель: {DriverName}");
+            }
+
+            return assignments.Count == 0
                 ? "Техника и водитель не указаны"
                 : string.Join(" · ", assignments);
         }
