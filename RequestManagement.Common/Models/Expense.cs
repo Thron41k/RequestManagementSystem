@@ -1,10 +1,5 @@
 ﻿using RequestManagement.Common.Models.Interfaces;
-using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace RequestManagement.Common.Models
 {
@@ -13,6 +8,7 @@ namespace RequestManagement.Common.Models
         [NotMapped] public bool IsSelected { get; set; }
         public int Id { get; set; }
         public string? Code { get; set; } = string.Empty;
+        public Guid? ClientIssueId { get; set; }
         public int StockId { get; set; }
         public Stock Stock { get; set; } = null!;
         public decimal Quantity { get; set; }
