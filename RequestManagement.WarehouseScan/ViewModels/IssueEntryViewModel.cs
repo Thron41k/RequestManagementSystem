@@ -3,11 +3,14 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using RequestManagement.WarehouseScan.Models;
 using RequestManagement.WarehouseScan.Services;
+using Microsoft.Maui.Storage;
 
 namespace RequestManagement.WarehouseScan.ViewModels;
 
 public partial class IssueEntryViewModel(LocalDatabaseService localDatabase) : ObservableObject
 {
+    private const string PreferredDestinationWarehouseKey = "warehouse-scan.preferred-destination-warehouse-id";
+
     private readonly LocalDatabaseService _localDatabase =
         localDatabase ?? throw new ArgumentNullException(nameof(localDatabase));
 
@@ -136,7 +139,12 @@ public partial class IssueEntryViewModel(LocalDatabaseService localDatabase) : O
 
         await LoadReferenceOptionsAsync(sourceWarehouse.Id);
         SourceWarehouse = sourceWarehouse;
-        SelectedDestinationWarehouse = null;
+
+        var preferredDestinationId = Preferences.Default.Get(PreferredDestinationWarehouseKey, 0);
+        SelectedDestinationWarehouse = preferredDestinationId > 0
+            ? DestinationWarehouses.FirstOrDefault(item => item.Id == preferredDestinationId)
+            : null;
+
         SelectedEquipment = null;
         SelectedDriver = null;
         QuantityText = "1";
@@ -281,6 +289,7 @@ public partial class IssueEntryViewModel(LocalDatabaseService localDatabase) : O
         try
         {
             await _localDatabase.SavePendingIssueAsync(issue);
+            Preferences.Default.Set(PreferredDestinationWarehouseKey, SelectedDestinationWarehouse.Id);
             StatusMessage = string.Empty;
             return true;
         }
