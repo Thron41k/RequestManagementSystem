@@ -130,8 +130,8 @@ public partial class IssueEntryViewModel(LocalDatabaseService localDatabase) : O
                 Id = issue.DestinationWarehouseId,
                 Name = issue.DestinationWarehouseName
             };
-            SelectedDestinationWarehouse = savedDestination;
             DestinationWarehouses.Add(savedDestination);
+            SelectedDestinationWarehouse = savedDestination;
         }
 
         SelectedEquipment = issue.EquipmentId is int equipmentId
@@ -145,8 +145,8 @@ public partial class IssueEntryViewModel(LocalDatabaseService localDatabase) : O
                 Id = savedEquipmentId,
                 Name = issue.EquipmentName
             };
-            SelectedEquipment = savedEquipment;
             EquipmentOptions.Add(savedEquipment);
+            SelectedEquipment = savedEquipment;
         }
 
         SelectedDriver = issue.DriverId is int driverId
@@ -160,8 +160,8 @@ public partial class IssueEntryViewModel(LocalDatabaseService localDatabase) : O
                 Id = savedDriverId,
                 FullName = issue.DriverName
             };
-            SelectedDriver = savedDriver;
             DriverOptions.Add(savedDriver);
+            SelectedDriver = savedDriver;
         }
 
         QuantityText = issue.Quantity.ToString("0.###", CultureInfo.CurrentCulture);
