@@ -1,3 +1,5 @@
+using CommunityToolkit.Maui.Alerts;
+using CommunityToolkit.Maui.Core;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Networking;
 using System.Collections.ObjectModel;
@@ -201,10 +203,9 @@ public partial class PendingIssuesPage : ContentPage
             await _localDatabase.DeletePendingIssuesAsync(issueIds);
             await LoadIssuesAsync();
 
-            await DisplayAlertAsync(
-                "Выдачи удалены",
+            await Toast.Make(
                 $"Удалено выдач: {issueIds.Count}.",
-                "Понятно");
+                ToastDuration.Short).Show();
         }
         catch (Exception exception)
         {
@@ -363,10 +364,9 @@ public partial class PendingIssuesPage : ContentPage
         {
             await change();
             await LoadIssuesAsync();
-            await DisplayAlertAsync(
-                "Пакетное изменение",
-                $"{successMessage}\nОбработано выдач: {issueIds.Count}.",
-                "Понятно");
+            await Toast.Make(
+                $"{successMessage} Обработано выдач: {issueIds.Count}.",
+                ToastDuration.Short).Show();
         }
         catch (Exception exception)
         {
