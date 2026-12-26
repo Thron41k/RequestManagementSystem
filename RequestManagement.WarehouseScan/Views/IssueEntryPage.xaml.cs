@@ -6,7 +6,12 @@ namespace RequestManagement.WarehouseScan.Views;
 
 public partial class IssueEntryPage : ContentPage
 {
+    private readonly TaskCompletionSource _closed =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     private readonly IssueEntryViewModel _viewModel;
+
+    public Task ClosedTask => _closed.Task;
 
     public IssueEntryPage(IssueEntryViewModel viewModel)
     {
@@ -25,15 +30,20 @@ public partial class IssueEntryPage : ContentPage
     {
         if (await _viewModel.SaveAsync())
         {
+            _closed.TrySetResult();
             await Navigation.PopModalAsync();
         }
     }
 
-    private async void OnCancelClicked(object? sender, EventArgs e) =>
+    private async void OnCancelClicked(object? sender, EventArgs e)
+    {
+        _closed.TrySetResult();
         await Navigation.PopModalAsync();
+    }
 
     protected override bool OnBackButtonPressed()
     {
+        _closed.TrySetResult();
         MainThread.BeginInvokeOnMainThread(async () => await Navigation.PopModalAsync());
         return true;
     }
