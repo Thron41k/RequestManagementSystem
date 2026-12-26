@@ -1,4 +1,5 @@
 using Microsoft.Maui.ApplicationModel;
+using Microsoft.Maui.Networking;
 using System.Collections.ObjectModel;
 using Microsoft.Extensions.DependencyInjection;
 using RequestManagement.WarehouseScan.Models;
@@ -12,6 +13,7 @@ public partial class PendingIssuesPage : ContentPage
     private readonly IServiceProvider _serviceProvider;
     private readonly WarehouseScanSyncClient _syncClient;
     private bool _isUploading;
+    private bool _hasInternetAccess = Connectivity.Current.NetworkAccess == NetworkAccess.Internet;
 
     private readonly TaskCompletionSource _closed =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -24,9 +26,11 @@ public partial class PendingIssuesPage : ContentPage
 
     public bool HasIssues => Issues.Count > 0;
 
-    public bool IsSendEnabled => HasIssues && !_isUploading;
+    public bool IsSendEnabled => HasIssues && !_isUploading && _hasInternetAccess;
 
-    public string SendButtonText => _isUploading ? "Отправка..." : "Отправить на сервер";
+    public string SendButtonText => _isUploading
+        ? "Отправка..."
+        : _hasInternetAccess ? "Отправить на сервер" : "Нет подключения";
 
     public PendingIssuesPage(
         LocalDatabaseService localDatabase,
@@ -45,7 +49,26 @@ public partial class PendingIssuesPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        Connectivity.Current.ConnectivityChanged -= OnConnectivityChanged;
+        Connectivity.Current.ConnectivityChanged += OnConnectivityChanged;
+        UpdateConnectivityState();
         await LoadIssuesAsync();
+    }
+
+    protected override void OnDisappearing()
+    {
+        Connectivity.Current.ConnectivityChanged -= OnConnectivityChanged;
+        base.OnDisappearing();
+    }
+
+    private void OnConnectivityChanged(object? sender, ConnectivityChangedEventArgs e) =>
+        MainThread.BeginInvokeOnMainThread(UpdateConnectivityState);
+
+    private void UpdateConnectivityState()
+    {
+        _hasInternetAccess = Connectivity.Current.NetworkAccess == NetworkAccess.Internet;
+        OnPropertyChanged(nameof(IsSendEnabled));
+        OnPropertyChanged(nameof(SendButtonText));
     }
 
     private async Task LoadIssuesAsync()
@@ -103,6 +126,16 @@ public partial class PendingIssuesPage : ContentPage
     {
         if (_isUploading || !HasIssues)
         {
+            return;
+        }
+
+        UpdateConnectivityState();
+        if (!_hasInternetAccess)
+        {
+            await DisplayAlertAsync(
+                "Нет подключения",
+                "Отправка выдач доступна только при подключении к интернету. Локальные записи сохранены.",
+                "Понятно");
             return;
         }
 
