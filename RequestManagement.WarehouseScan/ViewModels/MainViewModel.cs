@@ -54,6 +54,15 @@ public partial class MainViewModel : ObservableObject
     private string _syncStatus = "Подготовка локальной базы...";
 
     [ObservableProperty]
+    private bool _hasNomenclatureResult;
+
+    public int? CurrentNomenclatureId =>
+        HasNomenclatureResult ? _lastResolvedNomenclatureId : null;
+
+    partial void OnHasNomenclatureResultChanged(bool value) =>
+        OnPropertyChanged(nameof(CurrentNomenclatureId));
+
+    [ObservableProperty]
     private string _resultName = string.Empty;
 
     [ObservableProperty]
@@ -342,6 +351,7 @@ public partial class MainViewModel : ObservableObject
             ResultName = nomenclature.Name;
             ResultCode = nomenclature.Code;
             ResultArticle = nomenclature.Article;
+            HasNomenclatureResult = true;
 
             if (SelectedWarehouse is null)
             {
@@ -404,6 +414,7 @@ public partial class MainViewModel : ObservableObject
 
     private void ClearResult()
     {
+        HasNomenclatureResult = false;
         ResultName = string.Empty;
         ResultCode = string.Empty;
         ResultArticle = string.Empty;
