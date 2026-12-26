@@ -312,6 +312,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
                 .HasForeignKey(e => e.DefectId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(e => e.Date);
+            entity.HasIndex(e => e.ClientIssueId).IsUnique();
         });
     }
 
@@ -345,6 +346,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
                 .IsRequired(false) // InWarehouseId is nullable
                 .OnDelete(DeleteBehavior.SetNull);
             entity.HasIndex(e => e.Date);
+            entity.HasIndex(e => e.ClientIssueId).IsUnique();
         });
     }
 
