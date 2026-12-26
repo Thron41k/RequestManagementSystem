@@ -1,3 +1,5 @@
+using CommunityToolkit.Maui.Alerts;
+using CommunityToolkit.Maui.Core;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Networking;
 using System.Collections.ObjectModel;
@@ -168,6 +170,54 @@ public partial class PendingIssuesPage : ContentPage
         await LoadIssuesAsync();
     }
 
+    private async void OnDeleteSelectedClicked(object? sender, EventArgs e)
+    {
+        CloseActionsMenu();
+
+        if (!CanEditSelectedIssues)
+        {
+            return;
+        }
+
+        var issueIds = GetSelectedIssueIds();
+        if (issueIds.Count == 0)
+        {
+            return;
+        }
+
+        var confirmed = await DisplayAlertAsync(
+            "Пакетное удаление",
+            $"Удалить выбранные выдачи: {issueIds.Count}?\n" +
+            "Они будут удалены из локальной очереди и не отправятся на сервер. " +
+            "Зарезервированное количество будет освобождено.",
+            "Удалить",
+            "Отмена");
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            await _localDatabase.DeletePendingIssuesAsync(issueIds);
+            await LoadIssuesAsync();
+
+            await Toast.Make(
+                $"Удалено выдач: {issueIds.Count}.",
+                ToastDuration.Short).Show();
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync(
+                "Не удалось удалить выдачи",
+                $"Удаление не выполнено. Список остался без изменений.\n{exception.Message}",
+                "Понятно");
+
+            await LoadIssuesAsync();
+        }
+    }
+
     private void OnActionsDropdownClicked(object? sender, EventArgs e)
     {
         ActionsMenu.IsVisible = !ActionsMenu.IsVisible;
@@ -314,10 +364,9 @@ public partial class PendingIssuesPage : ContentPage
         {
             await change();
             await LoadIssuesAsync();
-            await DisplayAlertAsync(
-                "Пакетное изменение",
-                $"{successMessage}\nОбработано выдач: {issueIds.Count}.",
-                "Понятно");
+            await Toast.Make(
+                $"{successMessage} Обработано выдач: {issueIds.Count}.",
+                ToastDuration.Short).Show();
         }
         catch (Exception exception)
         {
@@ -396,7 +445,18 @@ public partial class PendingIssuesPage : ContentPage
 
             message += snapshotWarning;
 
-            await DisplayAlertAsync("Результат отправки", message, "Понятно");
+            if (summary.FailedCount == 0 &&
+                string.IsNullOrWhiteSpace(summary.TransportError) &&
+                string.IsNullOrWhiteSpace(snapshotWarning))
+            {
+                await Toast.Make(
+                    $"Передано на сервер: {summary.UploadedCount} из {summary.TotalCount}.",
+                    ToastDuration.Short).Show();
+            }
+            else
+            {
+                await DisplayAlertAsync("Результат отправки", message, "Понятно");
+            }
         }
         catch (Exception exception)
         {
