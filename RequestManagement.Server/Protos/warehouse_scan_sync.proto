@@ -17,6 +17,24 @@ message WarehouseScanSyncResponse {
   repeated WarehouseScanWarehouseItem warehouses = 4;
   repeated WarehouseScanStockItem stocks = 5;
   repeated WarehouseScanIncomingQrLink incoming_qr_links = 6;
+  repeated WarehouseScanEquipmentItem equipment = 7;
+  repeated WarehouseScanDriverItem drivers = 8;
+}
+
+message WarehouseScanEquipmentItem {
+  int32 id = 1;
+  string name = 2;
+  string license_plate = 3;
+  string code = 4;
+  string short_name = 5;
+}
+
+message WarehouseScanDriverItem {
+  int32 id = 1;
+  string full_name = 2;
+  string short_name = 3;
+  string position = 4;
+  string code = 5;
 }
 
 message WarehouseScanNomenclatureItem {
