@@ -4,6 +4,7 @@ option csharp_namespace = "RequestManagement.Server.Controllers";
 
 service WarehouseScanSyncService {
   rpc GetSnapshot (WarehouseScanSyncRequest) returns (WarehouseScanSyncResponse);
+  rpc UploadIssues (UploadWarehouseScanIssuesRequest) returns (UploadWarehouseScanIssuesResponse);
 }
 
 message WarehouseScanSyncRequest {
@@ -19,6 +20,34 @@ message WarehouseScanSyncResponse {
   repeated WarehouseScanIncomingQrLink incoming_qr_links = 6;
   repeated WarehouseScanEquipmentItem equipment = 7;
   repeated WarehouseScanDriverItem drivers = 8;
+}
+
+message UploadWarehouseScanIssuesRequest {
+  repeated WarehouseScanIssueUploadItem issues = 1;
+}
+
+message WarehouseScanIssueUploadItem {
+  string client_issue_id = 1;
+  int32 nomenclature_id = 2;
+  int32 source_warehouse_id = 3;
+  int32 destination_warehouse_id = 4;
+  double quantity = 5;
+  int32 equipment_id = 6;
+  int32 driver_id = 7;
+  string created_at_utc = 8;
+}
+
+message UploadWarehouseScanIssuesResponse {
+  repeated WarehouseScanIssueUploadResult results = 1;
+}
+
+message WarehouseScanIssueUploadResult {
+  string client_issue_id = 1;
+  bool success = 2;
+  bool already_processed = 3;
+  int32 expense_id = 4;
+  int32 incoming_id = 5;
+  string error = 6;
 }
 
 message WarehouseScanEquipmentItem {
