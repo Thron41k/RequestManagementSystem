@@ -86,12 +86,15 @@
                                    TextColor="#334155"/>
                             <Grid ColumnDefinitions="*,Auto"
                                   ColumnSpacing="8">
-                                <Picker Title="Не выбрана"
-                                        ItemsSource="{Binding EquipmentOptions}"
-                                        SelectedItem="{Binding SelectedEquipment}"
-                                        ItemDisplayBinding="{Binding DisplayName}"
+                                <Button Text="{Binding SelectedEquipmentDisplay}"
+                                        Clicked="OnSelectEquipmentClicked"
+                                        BackgroundColor="#F8FAFC"
+                                        TextColor="#0F172A"
+                                        CornerRadius="10"
+                                        HeightRequest="50"
                                         FontSize="16"
-                                        TextColor="#0F172A"/>
+                                        HorizontalTextAlignment="Start"
+                                        Padding="14,0"/>
                                 <Button Grid.Column="1"
                                         Text="Сброс"
                                         Clicked="OnClearEquipmentClicked"
@@ -110,12 +113,15 @@
                                    TextColor="#334155"/>
                             <Grid ColumnDefinitions="*,Auto"
                                   ColumnSpacing="8">
-                                <Picker Title="Не выбран"
-                                        ItemsSource="{Binding DriverOptions}"
-                                        SelectedItem="{Binding SelectedDriver}"
-                                        ItemDisplayBinding="{Binding DisplayName}"
+                                <Button Text="{Binding SelectedDriverDisplay}"
+                                        Clicked="OnSelectDriverClicked"
+                                        BackgroundColor="#F8FAFC"
+                                        TextColor="#0F172A"
+                                        CornerRadius="10"
+                                        HeightRequest="50"
                                         FontSize="16"
-                                        TextColor="#0F172A"/>
+                                        HorizontalTextAlignment="Start"
+                                        Padding="14,0"/>
                                 <Button Grid.Column="1"
                                         Text="Сброс"
                                         Clicked="OnClearDriverClicked"
@@ -132,12 +138,15 @@
                                    FontSize="14"
                                    FontAttributes="Bold"
                                    TextColor="#334155"/>
-                            <Picker Title="Выберите склад"
-                                    ItemsSource="{Binding DestinationWarehouses}"
-                                    SelectedItem="{Binding SelectedDestinationWarehouse}"
-                                    ItemDisplayBinding="{Binding Name}"
+                            <Button Text="{Binding SelectedDestinationWarehouseDisplay}"
+                                    Clicked="OnSelectDestinationWarehouseClicked"
+                                    BackgroundColor="#F8FAFC"
+                                    TextColor="#0F172A"
+                                    CornerRadius="10"
+                                    HeightRequest="50"
                                     FontSize="16"
-                                    TextColor="#0F172A"/>
+                                    HorizontalTextAlignment="Start"
+                                    Padding="14,0"/>
                         </VerticalStackLayout>
                     </VerticalStackLayout>
                 </Border>

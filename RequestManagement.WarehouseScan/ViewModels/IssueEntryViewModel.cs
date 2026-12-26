@@ -47,6 +47,22 @@ public partial class IssueEntryViewModel(LocalDatabaseService localDatabase) : O
 
     public string SaveButtonText => IsEditing ? "Сохранить" : "Добавить";
 
+    public string SelectedEquipmentDisplay => SelectedEquipment?.DisplayName ?? "Не выбрана";
+
+    public string SelectedDriverDisplay => SelectedDriver?.FullName ?? "Не выбран";
+
+    public string SelectedDestinationWarehouseDisplay =>
+        SelectedDestinationWarehouse?.Name ?? "Выберите склад";
+
+    partial void OnSelectedEquipmentChanged(LocalEquipment? value) =>
+        OnPropertyChanged(nameof(SelectedEquipmentDisplay));
+
+    partial void OnSelectedDriverChanged(LocalDriver? value) =>
+        OnPropertyChanged(nameof(SelectedDriverDisplay));
+
+    partial void OnSelectedDestinationWarehouseChanged(LocalWarehouse? value) =>
+        OnPropertyChanged(nameof(SelectedDestinationWarehouseDisplay));
+
     public string QuantityLabel =>
         string.IsNullOrWhiteSpace(Nomenclature?.UnitOfMeasure)
             ? "Количество"

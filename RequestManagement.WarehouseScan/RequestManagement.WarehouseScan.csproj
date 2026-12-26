@@ -76,6 +76,9 @@
     <MauiXaml Update="Views\WarehousePickerPage.xaml">
       <Generator>MSBuild:Compile</Generator>
     </MauiXaml>
+    <MauiXaml Update="Views\ReferencePickerPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </MauiXaml>
     <MauiXaml Update="Views\NomenclatureSearchPage.xaml">
       <Generator>MSBuild:Compile</Generator>
     </MauiXaml>
