@@ -34,6 +34,12 @@ public partial class ReferencePickerPage : ContentPage
         BindingContext = _viewModel;
     }
 
+    private void OnPreviousPageClicked(object? sender, EventArgs e) =>
+        _viewModel.MoveToPreviousPage();
+
+    private void OnNextPageClicked(object? sender, EventArgs e) =>
+        _viewModel.MoveToNextPage();
+
     private async void OnAcceptClicked(object? sender, EventArgs e)
     {
         if (_viewModel.SelectedItem is not { } selectedItem)
