@@ -211,6 +211,35 @@ public partial class MainPage : ContentPage
         }
     }
 
+    private async void OnIssueActionClicked(object? sender, EventArgs e)
+    {
+        var nomenclatureId = _viewModel.CurrentNomenclatureId;
+        var sourceWarehouse = _viewModel.SelectedWarehouse;
+
+        CloseActionsMenu(restoreScanner: false);
+
+        if (nomenclatureId is null || sourceWarehouse is null)
+        {
+            await DisplayAlertAsync(
+                "Нельзя оформить выдачу",
+                "Сначала отсканируйте номенклатуру и выберите склад списания.",
+                "Понятно");
+            return;
+        }
+
+        var page = _serviceProvider.GetRequiredService<IssueEntryPage>();
+        await page.InitializeForCreateAsync(nomenclatureId.Value, sourceWarehouse);
+        await Navigation.PushModalAsync(page);
+    }
+
+    private async void OnPendingIssuesClicked(object? sender, EventArgs e)
+    {
+        CloseActionsMenu(restoreScanner: false);
+
+        var page = _serviceProvider.GetRequiredService<PendingIssuesPage>();
+        await Navigation.PushModalAsync(page);
+    }
+
     private void CloseActionsMenu(bool restoreScanner)
     {
         ActionsMenu.IsVisible = false;
