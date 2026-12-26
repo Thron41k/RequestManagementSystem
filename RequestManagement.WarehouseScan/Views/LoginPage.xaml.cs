@@ -87,6 +87,7 @@ public partial class LoginPage : ContentPage
 
             _tokenStore.SetRole((UserRole)response.Role);
             await OfferBiometricSignInAsync(login, password);
+            PasswordEntry.Text = string.Empty;
             OpenScanner(offlineMode: false);
         }
         catch (Exception exception)
@@ -159,6 +160,7 @@ public partial class LoginPage : ContentPage
         try
         {
             var credentials = await _biometricLoginService.AuthenticateAsync(accountId);
+            LoginEntry.Text = credentials.Login;
             var response = await _authService.AuthenticateAsync(credentials.Login, credentials.Password);
 
             if (response is null)
