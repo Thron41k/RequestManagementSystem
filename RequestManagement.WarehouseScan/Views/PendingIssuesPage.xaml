@@ -189,7 +189,7 @@
         <Grid Grid.RowSpan="3"
               HorizontalOptions="Fill"
               VerticalOptions="End"
-              Margin="0,0,0,52"
+              Margin="0,0,0,54"
               ZIndex="20">
             <Border x:Name="ActionsMenu"
                     IsVisible="False"
