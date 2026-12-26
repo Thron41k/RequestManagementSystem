@@ -375,6 +375,12 @@ public sealed class LocalDatabaseService
             .ToListAsync();
     }
 
+    public async Task<int> GetPendingIssueCountAsync()
+    {
+        await InitializeAsync();
+        return await _database.Table<LocalIssue>().CountAsync();
+    }
+
     public async Task<List<LocalIssue>> GetPendingIssuesAsync()
     {
         await InitializeAsync();
