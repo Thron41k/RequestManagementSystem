@@ -1,0 +1,296 @@
+using System.Data;
+using System.Globalization;
+using Microsoft.EntityFrameworkCore;
+using RequestManagement.Common.Models;
+using RequestManagement.Server.Controllers;
+using RequestManagement.Server.Data;
+
+namespace RequestManagement.Server.Services;
+
+/// <summary>
+/// Creates the expense and matching receipt for one WarehouseScan issue.
+/// Both documents and both stock balance updates are committed atomically.
+/// </summary>
+public sealed class WarehouseScanIssueUploadService(
+    ApplicationDbContext dbContext,
+    ILogger<WarehouseScanIssueUploadService> logger)
+{
+    private readonly ApplicationDbContext _dbContext =
+        dbContext ?? throw new ArgumentNullException(nameof(dbContext));
+
+    private readonly ILogger<WarehouseScanIssueUploadService> _logger =
+        logger ?? throw new ArgumentNullException(nameof(logger));
+
+    public async Task<WarehouseScanIssueUploadResult> UploadAsync(
+        WarehouseScanIssueUploadItem item,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+
+        if (!Guid.TryParse(item.ClientIssueId, out var clientIssueId))
+        {
+            return Failure(item.ClientIssueId, "Некорректный идентификатор локальной выдачи.");
+        }
+
+        if (!double.IsFinite(item.Quantity) ||
+            item.Quantity <= 0 ||
+            !decimal.TryParse(
+                item.Quantity.ToString("R", CultureInfo.InvariantCulture),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out var quantity) ||
+            decimal.Round(quantity, 3) != quantity)
+        {
+            return Failure(item.ClientIssueId, "Количество должно быть положительным и содержать не более трёх знаков после запятой.");
+        }
+
+        if (item.NomenclatureId <= 0 ||
+            item.SourceWarehouseId <= 0 ||
+            item.DestinationWarehouseId <= 0)
+        {
+            return Failure(item.ClientIssueId, "Не указана номенклатура или склад перемещения.");
+        }
+
+        if (item.SourceWarehouseId == item.DestinationWarehouseId)
+        {
+            return Failure(item.ClientIssueId, "Склад назначения должен отличаться от склада списания.");
+        }
+
+        if (!DateTimeOffset.TryParse(
+                item.CreatedAtUtc,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind,
+                out var createdAt))
+        {
+            return Failure(item.ClientIssueId, "Не удалось определить дату выдачи.");
+        }
+
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable,
+            cancellationToken);
+
+        try
+        {
+            var existingExpense = await _dbContext.Expenses
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    expense => expense.ClientIssueId == clientIssueId,
+                    cancellationToken);
+
+            var existingIncoming = await _dbContext.Incomings
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    incoming => incoming.ClientIssueId == clientIssueId,
+                    cancellationToken);
+
+            if (existingExpense is not null && existingIncoming is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+                return Success(item.ClientIssueId, existingExpense.Id, existingIncoming.Id, alreadyProcessed: true);
+            }
+
+            if (existingExpense is not null || existingIncoming is not null)
+            {
+                throw new InvalidOperationException(
+                    "На сервере обнаружена неполная пара документов для этой выдачи. Повторная запись остановлена; требуется проверка данных.");
+            }
+
+            if (!await _dbContext.Warehouses.AnyAsync(
+                    warehouse => warehouse.Id == item.SourceWarehouseId, cancellationToken))
+            {
+                throw new InvalidOperationException("Склад списания не найден на сервере. Синхронизируйте справочники.");
+            }
+
+            if (!await _dbContext.Warehouses.AnyAsync(
+                    warehouse => warehouse.Id == item.DestinationWarehouseId, cancellationToken))
+            {
+                throw new InvalidOperationException("Склад назначения не найден на сервере. Синхронизируйте справочники.");
+            }
+
+            if (!await _dbContext.Nomenclatures.AnyAsync(
+                    nomenclature => nomenclature.Id == item.NomenclatureId, cancellationToken))
+            {
+                throw new InvalidOperationException("Номенклатура не найдена на сервере. Синхронизируйте справочники.");
+            }
+
+            // Expense requires equipment, driver and defect foreign keys.
+            // ID 1 is the existing empty/default catalog entry for optional fields.
+            var equipmentId = item.EquipmentId > 0 ? item.EquipmentId : 1;
+            var driverId = item.DriverId > 0 ? item.DriverId : 1;
+
+            if (!await _dbContext.Equipments.AnyAsync(
+                    equipment => equipment.Id == equipmentId, cancellationToken))
+            {
+                throw new InvalidOperationException("Выбранная техника не найдена на сервере. Синхронизируйте справочники.");
+            }
+
+            if (!await _dbContext.Drivers.AnyAsync(
+                    driver => driver.Id == driverId, cancellationToken))
+            {
+                throw new InvalidOperationException("Выбранный водитель не найден на сервере. Синхронизируйте справочники.");
+            }
+
+            const int defaultDefectId = 1;
+            const int defaultApplicationId = 1;
+
+            if (!await _dbContext.Defects.AnyAsync(
+                    defect => defect.Id == defaultDefectId, cancellationToken) ||
+                !await _dbContext.Applications.AnyAsync(
+                    application => application.Id == defaultApplicationId, cancellationToken))
+            {
+                throw new InvalidOperationException("Не найдены системные значения для оформления документов расхода и прихода.");
+            }
+
+            var sourceStocks = await _dbContext.Stocks
+                .Where(stock =>
+                    stock.WarehouseId == item.SourceWarehouseId &&
+                    stock.NomenclatureId == item.NomenclatureId)
+                .OrderBy(stock => stock.Id)
+                .ToListAsync(cancellationToken);
+
+            var sourceStock = sourceStocks.FirstOrDefault(stock => stock.FinalQuantity >= quantity);
+            if (sourceStock is null)
+            {
+                var available = sourceStocks.Sum(stock => stock.FinalQuantity);
+                throw new InvalidOperationException(
+                    available < quantity
+                        ? $"Недостаточно остатка на складе списания. Доступно: {available:0.###}."
+                        : "На сервере несколько записей остатка по этой номенклатуре, и ни одна из них не содержит нужного количества. Требуется сверка остатков.");
+            }
+
+            var destinationStock = await _dbContext.Stocks
+                .Where(stock =>
+                    stock.WarehouseId == item.DestinationWarehouseId &&
+                    stock.NomenclatureId == item.NomenclatureId)
+                .OrderBy(stock => stock.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (destinationStock is null)
+            {
+                destinationStock = new Stock
+                {
+                    WarehouseId = item.DestinationWarehouseId,
+                    NomenclatureId = item.NomenclatureId,
+                    InitialQuantity = 0,
+                    ReceivedQuantity = 0,
+                    ConsumedQuantity = 0
+                };
+                _dbContext.Stocks.Add(destinationStock);
+            }
+
+            var transferCode = $"WS-{clientIssueId:N}";
+            var transferDate = createdAt.UtcDateTime;
+
+            var expense = new Expense
+            {
+                ClientIssueId = clientIssueId,
+                Code = transferCode,
+                StockId = sourceStock.Id,
+                Quantity = quantity,
+                EquipmentId = equipmentId,
+                DriverId = driverId,
+                DefectId = defaultDefectId,
+                Date = transferDate
+            };
+
+            var incoming = new Incoming
+            {
+                ClientIssueId = clientIssueId,
+                Code = transferCode,
+                DocType = "Перемещение WarehouseScan",
+                Stock = destinationStock,
+                Quantity = quantity,
+                Date = transferDate,
+                ApplicationId = defaultApplicationId,
+                InWarehouseId = item.SourceWarehouseId
+            };
+
+            sourceStock.ConsumedQuantity += quantity;
+            destinationStock.ReceivedQuantity += quantity;
+
+            _dbContext.Expenses.Add(expense);
+            _dbContext.Incomings.Add(incoming);
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            return Success(item.ClientIssueId, expense.Id, incoming.Id, alreadyProcessed: false);
+        }
+        catch (OperationCanceledException)
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            _dbContext.ChangeTracker.Clear();
+            throw;
+        }
+        catch (Exception exception)
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            _dbContext.ChangeTracker.Clear();
+
+            // A concurrent retry with the same client key may have committed
+            // first. The unique indexes enforce this even when requests race.
+            try
+            {
+                var persistedExpense = await _dbContext.Expenses
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(
+                        expense => expense.ClientIssueId == clientIssueId, cancellationToken);
+
+                var persistedIncoming = await _dbContext.Incomings
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(
+                        incoming => incoming.ClientIssueId == clientIssueId, cancellationToken);
+
+                if (persistedExpense is not null && persistedIncoming is not null)
+                {
+                    return Success(
+                        item.ClientIssueId,
+                        persistedExpense.Id,
+                        persistedIncoming.Id,
+                        alreadyProcessed: true);
+                }
+            }
+            catch (Exception lookupException)
+            {
+                _logger.LogError(lookupException,
+                    "Unable to verify WarehouseScan issue {ClientIssueId} after upload failure.",
+                    clientIssueId);
+            }
+
+            if (exception is InvalidOperationException)
+            {
+                return Failure(item.ClientIssueId, exception.Message);
+            }
+
+            _logger.LogError(exception,
+                "Failed to upload WarehouseScan issue {ClientIssueId}.",
+                clientIssueId);
+
+            return Failure(
+                item.ClientIssueId,
+                "Не удалось провести перемещение на сервере. Запись сохранена на устройстве; повторите отправку.");
+        }
+    }
+
+    private static WarehouseScanIssueUploadResult Success(
+        string clientIssueId,
+        int expenseId,
+        int incomingId,
+        bool alreadyProcessed) =>
+        new()
+        {
+            ClientIssueId = clientIssueId,
+            Success = true,
+            AlreadyProcessed = alreadyProcessed,
+            ExpenseId = expenseId,
+            IncomingId = incomingId
+        };
+
+    private static WarehouseScanIssueUploadResult Failure(string clientIssueId, string message) =>
+        new()
+        {
+            ClientIssueId = clientIssueId ?? string.Empty,
+            Success = false,
+            Error = message
+        };
+}
