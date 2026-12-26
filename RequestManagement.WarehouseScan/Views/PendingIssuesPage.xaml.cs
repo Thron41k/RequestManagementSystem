@@ -65,7 +65,8 @@ public partial class PendingIssuesPage : ContentPage
 
     private async void OnEditClicked(object? sender, EventArgs e)
     {
-        if ((sender as Button)?.CommandParameter is not LocalIssue issue)
+        if (_isUploading ||
+            (sender as Button)?.CommandParameter is not LocalIssue issue)
         {
             return;
         }
@@ -77,7 +78,8 @@ public partial class PendingIssuesPage : ContentPage
 
     private async void OnDeleteClicked(object? sender, EventArgs e)
     {
-        if ((sender as Button)?.CommandParameter is not LocalIssue issue)
+        if (_isUploading ||
+            (sender as Button)?.CommandParameter is not LocalIssue issue)
         {
             return;
         }
@@ -165,6 +167,11 @@ public partial class PendingIssuesPage : ContentPage
 
     private async void OnCloseClicked(object? sender, EventArgs e)
     {
+        if (_isUploading)
+        {
+            return;
+        }
+
         try
         {
             await Navigation.PopModalAsync();
@@ -177,6 +184,11 @@ public partial class PendingIssuesPage : ContentPage
 
     protected override bool OnBackButtonPressed()
     {
+        if (_isUploading)
+        {
+            return true;
+        }
+
         MainThread.BeginInvokeOnMainThread(async () =>
         {
             try
