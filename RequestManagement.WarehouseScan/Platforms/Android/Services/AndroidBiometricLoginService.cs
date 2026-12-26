@@ -115,7 +115,7 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
             ResetVaultAndKey();
             vault = new CredentialVault(VaultVersion, []);
             key = GetOrCreateKey();
-            cipher = Cipher.GetInstance(CipherTransformation);
+            cipher = CreateCipher();
             cipher.Init(CipherMode.EncryptMode, key);
         }
 
