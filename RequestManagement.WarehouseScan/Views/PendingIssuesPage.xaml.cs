@@ -445,7 +445,18 @@ public partial class PendingIssuesPage : ContentPage
 
             message += snapshotWarning;
 
-            await DisplayAlertAsync("Результат отправки", message, "Понятно");
+            if (summary.FailedCount == 0 &&
+                string.IsNullOrWhiteSpace(summary.TransportError) &&
+                string.IsNullOrWhiteSpace(snapshotWarning))
+            {
+                await Toast.Make(
+                    $"Передано на сервер: {summary.UploadedCount} из {summary.TotalCount}.",
+                    ToastDuration.Short).Show();
+            }
+            else
+            {
+                await DisplayAlertAsync("Результат отправки", message, "Понятно");
+            }
         }
         catch (Exception exception)
         {
