@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Android.Security.Keystore;
 using AndroidX.Biometric;
@@ -22,6 +21,7 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
 {
     private const int VaultVersion = 1;
     private const int MaximumVaultSize = 256 * 1024;
+    private const int MaximumSavedAccounts = 20;
     private const int AuthenticationTagSizeBits = 128;
     private const int StrongBiometricAuthenticator = 0x000F;
     private const int ErrorUserCanceled = 10;
@@ -74,6 +74,12 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
         var vault = ReadVault();
         var existingAccount = vault.Accounts.FirstOrDefault(account =>
             string.Equals(account.Login, login, StringComparison.OrdinalIgnoreCase));
+        if (existingAccount is null && vault.Accounts.Count >= MaximumSavedAccounts)
+        {
+            throw new InvalidOperationException(
+                $"Нельзя сохранить больше {MaximumSavedAccounts} учётных записей на одном устройстве.");
+        }
+
         var accountId = existingAccount?.Id ?? Guid.NewGuid();
 
         if (vault.Accounts.Count > 0 && !OpenKeyStore().ContainsAlias(KeyAlias))
@@ -358,7 +364,7 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
             var vault = JsonSerializer.Deserialize<CredentialVault>(serialized)
                 ?? throw new InvalidDataException("Файл быстрого входа пуст.");
 
-            if (vault.Version != VaultVersion || vault.Accounts is null || vault.Accounts.Count > 20)
+            if (vault.Version != VaultVersion || vault.Accounts is null || vault.Accounts.Count > MaximumSavedAccounts)
             {
                 throw new InvalidDataException("Формат файла быстрого входа не поддерживается.");
             }
