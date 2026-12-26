@@ -1,3 +1,4 @@
+using Microsoft.Maui.ApplicationModel;
 using System.Collections.ObjectModel;
 using Microsoft.Extensions.DependencyInjection;
 using RequestManagement.WarehouseScan.Models;
