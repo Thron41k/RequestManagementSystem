@@ -72,7 +72,6 @@ public sealed class WarehouseScanIssueUploadService(
 
         var equipmentId = item.EquipmentId > 0 ? item.EquipmentId : 1;
         var driverId = item.DriverId > 0 ? item.DriverId : 1;
-        var legacyTransferCode = $"WS-{clientIssueId:N}";
         var transferDate = createdAt.UtcDateTime;
 
         await using var transaction = await _dbContext.Database.BeginTransactionAsync(
