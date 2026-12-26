@@ -98,14 +98,29 @@ public partial class PendingIssuesPage : ContentPage
 
     private async void OnCloseClicked(object? sender, EventArgs e)
     {
-        _closed.TrySetResult();
-        await Navigation.PopModalAsync();
+        try
+        {
+            await Navigation.PopModalAsync();
+        }
+        finally
+        {
+            _closed.TrySetResult();
+        }
     }
 
     protected override bool OnBackButtonPressed()
     {
-        _closed.TrySetResult();
-        MainThread.BeginInvokeOnMainThread(async () => await Navigation.PopModalAsync());
+        MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            try
+            {
+                await Navigation.PopModalAsync();
+            }
+            finally
+            {
+                _closed.TrySetResult();
+            }
+        });
         return true;
     }
 }
