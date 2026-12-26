@@ -11,8 +11,8 @@
 
     <ApplicationTitle>WarehouseScan</ApplicationTitle>
     <ApplicationId>com.companyname.requestmanagement.warehousescan</ApplicationId>
-    <ApplicationDisplayVersion>1.14</ApplicationDisplayVersion>
-    <ApplicationVersion>15</ApplicationVersion>
+    <ApplicationDisplayVersion>1.15</ApplicationDisplayVersion>
+    <ApplicationVersion>16</ApplicationVersion>
 
     <WindowsPackageType>None</WindowsPackageType>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
@@ -74,6 +74,9 @@
       <Generator>MSBuild:Compile</Generator>
     </MauiXaml>
     <MauiXaml Update="Views\WarehousePickerPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </MauiXaml>
+    <MauiXaml Update="Views\ReferencePickerPage.xaml">
       <Generator>MSBuild:Compile</Generator>
     </MauiXaml>
     <MauiXaml Update="Views\NomenclatureSearchPage.xaml">
