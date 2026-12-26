@@ -268,29 +268,48 @@
                              Margin="12,0"
                              Color="#80FFFFFF"
                              InputTransparent="True"/>
-                    <Button Text="Неотправленные выдачи"
-                            Clicked="OnPendingIssuesClicked"
-                            BackgroundColor="Transparent"
-                            TextColor="White"
-                            CornerRadius="8"
-                            HeightRequest="56"
-                            HorizontalOptions="Fill"
-                            FontSize="15"
-                            FontAttributes="Bold"
-                            Padding="14,0"
-                            SemanticProperties.Description="Открыть список неотправленных выдач">
-                        <VisualStateManager.VisualStateGroups>
-                            <VisualStateGroup Name="CommonStates">
-                                <VisualState Name="Normal"/>
-                                <VisualState Name="Pressed">
-                                    <VisualState.Setters>
-                                        <Setter Property="BackgroundColor" Value="#115EA3"/>
-                                        <Setter Property="TextColor" Value="White"/>
-                                    </VisualState.Setters>
-                                </VisualState>
-                            </VisualStateGroup>
-                        </VisualStateManager.VisualStateGroups>
-                    </Button>
+                    <Grid>
+                        <Button Text="Неотправленные выдачи"
+                                Clicked="OnPendingIssuesClicked"
+                                BackgroundColor="Transparent"
+                                TextColor="White"
+                                CornerRadius="8"
+                                HeightRequest="56"
+                                HorizontalOptions="Fill"
+                                FontSize="15"
+                                FontAttributes="Bold"
+                                Padding="14,0,48,0"
+                                SemanticProperties.Description="Открыть список неотправленных выдач">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup Name="CommonStates">
+                                    <VisualState Name="Normal"/>
+                                    <VisualState Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Property="BackgroundColor" Value="#115EA3"/>
+                                            <Setter Property="TextColor" Value="White"/>
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                        </Button>
+                        <Border HorizontalOptions="End"
+                                VerticalOptions="Center"
+                                Margin="0,0,14,0"
+                                WidthRequest="{Binding PendingIssueBadgeWidth}"
+                                HeightRequest="28"
+                                IsVisible="{Binding HasPendingIssues}"
+                                BackgroundColor="#DC2626"
+                                StrokeThickness="0"
+                                StrokeShape="RoundRectangle 14"
+                                InputTransparent="True">
+                            <Label Text="{Binding PendingIssueCountDisplay}"
+                                   TextColor="White"
+                                   FontSize="12"
+                                   FontAttributes="Bold"
+                                   HorizontalTextAlignment="Center"
+                                   VerticalTextAlignment="Center"/>
+                        </Border>
+                    </Grid>
                     <BoxView HeightRequest="1"
                              Margin="12,0"
                              Color="#80FFFFFF"
