@@ -172,10 +172,12 @@ public sealed class AndroidBiometricLoginService : IBiometricLoginService
         {
             if (!OpenKeyStore().ContainsAlias(KeyAlias))
             {
-                ResetVaultAndKey();
+                // Keep the account entry visible. Once the user signs in with a password
+                // and re-enables biometric login, SaveCredentialsAsync replaces the
+                // orphaned vault and creates a new Keystore key.
                 throw new InvalidOperationException(
-                    "Запись сохранённой учётной записи есть, но ключ шифрования действительно отсутствует в Android Keystore. " +
-                    "Войти по биометрии с этой записью невозможно. Войдите по логину и паролю и включите быстрый вход заново.");
+                    "Запись быстрого входа сохранена, но ключ шифрования отсутствует в Android Keystore. " +
+                    "Сохранённые данные нельзя расшифровать. Войдите по логину и паролю и включите быстрый вход заново.");
             }
 
             ISecretKey key;
