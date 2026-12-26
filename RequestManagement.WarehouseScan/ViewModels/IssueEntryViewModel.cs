@@ -45,6 +45,16 @@ public partial class IssueEntryViewModel(LocalDatabaseService localDatabase) : O
 
     public string FormTitle => IsEditing ? "Изменение выдачи" : "Оформление выдачи";
 
+    public string SaveButtonText => IsEditing ? "Сохранить" : "Добавить";
+
+    public string QuantityLabel =>
+        string.IsNullOrWhiteSpace(Nomenclature?.UnitOfMeasure)
+            ? "Количество"
+            : $"Количество ({Nomenclature.UnitOfMeasure})";
+
+    partial void OnNomenclatureChanged(LocalNomenclature? value) =>
+        OnPropertyChanged(nameof(QuantityLabel));
+
     public string AvailableQuantityDisplay =>
         $"Доступно к выдаче: {AvailableQuantity.ToString("0.###", CultureInfo.CurrentCulture)}";
 
@@ -62,6 +72,7 @@ public partial class IssueEntryViewModel(LocalDatabaseService localDatabase) : O
         _editingIssueId = null;
         OnPropertyChanged(nameof(IsEditing));
         OnPropertyChanged(nameof(FormTitle));
+        OnPropertyChanged(nameof(SaveButtonText));
 
         Nomenclature = await _localDatabase.FindNomenclatureAsync(nomenclatureId)
             ?? throw new InvalidOperationException("Номенклатура не найдена в локальной базе.");
@@ -89,6 +100,7 @@ public partial class IssueEntryViewModel(LocalDatabaseService localDatabase) : O
         _editingIssueId = issue.Id;
         OnPropertyChanged(nameof(IsEditing));
         OnPropertyChanged(nameof(FormTitle));
+        OnPropertyChanged(nameof(SaveButtonText));
 
         Nomenclature = await _localDatabase.FindNomenclatureAsync(issue.NomenclatureId)
             ?? new LocalNomenclature
@@ -127,12 +139,13 @@ public partial class IssueEntryViewModel(LocalDatabaseService localDatabase) : O
 
         if (issue.EquipmentId is int savedEquipmentId && SelectedEquipment is null)
         {
-            SelectedEquipment = new LocalEquipment
+            var savedEquipment = new LocalEquipment
             {
                 Id = savedEquipmentId,
                 Name = issue.EquipmentName
             };
-            EquipmentOptions.Add(SelectedEquipment);
+            SelectedEquipment = savedEquipment;
+            EquipmentOptions.Add(savedEquipment);
         }
 
         SelectedDriver = issue.DriverId is int driverId
@@ -141,12 +154,13 @@ public partial class IssueEntryViewModel(LocalDatabaseService localDatabase) : O
 
         if (issue.DriverId is int savedDriverId && SelectedDriver is null)
         {
-            SelectedDriver = new LocalDriver
+            var savedDriver = new LocalDriver
             {
                 Id = savedDriverId,
                 FullName = issue.DriverName
             };
-            DriverOptions.Add(SelectedDriver);
+            SelectedDriver = savedDriver;
+            DriverOptions.Add(savedDriver);
         }
 
         QuantityText = issue.Quantity.ToString("0.###", CultureInfo.CurrentCulture);
@@ -169,10 +183,11 @@ public partial class IssueEntryViewModel(LocalDatabaseService localDatabase) : O
             return false;
         }
 
+        var normalizedQuantity = QuantityText.Trim().Replace(',', '.');
         if (!double.TryParse(
-                QuantityText,
-                NumberStyles.Number,
-                CultureInfo.CurrentCulture,
+                normalizedQuantity,
+                NumberStyles.AllowDecimalPoint,
+                CultureInfo.InvariantCulture,
                 out var quantity) ||
             !double.IsFinite(quantity) ||
             quantity <= 0)
