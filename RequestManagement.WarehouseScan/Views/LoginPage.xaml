@@ -28,6 +28,30 @@
                            HorizontalTextAlignment="Center"
                            LineBreakMode="WordWrap"/>
 
+                    <VerticalStackLayout x:Name="SavedAccountsPanel"
+                                         Spacing="10"
+                                         IsVisible="False">
+                        <Label Text="Быстрый вход"
+                               FontSize="17"
+                               FontAttributes="Bold"
+                               TextColor="#0F172A"/>
+                        <Label x:Name="BiometricUnavailableHint"
+                               Text="Биометрия высокого уровня защиты недоступна. Войдите по паролю или удалите сохранённые данные."
+                               FontSize="12"
+                               TextColor="#64748B"
+                               IsVisible="False"/>
+                        <VerticalStackLayout x:Name="SavedAccountsList"
+                                             Spacing="8"/>
+                        <BoxView HeightRequest="1"
+                                 Color="#E2E8F0"
+                                 Margin="0,4"/>
+                    </VerticalStackLayout>
+
+                    <Label Text="Войти по логину и паролю"
+                           FontSize="15"
+                           FontAttributes="Bold"
+                           TextColor="#334155"/>
+
                     <Entry x:Name="LoginEntry"
                            Placeholder="Логин"
                            FontSize="16"

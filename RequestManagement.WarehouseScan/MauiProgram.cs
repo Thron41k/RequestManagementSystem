@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using RequestManagement.Common.Interfaces;
 using RequestManagement.Server.Controllers;
+using RequestManagement.WarehouseScan.Platforms.Android.Services;
 using RequestManagement.WarehouseScan.Services;
 using RequestManagement.WarehouseScan.Services.Interfaces;
 using RequestManagement.WarehouseScan.ViewModels;
@@ -31,6 +32,7 @@ public static class MauiProgram
             });
 
         builder.Services.AddSingleton<AuthTokenStore>();
+        builder.Services.AddSingleton<IBiometricLoginService, AndroidBiometricLoginService>();
         builder.Services.AddSingleton<LocalDatabaseService>();
         builder.Services.AddSingleton<MainViewModel>();
         builder.Services.AddSingleton<MainPage>();
