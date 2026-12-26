@@ -125,12 +125,13 @@ public partial class IssueEntryViewModel(LocalDatabaseService localDatabase) : O
 
         if (SelectedDestinationWarehouse is null)
         {
-            SelectedDestinationWarehouse = new LocalWarehouse
+            var savedDestination = new LocalWarehouse
             {
                 Id = issue.DestinationWarehouseId,
                 Name = issue.DestinationWarehouseName
             };
-            DestinationWarehouses.Add(SelectedDestinationWarehouse);
+            SelectedDestinationWarehouse = savedDestination;
+            DestinationWarehouses.Add(savedDestination);
         }
 
         SelectedEquipment = issue.EquipmentId is int equipmentId
