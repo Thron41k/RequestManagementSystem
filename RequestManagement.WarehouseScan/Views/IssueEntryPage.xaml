@@ -52,12 +52,21 @@
                                FontSize="18"
                                FontAttributes="Bold"
                                TextColor="#0F172A"/>
-                        <Entry Text="{Binding QuantityText, Mode=TwoWay}"
-                               Keyboard="Default"
-                               FontSize="22"
-                               FontAttributes="Bold"
-                               TextColor="#0F172A"
-                               Placeholder="0"/>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <Entry Text="{Binding QuantityText, Mode=TwoWay}"
+                                   Keyboard="Numeric"
+                                   FontSize="22"
+                                   FontAttributes="Bold"
+                                   TextColor="#0F172A"
+                                   Placeholder="0"/>
+                            <Stepper Grid.Column="1"
+                                     Minimum="0"
+                                     Maximum="{Binding QuantityStepperMaximum}"
+                                     Increment="1"
+                                     Value="{Binding QuantityStepperValue, Mode=TwoWay}"
+                                     WidthRequest="116"
+                                     VerticalOptions="Center"/>
+                        </Grid>
                         <Label Text="{Binding AvailableQuantityDisplay}"
                                FontSize="15"
                                FontAttributes="Bold"
