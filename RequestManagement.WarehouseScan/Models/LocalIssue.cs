@@ -56,6 +56,9 @@ public sealed class LocalIssue
     public string LastUploadError { get; set; } = string.Empty;
 
     [Ignore]
+    public bool IsSelected { get; set; }
+
+    [Ignore]
     public bool HasUploadError => !string.IsNullOrWhiteSpace(LastUploadError);
 
     [Ignore]
@@ -76,27 +79,12 @@ public sealed class LocalIssue
         $"{SourceWarehouseName} → {DestinationWarehouseName}";
 
     [Ignore]
-    public string AssignmentDisplay
-    {
-        get
-        {
-            var assignments = new List<string>(capacity: 2);
+    public string EquipmentDisplay =>
+        $"Техника: {(string.IsNullOrWhiteSpace(EquipmentName) ? "не указана" : EquipmentName)}";
 
-            if (!string.IsNullOrWhiteSpace(EquipmentName))
-            {
-                assignments.Add($"Техника: {EquipmentName}");
-            }
-
-            if (!string.IsNullOrWhiteSpace(DriverName))
-            {
-                assignments.Add($"Водитель: {DriverName}");
-            }
-
-            return assignments.Count == 0
-                ? "Техника и водитель не указаны"
-                : string.Join(" · ", assignments);
-        }
-    }
+    [Ignore]
+    public string DriverDisplay =>
+        $"Водитель: {(string.IsNullOrWhiteSpace(DriverName) ? "не указан" : DriverName)}";
 
     [Ignore]
     public string CreatedAtDisplay =>
