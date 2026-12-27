@@ -1,4 +1,5 @@
 ﻿using Grpc.Core;
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using RequestManagement.Common.Interfaces;
 using RequestManagement.Common.Utilities;
@@ -31,10 +32,46 @@ public class MaterialsInUseController(IMaterialsInUseService materialsInUseServi
         {
             throw new RpcException(new Status(StatusCode.Unauthenticated, "User is not authenticated"));
         }
-        _logger.LogInformation("Getting all materialsInUses by filter");
-        var materialsInUseList = await _materialsInUseService.GetAllMaterialsInUseForOffAsync(request.FinanciallyResponsiblePersonId, DateTime.Parse(request.DateForOff));
+        _logger.LogInformation("Getting materials in use for MOL {MolId} for date range {DateFrom} — {DateTo}",
+            request.FinanciallyResponsiblePersonId,
+            request.DateFrom,
+            request.DateTo);
+
+        List<RequestManagement.Common.Models.MaterialsInUse> materialsInUseList;
+        if (!string.IsNullOrWhiteSpace(request.DateFrom) ||
+            !string.IsNullOrWhiteSpace(request.DateTo))
+        {
+            if (!TryParseIsoDate(request.DateFrom, out var dateFrom) ||
+                !TryParseIsoDate(request.DateTo, out var dateTo) ||
+                dateFrom > dateTo)
+            {
+                throw new RpcException(new Status(
+                    StatusCode.InvalidArgument,
+                    "Укажите корректный период в формате yyyy-MM-dd."));
+            }
+
+            materialsInUseList = await _materialsInUseService.GetAllMaterialsInUseForOffAsync(
+                request.FinanciallyResponsiblePersonId,
+                dateFrom,
+                dateTo);
+        }
+        else
+        {
+            materialsInUseList = await _materialsInUseService.GetAllMaterialsInUseForOffAsync(
+                request.FinanciallyResponsiblePersonId,
+                DateTime.Parse(request.DateForOff, CultureInfo.InvariantCulture));
+        }
+
         return MaterialsInUseConverter.ToGrpc(materialsInUseList);
     }
+
+    private static bool TryParseIsoDate(string value, out DateTime date) =>
+        DateTime.TryParseExact(
+            value,
+            "yyyy-MM-dd",
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.None,
+            out date);
 
     public override async Task<UploadMaterialsInUseResponse> UploadMaterialsInUse(UploadMaterialsInUseRequest request, ServerCallContext context)
     {

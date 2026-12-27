@@ -69,6 +69,33 @@ public class MaterialsInUseService(ApplicationDbContext dbContext) : IMaterialsI
             .ToListAsync();
     }
 
+    public async Task<List<MaterialsInUse>> GetAllMaterialsInUseForOffAsync(
+        int financiallyResponsiblePersonId,
+        DateTime dateFrom,
+        DateTime dateTo)
+    {
+        if (financiallyResponsiblePersonId <= 0)
+        {
+            return [];
+        }
+
+        var start = dateFrom.Date;
+        var endExclusive = dateTo.Date.AddDays(1);
+        if (endExclusive <= start)
+        {
+            throw new ArgumentException("Начало периода не может быть позже его окончания.", nameof(dateFrom));
+        }
+
+        return await dbContext.MaterialsInUse
+            .Include(e => e.Nomenclature)
+            .Include(e => e.Equipment)
+            .Include(e => e.FinanciallyResponsiblePerson)
+            .Include(e => e.ReasonForWriteOff)
+            .Where(e => e.FinanciallyResponsiblePersonId == financiallyResponsiblePersonId)
+            .Where(e => e.DateForWriteOff >= start && e.DateForWriteOff < endExclusive)
+            .ToListAsync();
+    }
+
     public async Task<int> CreateMaterialsInUseAsync(MaterialsInUse materialsInUse)
     {
         _dbContext.MaterialsInUse.Add(materialsInUse);
