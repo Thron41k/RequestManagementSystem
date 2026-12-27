@@ -249,7 +249,7 @@ public partial class WarehouseTransferViewModel : ObservableObject
 
             if (!saved)
             {
-                throw new InvalidOperationException("Сервер не подтвердил сохранение номера документа.");
+                throw new InvalidOperationException("Сервер не подтвердил сохранение номера документа перемещения.");
             }
 
             document.DocumentNumber = documentNumber;
@@ -336,7 +336,8 @@ public partial class WarehouseTransferViewModel : ObservableObject
     {
         if (MainSelectedExpense is not null)
         {
-            CopyToClipboard(MainSelectedExpense.Date.ToString("dd.MM.yyyy"));
+            var date = MainSelectedExpense.Date.Date.AddHours(17);
+            CopyToClipboard(date.ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.InvariantCulture));
         }
     }
 

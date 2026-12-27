@@ -7,6 +7,8 @@ public partial class SettingsWindow : Window
 {
     private readonly ServerSettingsViewModel _viewModel;
 
+    public bool ServerAddressChanged => _viewModel.ServerAddressChanged;
+
     public SettingsWindow(ServerSettingsViewModel viewModel)
     {
         InitializeComponent();

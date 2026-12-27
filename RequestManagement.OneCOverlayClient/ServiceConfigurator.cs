@@ -33,6 +33,7 @@ public static class ServiceConfigurator
         services.AddSingleton<UpdateInstaller>();
 
         services.AddSingleton<ServerSettingsStore>();
+        services.AddSingleton<WindowsStartupService>();
         services.AddSingleton<SavedCredentialsStore>();
         services.AddSingleton<AuthTokenStore>();
 
