@@ -30,6 +30,8 @@ message GetAllMaterialsInUseRequest {
 message GetAllMaterialsInUseForOffRequest {
     string date_for_off = 1;
     int32 financially_responsible_person_id = 2;
+    string date_from = 3;
+    string date_to = 4;
 }
 
 message GetAllMaterialsInUseResponse {
@@ -45,11 +47,11 @@ message CreateMaterialsInUseResponse {
 }
 
 message UploadMaterialsInUseRequest {
-	repeated MaterialsInUseForUpload materials_in_use = 1;
+    repeated MaterialsInUseForUpload materials_in_use = 1;
 }
 
 message UploadMaterialsInUseResponse {
-	bool success = 1;
+    bool success = 1;
 }
 
 message UpdateMaterialsInUseRequest {
@@ -94,9 +96,9 @@ message MaterialsInUse {
     int32 nomenclature_id = 5;
     MaterialsInUseNomenclature nomenclature = 6;
     int32 equipment_id = 7;
-	MaterialsInUseEquipment equipment = 8;
+    MaterialsInUseEquipment equipment = 8;
     int32 financially_responsible_person_id = 9;
-	MaterialsInUseDriver financially_responsible_person = 10;
+    MaterialsInUseDriver financially_responsible_person = 10;
     bool is_out = 11;
     string document_number_for_write_off = 12;
     string date_for_write_off = 13;
@@ -127,7 +129,7 @@ message MaterialsInUseEquipment {
 
 message MaterialsInUseEquipmentGroup {
     int32 id = 1;
-    string name = 2;   
+    string name = 2;
 }
 
 message MaterialsInUseDriver {
@@ -138,7 +140,7 @@ message MaterialsInUseDriver {
     string code = 5;
 }
 
-message MaterialsInUseDriverReasonsForWritingOffMaterialsFromOperation{
-	int32 id = 1;
-	string reason = 2;
+message MaterialsInUseDriverReasonsForWritingOffMaterialsFromOperation {
+    int32 id = 1;
+    string reason = 2;
 }

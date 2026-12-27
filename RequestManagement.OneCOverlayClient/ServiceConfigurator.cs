@@ -50,12 +50,16 @@ public static class ServiceConfigurator
         services.AddSingleton(serviceProvider =>
             new DriverService.DriverServiceClient(serviceProvider.GetRequiredService<GrpcChannel>()));
 
+        services.AddSingleton(serviceProvider =>
+            new WarehouseService.WarehouseServiceClient(serviceProvider.GetRequiredService<GrpcChannel>()));
+
         services.AddSingleton<IWindowService, WindowService>();
         services.AddSingleton<IGrpcClientFactory, GrpcClientFactory>();
 
         services.AddTransient<GrpcAuthService>();
         services.AddScoped<IMaterialsInUseService, GrpcMaterialsInUseService>();
         services.AddScoped<IDriverService, GrpcDriverService>();
+        services.AddTransient<IWarehouseLookupService, GrpcWarehouseLookupService>();
 
         services.AddScoped<LoginViewModel>();
         services.AddScoped<MainWindowViewModel>();

@@ -18,14 +18,13 @@ namespace OneCOverlayClient.ViewModels
         [ObservableProperty]
         private string _mainProgress = string.Empty;
         private readonly IMaterialsInUseService _materialsInUseService;
-        private DateTime _workDateTime;
         private List<MaterialsInUse> _materialsInUse = new();
         private List<MaterialsInUse> _itemsMaterialsInUse = new();
         private List<MaterialsInUse> _materialsInUseDocOnly = new();
         private Driver? _selectedFinanciallyResponsiblePerson;
         private int _equipmentIndex = 0;
         private int _itemIndex = 0;
-        public event EventHandler CloseWindowRequested;
+        public event EventHandler? CloseWindowRequested;
 
         public MaterialsInUseViewModel(IMaterialsInUseService materialsInUseService)
         {
@@ -77,13 +76,27 @@ namespace OneCOverlayClient.ViewModels
             SelectedMaterialsInUse = _itemsMaterialsInUse[_itemIndex];
         }
 
-        public async Task Init(DateTime workDateTime, Driver? selectedFinanciallyResponsiblePerson)
+        public async Task Init(
+            DateTime dateFrom,
+            DateTime dateTo,
+            Driver? selectedFinanciallyResponsiblePerson)
         {
-            _workDateTime = workDateTime;
+            if (selectedFinanciallyResponsiblePerson is null)
+            {
+                throw new ArgumentNullException(nameof(selectedFinanciallyResponsiblePerson));
+            }
+
+            if (dateFrom.Date > dateTo.Date)
+            {
+                throw new ArgumentException("Начало периода не может быть позже его окончания.", nameof(dateFrom));
+            }
+
             _selectedFinanciallyResponsiblePerson = selectedFinanciallyResponsiblePerson;
-            if (_selectedFinanciallyResponsiblePerson == null)
-                throw new ArgumentNullException(nameof(_selectedFinanciallyResponsiblePerson));
-            _materialsInUse = await _materialsInUseService.GetAllMaterialsInUseForOffAsync(_selectedFinanciallyResponsiblePerson.Id, workDateTime);
+            _materialsInUse = await _materialsInUseService.GetAllMaterialsInUseForOffAsync(
+                _selectedFinanciallyResponsiblePerson.Id,
+                dateFrom.Date,
+                dateTo.Date);
+
             _materialsInUseDocOnly = _materialsInUse
                 .GroupBy(m => m.Equipment.Id)
                 .SelectMany(g =>
@@ -93,13 +106,28 @@ namespace OneCOverlayClient.ViewModels
                     return groupSpecial.Concat(groupOthers);
                 })
                 .ToList();
+
+            if (_materialsInUseDocOnly.Count == 0)
+            {
+                _itemsMaterialsInUse.Clear();
+                MainSelectedMaterialsInUse = null;
+                SelectedMaterialsInUse = null;
+                MainProgress = "0/0";
+                Progress = "0/0";
+                _equipmentIndex = 0;
+                _itemIndex = 0;
+                return;
+            }
+
+            _equipmentIndex = 0;
+            _itemIndex = 0;
             UpdateEquipmentField();
         }
 
         [RelayCommand]
         private void CloseWindow()
         {
-            CloseWindowRequested.Invoke(this, EventArgs.Empty);
+            CloseWindowRequested?.Invoke(this, EventArgs.Empty);
         }
 
         [RelayCommand]

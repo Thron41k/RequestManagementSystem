@@ -42,6 +42,35 @@ public class GrpcMaterialsInUseService(IGrpcClientFactory clientFactory, AuthTok
         }, headers);
         return FromGrpc(response.MaterialsInUse);
     }
+    public async Task<List<MaterialsInUse>> GetAllMaterialsInUseForOffAsync(
+        int financiallyResponsiblePersonId,
+        DateTime dateFrom,
+        DateTime dateTo)
+    {
+        if (dateFrom.Date > dateTo.Date)
+        {
+            throw new ArgumentException("Начало периода не может быть позже его окончания.", nameof(dateFrom));
+        }
+
+        var headers = new Metadata();
+        var token = tokenStore.GetToken();
+        if (!string.IsNullOrWhiteSpace(token))
+        {
+            headers.Add("Authorization", $"Bearer {token}");
+        }
+
+        var client = clientFactory.CreateMaterialsInUseClient();
+        var response = await client.GetAllMaterialsInUseForOffAsync(
+            new GetAllMaterialsInUseForOffRequest
+            {
+                FinanciallyResponsiblePersonId = financiallyResponsiblePersonId,
+                DateFrom = dateFrom.ToString("yyyy-MM-dd"),
+                DateTo = dateTo.ToString("yyyy-MM-dd")
+            },
+            headers);
+
+        return FromGrpc(response.MaterialsInUse);
+    }
 
     public async Task<int> CreateMaterialsInUseAsync(MaterialsInUse materialsInUse)
     {
