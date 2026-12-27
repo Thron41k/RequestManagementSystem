@@ -52,7 +52,7 @@ public sealed class UpdateInstaller
             if ([string]::IsNullOrWhiteSpace($localData)) {
                 $localData = [System.IO.Path]::GetTempPath()
             }
-            $logDirectory = Join-Path $localData 'RequestManagement\RequestManagement.LabelPrinter'
+            $logDirectory = Join-Path $localData 'RequestManagement\LabelPrinter'
             $logPath = Join-Path $logDirectory 'update.log'
             $changes = New-Object 'System.Collections.Generic.List[object]'
             $newProcess = $null
