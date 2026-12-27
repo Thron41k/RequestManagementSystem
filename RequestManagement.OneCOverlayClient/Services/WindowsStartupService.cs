@@ -10,7 +10,7 @@ namespace OneCOverlayClient.Services;
 /// </summary>
 public sealed class WindowsStartupService
 {
-    private const string LegacyRunKeyPath = @"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+    private const string LegacyRunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string LegacyValueName = "OneCOverlayClient";
     private const string TaskNamePrefix = "OneCOverlayClient-";
 
