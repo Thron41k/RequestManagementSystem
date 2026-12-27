@@ -49,7 +49,7 @@ public class MouseClickCommandBehavior : Behavior<TextBox>
         if (e.OriginalSource is DependencyObject source)
         {
             var button = FindParent<Button>(source);
-            if (button is { Name: "PART_ClearButton" })
+            if (button is { Name: "PART_ClearButton" or "ClearButton" })
             {
                 return;
             }
