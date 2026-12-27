@@ -41,7 +41,7 @@ public sealed class UpdateInstaller
             $targetPath = {{ToPowerShellLiteral(targetPath)}}
             $targetDirectory = {{ToPowerShellLiteral(targetDirectory)}}
             $applicationProcessName = {{ToPowerShellLiteral(applicationProcessName)}}
-            $requiresElevation = {{requiresElevation.ToString().ToLowerInvariant()}}
+            $requiresElevation = {{(requiresElevation ? "$true" : "$false")}}
             $stagingDirectory = {{ToPowerShellLiteral(Path.GetFullPath(package.StagingDirectory))}}
             $packageDirectory = {{ToPowerShellLiteral(Path.GetFullPath(package.PackageDirectory))}}
             $expectedVersion = {{ToPowerShellLiteral(targetVersion.ToString(3))}}
