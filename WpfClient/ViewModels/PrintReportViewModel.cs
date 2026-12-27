@@ -308,7 +308,9 @@ public partial class PrintReportViewModel : ObservableObject
             _endDate.ToString(CultureInfo.CurrentCulture));
 
         var matchingIncomings = incomings
-            .Where(incoming => expenseCodes.Contains(incoming.Code))
+            .Where(incoming =>
+                expenseCodes.Contains(incoming.Code) &&
+                incoming.DocType.Contains("Перемещение", StringComparison.OrdinalIgnoreCase))
             .ToList();
 
         if (matchingIncomings.Count == 0)
