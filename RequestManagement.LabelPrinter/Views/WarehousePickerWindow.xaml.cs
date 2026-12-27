@@ -1,86 +1,45 @@
-using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Windows;
-using System.Windows.Data;
 using RequestManagement.Common.Models;
+using RequestManagement.LabelPrinter.Services;
+using RequestManagement.LabelPrinter.ViewModels;
 
 namespace RequestManagement.LabelPrinter.Views;
 
-public partial class WarehousePickerWindow : Window, INotifyPropertyChanged
+public partial class WarehousePickerWindow : Window
 {
-    private string _filterText = string.Empty;
-    private Warehouse? _selectedWarehouse;
+    private readonly WarehousePickerViewModel _viewModel;
 
     public WarehousePickerWindow(
-        IEnumerable<Warehouse> warehouses,
-        Warehouse? selectedWarehouse)
+        GrpcWarehouseService warehouseService,
+        GrpcDriverService driverService)
     {
         InitializeComponent();
-
-        Warehouses = new ObservableCollection<Warehouse>(warehouses);
-        _selectedWarehouse = Warehouses.FirstOrDefault(item => item.Id == selectedWarehouse?.Id);
-        WarehousesView = CollectionViewSource.GetDefaultView(Warehouses);
-        WarehousesView.Filter = FilterWarehouse;
-        DataContext = this;
+        _viewModel = new WarehousePickerViewModel(warehouseService, driverService);
+        _viewModel.CloseWindowRequested += OnCloseRequested;
+        DataContext = _viewModel;
+        Loaded += OnLoaded;
     }
 
-    public event PropertyChangedEventHandler? PropertyChanged;
+    public Warehouse? SelectedWarehouse => _viewModel.SelectedWarehouse;
 
-    public ObservableCollection<Warehouse> Warehouses { get; }
-    public ICollectionView WarehousesView { get; }
-
-    public string FilterText
+    private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        get => _filterText;
-        set
-        {
-            if (_filterText == value)
-            {
-                return;
-            }
-
-            _filterText = value;
-            WarehousesView.Refresh();
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FilterText)));
-        }
+        Loaded -= OnLoaded;
+        await _viewModel.InitializeAsync(_initialWarehouse, this);
     }
 
-    public Warehouse? SelectedWarehouse
+    private Warehouse? _initialWarehouse;
+
+    public void Initialize(Warehouse? selectedWarehouse) => _initialWarehouse = selectedWarehouse;
+
+    private void OnCloseRequested(object? sender, EventArgs e)
     {
-        get => _selectedWarehouse;
-        set
-        {
-            if (ReferenceEquals(_selectedWarehouse, value))
-            {
-                return;
-            }
-
-            _selectedWarehouse = value;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedWarehouse)));
-        }
+        DialogResult = _viewModel.DialogResult;
     }
 
-    private bool FilterWarehouse(object item) =>
-        item is Warehouse warehouse &&
-        (string.IsNullOrWhiteSpace(FilterText) ||
-         warehouse.Name.Contains(FilterText, StringComparison.OrdinalIgnoreCase) ||
-         (warehouse.Code?.Contains(FilterText, StringComparison.OrdinalIgnoreCase) ?? false));
-
-    private void WarehouseGrid_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    protected override void OnClosed(EventArgs e)
     {
-        if (SelectedWarehouse is not null)
-        {
-            DialogResult = true;
-        }
+        _viewModel.CloseWindowRequested -= OnCloseRequested;
+        base.OnClosed(e);
     }
-
-    private void Accept_Click(object sender, RoutedEventArgs e)
-    {
-        if (SelectedWarehouse is not null)
-        {
-            DialogResult = true;
-        }
-    }
-
-    private void Cancel_Click(object sender, RoutedEventArgs e) => DialogResult = false;
 }
