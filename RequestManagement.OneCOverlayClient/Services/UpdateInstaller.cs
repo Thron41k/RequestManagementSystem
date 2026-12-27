@@ -91,7 +91,8 @@ public sealed class UpdateInstaller
                 )
 
                 if (-not $RequiresElevation) {
-                    return Start-Process -FilePath $TargetPath -WorkingDirectory $WorkingDirectory -PassThru -ErrorAction Stop
+                    $process = Start-Process -FilePath $TargetPath -WorkingDirectory $WorkingDirectory -PassThru -ErrorAction Stop
+                    return $process
                 }
 
                 # The updater may run elevated to write into Program Files.
