@@ -239,10 +239,6 @@ public sealed class AppUpdateService(HttpClient httpClient)
     {
         try
         {
-            var currentManifest = await ReadManifestAsync(
-                currentRelease,
-                cancellationToken);
-
             var updates = releases
                 .Where(release => release.Version > currentRelease.Version)
                 .OrderBy(release => release.Version)
@@ -593,6 +589,7 @@ public sealed class AppUpdateService(HttpClient httpClient)
 
             if (normalizedPath.EndsWith("/", StringComparison.Ordinal))
             {
+                ValidateRelativePath(normalizedPath.TrimEnd('/'));
                 continue;
             }
 
