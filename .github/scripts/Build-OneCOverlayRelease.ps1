@@ -70,12 +70,20 @@ $existingReleases = Invoke-RestMethod -Uri $releaseApi -Headers $headers -Method
 
 $previousCandidates = @(
     foreach ($release in $existingReleases) {
-        if ($release.draft -or $release.prerelease -or
-            $release.tag_name -notmatch "^$releasePrefix(?<candidateVersion>\d+\.\d+\.\d+)$") {
+        if ($release.draft -or $release.prerelease) {
             continue
         }
 
-        $candidateVersion = [Version]$Matches.candidateVersion
+        $tagMatch = [regex]::Match(
+            [string]$release.tag_name,
+            "^$releasePrefix(?<candidateVersion>\d+\.\d+\.\d+)$",
+            [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+
+        if (-not $tagMatch.Success) {
+            continue
+        }
+
+        $candidateVersion = [Version]$tagMatch.Groups["candidateVersion"].Value
         if ($candidateVersion -lt $version) {
             [PSCustomObject]@{
                 Version = $candidateVersion
@@ -101,7 +109,13 @@ if ($previousCandidates.Count -gt 0) {
 
     Write-Host "Загрузка базового архива из релиза $($previous.Release.tag_name)..."
     $previousArchivePath = Join-Path $artifactRoot "previous-full.zip"
-    Invoke-WebRequest -Uri $previousAsset.browser_download_url -OutFile $previousArchivePath
+    $assetHeaders = @{
+        Authorization = "Bearer $env:GITHUB_TOKEN"
+        Accept = "application/octet-stream"
+        "X-GitHub-Api-Version" = "2022-11-28"
+        "User-Agent" = "OneCOverlayClient-Release"
+    }
+    Invoke-WebRequest -Uri $previousAsset.url -Headers $assetHeaders -OutFile $previousArchivePath
 
     New-Item -ItemType Directory -Path $previousDirectory -Force | Out-Null
     Expand-Archive -LiteralPath $previousArchivePath -DestinationPath $previousDirectory -Force
@@ -229,8 +243,8 @@ $manifest = [ordered]@{
     schemaVersion = 1
     version = $versionString
     previousVersion = $previousVersion
-    deltaArchive = Get-ArchiveDescriptor -Path $deltaArchivePath
-    fullArchive = Get-ArchiveDescriptor -Path $fullArchivePath
+    deltaArchive = (Get-ArchiveDescriptor -Path $deltaArchivePath)
+    fullArchive = (Get-ArchiveDescriptor -Path $fullArchivePath)
     files = @($currentInventory | ForEach-Object {
         [ordered]@{
             path = $_.path
