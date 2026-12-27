@@ -106,7 +106,7 @@
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTextColumn Header="Дата" Binding="{Binding Date, StringFormat=dd.MM.yyyy}"
+                <DataGridTextColumn Header="Дата" Binding="{Binding Date, StringFormat={}{0:dd.MM.yyyy}}"
                                     Width="95"/>
                 <DataGridTextColumn Header="Документ" Binding="{Binding DocumentNumber}"
                                     Width="160"/>
@@ -119,7 +119,7 @@
                 <DataGridTextColumn Header="Артикул" Binding="{Binding NomenclatureArticle}"
                                     Width="135"/>
                 <DataGridTextColumn Header="Ед." Binding="{Binding UnitOfMeasure}" Width="65"/>
-                <DataGridTextColumn Header="Кол-во" Binding="{Binding Quantity, StringFormat=N3}"
+                <DataGridTextColumn Header="Кол-во" Binding="{Binding Quantity, StringFormat={}{0:N3}}"
                                     Width="90"/>
                 <DataGridTextColumn Header="Техника" Binding="{Binding EquipmentName}"
                                     Width="1.5*"/>
