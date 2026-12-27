@@ -634,13 +634,6 @@ public sealed class AppUpdateService(HttpClient httpClient)
         }
 
         await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
-        await using var destination = new FileStream(
-            archivePath,
-            FileMode.CreateNew,
-            FileAccess.Write,
-            FileShare.None,
-            bufferSize: 81920,
-            useAsync: true);
 
         var buffer = new byte[81920];
         long received = 0;
@@ -650,29 +643,38 @@ public sealed class AppUpdateService(HttpClient httpClient)
             bytesReceived,
             totalBytes));
 
-        while (true)
+        await using (var destination = new FileStream(
+                         archivePath,
+                         FileMode.CreateNew,
+                         FileAccess.Write,
+                         FileShare.None,
+                         bufferSize: 81920,
+                         useAsync: true))
         {
-            var read = await source.ReadAsync(buffer.AsMemory(), cancellationToken);
-            if (read == 0)
+            while (true)
             {
-                break;
+                var read = await source.ReadAsync(buffer.AsMemory(), cancellationToken);
+                if (read == 0)
+                {
+                    break;
+                }
+
+                received += read;
+                if (received > MaximumArchiveSize || received > archive.Size)
+                {
+                    throw new InvalidDataException("Загруженный архив превышает размер из манифеста.");
+                }
+
+                await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+
+                progress?.Report(new AppUpdateProgress(
+                    AppUpdateStage.Downloading,
+                    bytesReceived + received,
+                    totalBytes));
             }
 
-            received += read;
-            if (received > MaximumArchiveSize || received > archive.Size)
-            {
-                throw new InvalidDataException("Загруженный архив превышает размер из манифеста.");
-            }
-
-            await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-
-            progress?.Report(new AppUpdateProgress(
-                AppUpdateStage.Downloading,
-                bytesReceived + received,
-                totalBytes));
+            await destination.FlushAsync(cancellationToken);
         }
-
-        await destination.FlushAsync(cancellationToken);
 
         if (received != archive.Size)
         {
