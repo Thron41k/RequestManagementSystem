@@ -127,6 +127,26 @@ public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
                         issueIds.Contains(incoming.ClientIssueId.Value))
                     .ToListAsync(cancellationToken);
 
+            var invalidLinkedIncomings = linkedIncomings
+                .Where(incoming =>
+                    (incoming.InWarehouseId.HasValue &&
+                     incoming.InWarehouseId.Value != warehouseId) ||
+                    (incoming.DocType != LegacyTransferDocumentType &&
+                     incoming.DocType != WarehouseScanTransferDocumentType))
+                .ToArray();
+
+            var duplicateIssueLinks = linkedIncomings
+                .Where(incoming => incoming.ClientIssueId.HasValue)
+                .GroupBy(incoming => incoming.ClientIssueId!.Value)
+                .Any(group => group.Count() != 1);
+
+            if (invalidLinkedIncomings.Length > 0 || duplicateIssueLinks)
+            {
+                throw new InvalidOperationException(
+                    "Связанные приходные строки не соответствуют выбранному складу или документу перемещения. " +
+                    "Номер документа не изменён.");
+            }
+
             List<RequestManagement.Common.Models.Incoming> legacyIncomingCandidates = originalCodes.Length == 0
                 ? []
                 : await _dbContext.Incomings
