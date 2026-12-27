@@ -1,0 +1,44 @@
+name: Build OneC overlay client
+
+on:
+  push:
+    branches:
+      - master
+      - "feature/**"
+    paths:
+      - "RequestManagement.OneCOverlayClient/**"
+      - "RequestManagement.Common/**"
+      - "RequestManagement.Server/Protos/**"
+      - ".github/workflows/build-onec-overlay.yml"
+  pull_request:
+    branches:
+      - master
+    paths:
+      - "RequestManagement.OneCOverlayClient/**"
+      - "RequestManagement.Common/**"
+      - "RequestManagement.Server/Protos/**"
+      - ".github/workflows/build-onec-overlay.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Restore and build OneCOverlayClient
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Restore
+        run: dotnet restore RequestManagement.OneCOverlayClient/RequestManagement.OneCOverlayClient.csproj
+
+      - name: Build
+        run: dotnet build RequestManagement.OneCOverlayClient/RequestManagement.OneCOverlayClient.csproj --configuration Release --no-restore

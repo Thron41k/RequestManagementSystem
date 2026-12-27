@@ -1,32 +1,58 @@
-﻿using OneCOverlayClient.Services.Interfaces;
 using Grpc.Core;
+using OneCOverlayClient.Services.Interfaces;
+using RequestManagement.Common.Models.Enums;
 using RequestManagement.Server.Controllers;
 
 namespace OneCOverlayClient.Services;
 
-public class GrpcAuthService(IGrpcClientFactory clientFactory, AuthTokenStore tokenStore)
+public sealed class GrpcAuthService(
+    IGrpcClientFactory clientFactory,
+    AuthTokenStore tokenStore)
 {
-    private readonly AuthTokenStore _tokenStore = tokenStore ?? throw new ArgumentNullException(nameof(tokenStore));
-
-    public async Task<AuthenticateResponse> AuthenticateAsync(string login, string password)
+    public async Task<AuthenticateResponse?> AuthenticateAsync(
+        string login,
+        string password,
+        CancellationToken cancellationToken = default)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(login);
+        ArgumentException.ThrowIfNullOrWhiteSpace(password);
+
         try
         {
-            var request = new AuthenticateRequest { Login = login, Password = password };
-            var authClient = clientFactory.CreateAuthClient();
-            var response = await authClient.AuthenticateAsync(request);
-            var token = response.Token;
+            var response = await clientFactory.CreateAuthClient().AuthenticateAsync(
+                new AuthenticateRequest
+                {
+                    Login = login.Trim(),
+                    Password = password
+                },
+                cancellationToken: cancellationToken);
 
-            // Сохраняем токен в AuthTokenStore
-            if (!string.IsNullOrEmpty(token))
+            if (response.UserId <= 0 || string.IsNullOrWhiteSpace(response.Token))
             {
-                _tokenStore.SetToken(token);
+                tokenStore.ClearToken();
+                return null;
             }
-            return (response.UserId == 0 ? null : response)!;
+
+            if (string.IsNullOrWhiteSpace(response.RefreshToken))
+            {
+                tokenStore.ClearToken();
+
+                throw new InvalidOperationException(
+                    "Сервер подтвердил вход, но не вернул refresh-токен. " +
+                    "Обновите и перезапустите RequestManagement.Server. " +
+                    "Проверьте адрес сервера в настройках приложения.");
+            }
+
+            tokenStore.SetToken(response.Token);
+            tokenStore.SetRole((UserRole)response.Role);
+            return response;
         }
-        catch (RpcException ex)
+        catch (RpcException exception)
         {
-            throw new Exception($"Ошибка аутентификации: {ex.Status.Detail}", ex);
+            tokenStore.ClearToken();
+            throw new InvalidOperationException(
+                $"Ошибка аутентификации: {exception.Status.Detail}",
+                exception);
         }
     }
 }
