@@ -83,7 +83,7 @@ public sealed class WindowsStartupService
             taskService = CreateTaskSchedulerService();
             ((dynamic)taskService).Connect();
 
-            taskFolder = ((dynamic)taskService).GetFolder("\\\\");
+            taskFolder = ((dynamic)taskService).GetFolder("\\");
             taskDefinition = ((dynamic)taskService).NewTask(0);
 
             registrationInfo = ((dynamic)taskDefinition).RegistrationInfo;
@@ -156,7 +156,7 @@ public sealed class WindowsStartupService
         {
             taskService = CreateTaskSchedulerService();
             ((dynamic)taskService).Connect();
-            taskFolder = ((dynamic)taskService).GetFolder("\\\\");
+            taskFolder = ((dynamic)taskService).GetFolder("\\");
 
             ((dynamic)taskFolder).DeleteTask(taskName, 0);
         }
@@ -189,7 +189,7 @@ public sealed class WindowsStartupService
         {
             taskService = CreateTaskSchedulerService();
             ((dynamic)taskService).Connect();
-            taskFolder = ((dynamic)taskService).GetFolder("\\\\");
+            taskFolder = ((dynamic)taskService).GetFolder("\\");
             registeredTask = ((dynamic)taskFolder).GetTask(taskName);
 
             return registeredTask is not null;
