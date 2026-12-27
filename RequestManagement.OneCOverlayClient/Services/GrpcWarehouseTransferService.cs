@@ -103,6 +103,14 @@ public sealed class GrpcWarehouseTransferService(
                 ? issueId
                 : null,
             StockId = stock.Id,
+            DestinationWarehouse = source.DestinationWarehouse is { } destination
+                ? new Warehouse
+                {
+                    Id = destination.Id,
+                    Name = destination.Name,
+                    Code = destination.Code
+                }
+                : null,
             Stock = new Stock
             {
                 Id = stock.Id,
