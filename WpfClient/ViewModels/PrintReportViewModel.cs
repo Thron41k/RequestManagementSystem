@@ -76,7 +76,7 @@ public partial class PrintReportViewModel : ObservableObject
         DocTypeList =
         [
             "Акты", "Лимитные карты", "Дефектные ведомости", "Ведомости выдачи АКБ и Автошин",
-                "Расходные материалы", "Эксплуатация", "Акты ГСМ", "Требования-накладные"
+                "Расходные материалы", "Эксплуатация", "Требования-накладные"
         ];
         PrinterList = new ObservableCollection<string>(PrinterSettings.InstalledPrinters);
         SelectedPrinter = _printerService.GetDefaultPrinterName();
@@ -229,16 +229,6 @@ public partial class PrintReportViewModel : ObservableObject
                             "Передача в эксплуатацию");
                         break;
                     case 6:
-                        var actGsm = new ActPartsModel
-                        {
-                            Commissions = SelectedCommissions,
-                            Frp = SelectedFrp,
-                            Expenses = _listExpense
-                        };
-                        _excelWriterService.ExportAndSave(ExcelTemplateType.ActGsm, actGsm,
-                            "Акты ГСМ");
-                        break;
-                    case 7:
                         await SaveExpenseRequisitionInvoicesAsync();
                         break;
                 }
