@@ -303,7 +303,7 @@ public partial class PrintReportViewModel : ObservableObject
         // period and match them by the shared document code.
         var incomings = await _incomingService.GetAllIncomingsAsync(
             string.Empty,
-            requestWarehouseId: 0,
+            0,
             _startDate.ToString(CultureInfo.CurrentCulture),
             _endDate.ToString(CultureInfo.CurrentCulture));
 
