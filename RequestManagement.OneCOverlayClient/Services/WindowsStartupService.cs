@@ -1,7 +1,6 @@
-using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Security.Principal;
-using System.Xml.Linq;
 using Microsoft.Win32;
 
 namespace OneCOverlayClient.Services;
@@ -14,8 +13,16 @@ public sealed class WindowsStartupService
     private const string LegacyRunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string LegacyValueName = "OneCOverlayClient";
     private const string TaskNamePrefix = "OneCOverlayClient-";
-    private const string TaskSchedulerNamespace = "http://schemas.microsoft.com/windows/2004/02/mit/task";
-    private const int ProcessTimeoutMilliseconds = 15_000;
+
+    private const int TaskActionExec = 0;
+    private const int TaskTriggerLogon = 9;
+    private const int TaskCreateOrUpdate = 6;
+    private const int TaskLogonInteractiveToken = 3;
+    private const int TaskRunLevelLeastPrivilege = 0;
+    private const int TaskInstancesIgnoreNew = 2;
+
+    private const int ErrorFileNotFound = unchecked((int)0x80070002);
+    private const int SchedulerTaskNotFound = unchecked((int)0x8004130F);
 
     public bool IsEnabled =>
         IsStartupTaskRegistered() || IsLegacyStartupEnabled();
@@ -56,57 +63,182 @@ public sealed class WindowsStartupService
     {
         var userSid = GetCurrentUserSid();
         var taskName = GetTaskName(userSid);
-        var taskXmlPath = Path.Combine(
-            Path.GetTempPath(),
-            $"OneCOverlayClient.Startup-{Guid.NewGuid():N}.xml");
+        var workingDirectory = Path.GetDirectoryName(executablePath)
+            ?? throw new InvalidOperationException("Не удалось определить папку приложения.");
+
+        object? taskService = null;
+        object? taskFolder = null;
+        object? taskDefinition = null;
+        object? registrationInfo = null;
+        object? settings = null;
+        object? principal = null;
+        object? triggers = null;
+        object? logonTrigger = null;
+        object? actions = null;
+        object? execAction = null;
+        object? registeredTask = null;
 
         try
         {
-            CreateTaskDefinition(executablePath, userSid).Save(taskXmlPath);
+            taskService = CreateTaskSchedulerService();
+            ((dynamic)taskService).Connect();
 
-            RunSchtasks(
-                throwOnFailure: true,
-                "/Create",
-                "/TN",
+            taskFolder = ((dynamic)taskService).GetFolder("\\");
+            taskDefinition = ((dynamic)taskService).NewTask(0);
+
+            registrationInfo = ((dynamic)taskDefinition).RegistrationInfo;
+            ((dynamic)registrationInfo).Description =
+                "Starts OneCOverlayClient when the current user signs in.";
+
+            settings = ((dynamic)taskDefinition).Settings;
+            ((dynamic)settings).Enabled = true;
+            ((dynamic)settings).StartWhenAvailable = true;
+            ((dynamic)settings).DisallowStartIfOnBatteries = false;
+            ((dynamic)settings).StopIfGoingOnBatteries = false;
+            ((dynamic)settings).ExecutionTimeLimit = "PT0S";
+            ((dynamic)settings).MultipleInstances = TaskInstancesIgnoreNew;
+
+            principal = ((dynamic)taskDefinition).Principal;
+            ((dynamic)principal).UserId = userSid;
+            ((dynamic)principal).LogonType = TaskLogonInteractiveToken;
+            ((dynamic)principal).RunLevel = TaskRunLevelLeastPrivilege;
+
+            triggers = ((dynamic)taskDefinition).Triggers;
+            logonTrigger = ((dynamic)triggers).Create(TaskTriggerLogon);
+            ((dynamic)logonTrigger).Enabled = true;
+            ((dynamic)logonTrigger).UserId = userSid;
+            ((dynamic)logonTrigger).Delay = "PT3S";
+
+            actions = ((dynamic)taskDefinition).Actions;
+            execAction = ((dynamic)actions).Create(TaskActionExec);
+            ((dynamic)execAction).Path = executablePath;
+            ((dynamic)execAction).WorkingDirectory = workingDirectory;
+
+            registeredTask = ((dynamic)taskFolder).RegisterTaskDefinition(
                 taskName,
-                "/XML",
-                taskXmlPath,
-                "/F");
+                taskDefinition,
+                TaskCreateOrUpdate,
+                userSid,
+                null,
+                TaskLogonInteractiveToken,
+                null);
+        }
+        catch (COMException exception)
+        {
+            throw CreateTaskSchedulerException(
+                "Не удалось зарегистрировать задачу автозапуска",
+                exception);
         }
         finally
         {
-            TryDeleteFile(taskXmlPath);
+            ReleaseComObject(registeredTask);
+            ReleaseComObject(execAction);
+            ReleaseComObject(actions);
+            ReleaseComObject(logonTrigger);
+            ReleaseComObject(triggers);
+            ReleaseComObject(principal);
+            ReleaseComObject(settings);
+            ReleaseComObject(registrationInfo);
+            ReleaseComObject(taskDefinition);
+            ReleaseComObject(taskFolder);
+            ReleaseComObject(taskService);
         }
     }
 
     private static void DeleteStartupTask()
     {
         var taskName = GetTaskName(GetCurrentUserSid());
-        if (!IsStartupTaskRegistered(taskName))
-        {
-            return;
-        }
 
-        RunSchtasks(
-            throwOnFailure: true,
-            "/Delete",
-            "/TN",
-            taskName,
-            "/F");
+        object? taskService = null;
+        object? taskFolder = null;
+
+        try
+        {
+            taskService = CreateTaskSchedulerService();
+            ((dynamic)taskService).Connect();
+            taskFolder = ((dynamic)taskService).GetFolder("\\");
+
+            ((dynamic)taskFolder).DeleteTask(taskName, 0);
+        }
+        catch (COMException exception) when (IsTaskNotFound(exception))
+        {
+            // The task is already absent.
+        }
+        catch (COMException exception)
+        {
+            throw CreateTaskSchedulerException(
+                "Не удалось удалить задачу автозапуска",
+                exception);
+        }
+        finally
+        {
+            ReleaseComObject(taskFolder);
+            ReleaseComObject(taskService);
+        }
     }
 
-    private static bool IsStartupTaskRegistered() =>
-        IsStartupTaskRegistered(GetTaskName(GetCurrentUserSid()));
-
-    private static bool IsStartupTaskRegistered(string taskName)
+    private static bool IsStartupTaskRegistered()
     {
-        var result = RunSchtasks(
-            throwOnFailure: false,
-            "/Query",
-            "/TN",
-            taskName);
+        var taskName = GetTaskName(GetCurrentUserSid());
 
-        return result.ExitCode == 0;
+        object? taskService = null;
+        object? taskFolder = null;
+        object? registeredTask = null;
+
+        try
+        {
+            taskService = CreateTaskSchedulerService();
+            ((dynamic)taskService).Connect();
+            taskFolder = ((dynamic)taskService).GetFolder("\\");
+            registeredTask = ((dynamic)taskFolder).GetTask(taskName);
+
+            return registeredTask is not null;
+        }
+        catch (COMException exception) when (IsTaskNotFound(exception))
+        {
+            return false;
+        }
+        catch (COMException exception)
+        {
+            throw CreateTaskSchedulerException(
+                "Не удалось проверить регистрацию автозапуска",
+                exception);
+        }
+        finally
+        {
+            ReleaseComObject(registeredTask);
+            ReleaseComObject(taskFolder);
+            ReleaseComObject(taskService);
+        }
+    }
+
+    private static object CreateTaskSchedulerService()
+    {
+        var schedulerType = Type.GetTypeFromProgID("Schedule.Service", throwOnError: true)
+            ?? throw new InvalidOperationException(
+                "Компонент Планировщика заданий Windows не зарегистрирован.");
+
+        return Activator.CreateInstance(schedulerType)
+            ?? throw new InvalidOperationException(
+                "Не удалось создать экземпляр Планировщика заданий Windows.");
+    }
+
+    private static InvalidOperationException CreateTaskSchedulerException(
+        string message,
+        COMException exception) =>
+        new(
+            $"{message}. HRESULT: 0x{exception.HResult:X8}. {exception.Message}",
+            exception);
+
+    private static bool IsTaskNotFound(COMException exception) =>
+        exception.HResult is ErrorFileNotFound or SchedulerTaskNotFound;
+
+    private static void ReleaseComObject(object? value)
+    {
+        if (value is not null && Marshal.IsComObject(value))
+        {
+            Marshal.FinalReleaseComObject(value);
+        }
     }
 
     private static bool IsLegacyStartupEnabled()
@@ -122,55 +254,6 @@ public sealed class WindowsStartupService
         key?.DeleteValue(LegacyValueName, throwOnMissingValue: false);
     }
 
-    private static XDocument CreateTaskDefinition(string executablePath, string userSid)
-    {
-        var taskNamespace = XNamespace.Get(TaskSchedulerNamespace);
-        var workingDirectory = Path.GetDirectoryName(executablePath)
-            ?? throw new InvalidOperationException("Не удалось определить папку приложения.");
-
-        return new XDocument(
-            new XDeclaration("1.0", "utf-8", null),
-            new XElement(
-                taskNamespace + "Task",
-                new XAttribute("version", "1.2"),
-                new XElement(
-                    taskNamespace + "RegistrationInfo",
-                    new XElement(
-                        taskNamespace + "Description",
-                        "Starts OneCOverlayClient when the current user signs in.")),
-                new XElement(
-                    taskNamespace + "Triggers",
-                    new XElement(
-                        taskNamespace + "LogonTrigger",
-                        new XElement(taskNamespace + "Enabled", "true"),
-                        new XElement(taskNamespace + "UserId", userSid),
-                        new XElement(taskNamespace + "Delay", "PT3S"))),
-                new XElement(
-                    taskNamespace + "Principals",
-                    new XElement(
-                        taskNamespace + "Principal",
-                        new XAttribute("id", "CurrentUser"),
-                        new XElement(taskNamespace + "UserId", userSid),
-                        new XElement(taskNamespace + "LogonType", "InteractiveToken"),
-                        new XElement(taskNamespace + "RunLevel", "LeastPrivilege"))),
-                new XElement(
-                    taskNamespace + "Settings",
-                    new XElement(taskNamespace + "MultipleInstancesPolicy", "IgnoreNew"),
-                    new XElement(taskNamespace + "DisallowStartIfOnBatteries", "false"),
-                    new XElement(taskNamespace + "StopIfGoingOnBatteries", "false"),
-                    new XElement(taskNamespace + "AllowHardTerminate", "true"),
-                    new XElement(taskNamespace + "StartWhenAvailable", "true"),
-                    new XElement(taskNamespace + "ExecutionTimeLimit", "PT0S"),
-                    new XElement(taskNamespace + "Enabled", "true")),
-                new XElement(
-                    taskNamespace + "Actions",
-                    new XAttribute("Context", "CurrentUser"),
-                    new XElement(
-                        taskNamespace + "Exec",
-                        new XElement(taskNamespace + "Command", executablePath),
-                        new XElement(taskNamespace + "WorkingDirectory", workingDirectory)))));
-    }
-
     private static string GetCurrentUserSid()
     {
         using var identity = WindowsIdentity.GetCurrent();
@@ -181,86 +264,4 @@ public sealed class WindowsStartupService
 
     private static string GetTaskName(string userSid) =>
         $"{TaskNamePrefix}{userSid}";
-
-    private static SchtasksResult RunSchtasks(bool throwOnFailure, params string[] arguments)
-    {
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = Path.Combine(Environment.SystemDirectory, "schtasks.exe"),
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
-
-        foreach (var argument in arguments)
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException(
-                "Не удалось запустить средство управления Планировщиком заданий Windows.");
-
-        var standardOutputTask = process.StandardOutput.ReadToEndAsync();
-        var standardErrorTask = process.StandardError.ReadToEndAsync();
-
-        if (!process.WaitForExit(ProcessTimeoutMilliseconds))
-        {
-            try
-            {
-                process.Kill(entireProcessTree: true);
-            }
-            catch
-            {
-                // Preserve the timeout as the primary error.
-            }
-
-            throw new InvalidOperationException(
-                "Планировщик заданий Windows не ответил за отведённое время.");
-        }
-
-        Task.WaitAll(standardOutputTask, standardErrorTask);
-
-        var result = new SchtasksResult(
-            process.ExitCode,
-            standardOutputTask.Result,
-            standardErrorTask.Result);
-
-        if (throwOnFailure && result.ExitCode != 0)
-        {
-            var details = string.Join(
-                Environment.NewLine,
-                new[] { result.StandardOutput, result.StandardError }
-                    .Where(value => !string.IsNullOrWhiteSpace(value))
-                    .Select(value => value.Trim()));
-
-            throw new InvalidOperationException(
-                string.IsNullOrWhiteSpace(details)
-                    ? $"Не удалось выполнить команду Планировщика заданий Windows (код {result.ExitCode})."
-                    : $"Не удалось выполнить команду Планировщика заданий Windows: {details}");
-        }
-
-        return result;
-    }
-
-    private static void TryDeleteFile(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch
-        {
-            // Temporary task definition cleanup must not hide registration errors.
-        }
-    }
-
-    private sealed record SchtasksResult(
-        int ExitCode,
-        string StandardOutput,
-        string StandardError);
 }
