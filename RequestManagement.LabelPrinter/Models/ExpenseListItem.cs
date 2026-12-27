@@ -22,6 +22,7 @@ public sealed partial class ExpenseListItem : ObservableObject
     public string NomenclatureArticle { get; init; } = string.Empty;
     public string UnitOfMeasure { get; init; } = string.Empty;
     public decimal Quantity { get; init; }
+    public decimal AvailableQuantity { get; init; }
     public string EquipmentName { get; init; } = string.Empty;
     public string EquipmentStateNumber { get; init; } = string.Empty;
     public string DriverName { get; init; } = string.Empty;
