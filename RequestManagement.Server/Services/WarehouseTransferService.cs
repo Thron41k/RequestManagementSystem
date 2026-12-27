@@ -119,7 +119,7 @@ public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
 
             // Prefer the stable WarehouseScan link. Legacy transfers are linked
             // by the old document number and source warehouse when available.
-            var linkedIncomings = issueIds.Length == 0
+            List<RequestManagement.Common.Models.Incoming> linkedIncomings = issueIds.Length == 0
                 ? []
                 : await _dbContext.Incomings
                     .Where(incoming =>
@@ -127,7 +127,7 @@ public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
                         issueIds.Contains(incoming.ClientIssueId.Value))
                     .ToListAsync(cancellationToken);
 
-            var legacyIncomingCandidates = originalCodes.Length == 0
+            List<RequestManagement.Common.Models.Incoming> legacyIncomingCandidates = originalCodes.Length == 0
                 ? []
                 : await _dbContext.Incomings
                     .Where(incoming =>
