@@ -14,6 +14,8 @@ public partial class ExpenseEditWindow : Window, INotifyPropertyChanged
     private readonly GrpcEquipmentService _equipmentService;
     private readonly GrpcDriverService _driverService;
     private readonly GrpcDefectService _defectService;
+    private readonly GrpcDefectGroupService _defectGroupService;
+    private readonly GrpcEquipmentGroupService _equipmentGroupService;
     private IReadOnlyList<Equipment> _equipment = [];
     private IReadOnlyList<Driver> _drivers = [];
     private IReadOnlyList<Defect> _defects = [];
@@ -31,7 +33,9 @@ public partial class ExpenseEditWindow : Window, INotifyPropertyChanged
         GrpcExpenseService expenseService,
         GrpcEquipmentService equipmentService,
         GrpcDriverService driverService,
-        GrpcDefectService defectService)
+        GrpcDefectService defectService,
+        GrpcDefectGroupService defectGroupService,
+        GrpcEquipmentGroupService equipmentGroupService)
     {
         InitializeComponent();
 
@@ -40,6 +44,8 @@ public partial class ExpenseEditWindow : Window, INotifyPropertyChanged
         _equipmentService = equipmentService;
         _driverService = driverService;
         _defectService = defectService;
+        _defectGroupService = defectGroupService;
+        _equipmentGroupService = equipmentGroupService;
 
         NomenclatureName = expense.NomenclatureName;
         NomenclatureArticle = expense.NomenclatureArticle;
@@ -135,7 +141,13 @@ public partial class ExpenseEditWindow : Window, INotifyPropertyChanged
 
     private void SelectEquipment_Click(object sender, RoutedEventArgs e)
     {
-        var picker = new EquipmentPickerWindow(_equipment, _selectedEquipment) { Owner = this };
+        var picker = new EquipmentPickerWindow(
+            _equipmentService,
+            _equipmentGroupService,
+            _selectedEquipment)
+        {
+            Owner = this
+        };
         if (picker.ShowDialog() == true && picker.SelectedEquipment is not null)
         {
             _selectedEquipment = picker.SelectedEquipment;
@@ -145,7 +157,7 @@ public partial class ExpenseEditWindow : Window, INotifyPropertyChanged
 
     private void SelectDriver_Click(object sender, RoutedEventArgs e)
     {
-        var picker = new DriverPickerWindow(_drivers, _selectedDriver) { Owner = this };
+        var picker = new DriverPickerWindow(_driverService, _selectedDriver) { Owner = this };
         if (picker.ShowDialog() == true && picker.SelectedDriver is not null)
         {
             _selectedDriver = picker.SelectedDriver;
@@ -155,7 +167,13 @@ public partial class ExpenseEditWindow : Window, INotifyPropertyChanged
 
     private void SelectDefect_Click(object sender, RoutedEventArgs e)
     {
-        var picker = new DefectPickerWindow(_defects, _selectedDefect) { Owner = this };
+        var picker = new DefectPickerWindow(
+            _defectService,
+            _defectGroupService,
+            _selectedDefect)
+        {
+            Owner = this
+        };
         if (picker.ShowDialog() == true && picker.SelectedDefect is not null)
         {
             _selectedDefect = picker.SelectedDefect;

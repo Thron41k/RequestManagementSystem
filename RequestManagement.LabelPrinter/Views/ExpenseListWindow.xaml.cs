@@ -14,6 +14,8 @@ public partial class ExpenseListWindow : Window
     private readonly GrpcEquipmentService _equipmentService;
     private readonly GrpcDriverService _driverService;
     private readonly GrpcDefectService _defectService;
+    private readonly GrpcDefectGroupService _defectGroupService;
+    private readonly GrpcEquipmentGroupService _equipmentGroupService;
 
     public ExpenseListWindow(
         ExpenseListViewModel viewModel,
@@ -21,7 +23,9 @@ public partial class ExpenseListWindow : Window
         GrpcWarehouseService warehouseService,
         GrpcEquipmentService equipmentService,
         GrpcDriverService driverService,
-        GrpcDefectService defectService)
+        GrpcDefectService defectService,
+        GrpcDefectGroupService defectGroupService,
+        GrpcEquipmentGroupService equipmentGroupService)
     {
         InitializeComponent();
         _viewModel = viewModel;
@@ -30,6 +34,8 @@ public partial class ExpenseListWindow : Window
         _equipmentService = equipmentService;
         _driverService = driverService;
         _defectService = defectService;
+        _defectGroupService = defectGroupService;
+        _equipmentGroupService = equipmentGroupService;
         DataContext = viewModel;
 
         _viewModel.EditRequested += OnEditRequested;
@@ -63,7 +69,13 @@ public partial class ExpenseListWindow : Window
     private async void DefectTextBox_OnPreviewMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         if (IsClearButtonClick(e)) return;
-        var picker = new DefectPickerWindow(_viewModel.Defects, _viewModel.SelectedDefect) { Owner = this };
+        var picker = new DefectPickerWindow(
+            _defectService,
+            _defectGroupService,
+            _viewModel.SelectedDefect)
+        {
+            Owner = this
+        };
         if (picker.ShowDialog() == true && picker.SelectedDefect is not null)
         {
             _viewModel.SelectedDefect = picker.SelectedDefect;
@@ -74,7 +86,13 @@ public partial class ExpenseListWindow : Window
     private async void EquipmentTextBox_OnPreviewMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         if (IsClearButtonClick(e)) return;
-        var picker = new EquipmentPickerWindow(_viewModel.Equipment, _viewModel.SelectedEquipment) { Owner = this };
+        var picker = new EquipmentPickerWindow(
+            _equipmentService,
+            _equipmentGroupService,
+            _viewModel.SelectedEquipment)
+        {
+            Owner = this
+        };
         if (picker.ShowDialog() == true && picker.SelectedEquipment is not null)
         {
             _viewModel.SelectedEquipment = picker.SelectedEquipment;
@@ -85,7 +103,7 @@ public partial class ExpenseListWindow : Window
     private async void DriverTextBox_OnPreviewMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         if (IsClearButtonClick(e)) return;
-        var picker = new DriverPickerWindow(_viewModel.Drivers, _viewModel.SelectedDriver) { Owner = this };
+        var picker = new DriverPickerWindow(_driverService, _viewModel.SelectedDriver) { Owner = this };
         if (picker.ShowDialog() == true && picker.SelectedDriver is not null)
         {
             _viewModel.SelectedDriver = picker.SelectedDriver;
@@ -109,7 +127,9 @@ public partial class ExpenseListWindow : Window
             _expenseService,
             _equipmentService,
             _driverService,
-            _defectService)
+            _defectService,
+            _defectGroupService,
+            _equipmentGroupService)
         {
             Owner = this
         };
