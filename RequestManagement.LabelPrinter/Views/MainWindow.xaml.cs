@@ -10,6 +10,7 @@ public partial class MainWindow : Window
     private readonly MainViewModel _viewModel;
     private IncomingImportWindow? _importWindow;
     private LabelPrintWindow? _printWindow;
+    private ExpenseListWindow? _expenseWindow;
 
     public MainWindow(MainViewModel viewModel)
     {
@@ -47,6 +48,21 @@ public partial class MainWindow : Window
         _printWindow.Owner = this;
         _printWindow.Closed += (_, _) => _printWindow = null;
         _printWindow.Show();
+    }
+
+    private void OpenExpensesWindow_Click(object sender, RoutedEventArgs e)
+    {
+        if (_expenseWindow is { IsVisible: true })
+        {
+            _expenseWindow.Activate();
+            return;
+        }
+
+        _expenseWindow = ((App)Application.Current).Services
+            .GetRequiredService<ExpenseListWindow>();
+        _expenseWindow.Owner = this;
+        _expenseWindow.Closed += (_, _) => _expenseWindow = null;
+        _expenseWindow.Show();
     }
 
     private void OpenSettingsWindow_Click(object sender, RoutedEventArgs e)
@@ -99,6 +115,7 @@ public partial class MainWindow : Window
     {
         _importWindow?.Close();
         _printWindow?.Close();
+        _expenseWindow?.Close();
 
         var loginWindow = ((App)Application.Current)
             .Services.GetRequiredService<LoginWindow>();
