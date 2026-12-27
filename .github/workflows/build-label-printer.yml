@@ -11,11 +11,13 @@ on:
       - "RequestManagement.Server/**"
       - "RequestManagement.Common/**"
       - "RequestManagementSystem.sln"
+      - ".github/scripts/Build-LabelPrinterRelease.ps1"
       - ".github/workflows/build-label-printer.yml"
+      - ".github/workflows/release-label-printer.yml"
   workflow_dispatch:
 
 concurrency:
-  group: label-printer-\${{ github.event.pull_request.number || github.ref }}
+  group: label-printer-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -38,22 +40,55 @@ jobs:
       - name: Build label printer
         run: dotnet build RequestManagement.LabelPrinter/RequestManagement.LabelPrinter.csproj --configuration Release --no-restore
 
-      - name: Publish label printer (self-contained win-x64)
+      - name: Validate release packaging script
         shell: pwsh
         run: |
-          $publishPath = Join-Path $env:RUNNER_TEMP "label-printer-publish"
-          dotnet publish RequestManagement.LabelPrinter/RequestManagement.LabelPrinter.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:Version=1.1.7 -p:DebugType=None -p:DebugSymbols=false --output $publishPath
+          $tokens = $null
+          $errors = $null
+          $scriptPath = ".github/scripts/Build-LabelPrinterRelease.ps1"
+          [void][System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path $scriptPath).Path,
+            [ref]$tokens,
+            [ref]$errors)
+          if ($errors.Count -gt 0) {
+            $errors | Format-List Message, ErrorId, Extent
+            throw "LabelPrinter release script contains PowerShell syntax errors."
+          }
 
+      - name: Publish legacy single-file package (win-x64)
+        shell: pwsh
+        run: |
+          $publishPath = Join-Path $env:RUNNER_TEMP "label-printer-legacy"
+          dotnet publish RequestManagement.LabelPrinter/RequestManagement.LabelPrinter.csproj --configuration Release --framework net10.0-windows10.0.26100.0 --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:Version=1.2.0 -p:DebugType=None -p:DebugSymbols=false --output $publishPath
           if ($LASTEXITCODE -ne 0) {
-            throw "Self-contained publish failed with exit code $LASTEXITCODE"
+            throw "Legacy self-contained publish failed with exit code $LASTEXITCODE"
           }
-
           if (-not (Test-Path (Join-Path $publishPath "RequestManagement.LabelPrinter.exe"))) {
-            throw "Self-contained executable was not produced."
+            throw "Legacy single-file executable was not produced."
+          }
+          if (-not (Test-Path (Join-Path $publishPath "appsettings.json"))) {
+            throw "Legacy appsettings.json was not produced."
           }
 
-          if (-not (Test-Path (Join-Path $publishPath "appsettings.json"))) {
-            throw "The published appsettings.json configuration file was not produced."
+      - name: Publish multi-file package (win-x64)
+        shell: pwsh
+        run: |
+          $publishPath = Join-Path $env:RUNNER_TEMP "label-printer-multifile"
+          dotnet publish RequestManagement.LabelPrinter/RequestManagement.LabelPrinter.csproj --configuration Release --framework net10.0-windows10.0.26100.0 --runtime win-x64 --self-contained true -p:PublishSingleFile=false -p:PublishReadyToRun=true -p:Version=1.2.0 -p:DebugType=None -p:DebugSymbols=false --output $publishPath
+          if ($LASTEXITCODE -ne 0) {
+            throw "Multi-file self-contained publish failed with exit code $LASTEXITCODE"
+          }
+          $requiredFiles = @(
+            "RequestManagement.LabelPrinter.exe",
+            "RequestManagement.LabelPrinter.dll",
+            "RequestManagement.LabelPrinter.deps.json",
+            "RequestManagement.LabelPrinter.runtimeconfig.json",
+            "appsettings.json"
+          )
+          foreach ($name in $requiredFiles) {
+            if (-not (Test-Path (Join-Path $publishPath $name))) {
+              throw "Multi-file publish is missing required file: $name"
+            }
           }
 
       - name: Restore server
