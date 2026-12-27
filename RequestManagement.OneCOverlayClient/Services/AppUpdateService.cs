@@ -120,6 +120,14 @@ public sealed class AppUpdateService(HttpClient httpClient)
             throw new InvalidDataException("GitHub вернул пустой список релизов.");
         }
 
+        using (var validationDocument = JsonDocument.Parse(releasesJson))
+        {
+            if (validationDocument.RootElement.ValueKind != JsonValueKind.Array)
+            {
+                throw new InvalidDataException("GitHub вернул список релизов в неизвестном формате.");
+            }
+        }
+
         try
         {
             var cacheDirectory = Path.GetDirectoryName(ReleaseCachePath)!;
