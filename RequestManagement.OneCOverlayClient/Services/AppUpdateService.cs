@@ -85,6 +85,7 @@ public sealed class AppUpdateService(HttpClient httpClient)
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, ReleasesApiUrl);
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         if (!string.IsNullOrWhiteSpace(cache?.ETag) &&
             EntityTagHeaderValue.TryParse(cache.ETag, out var entityTag))
         {
