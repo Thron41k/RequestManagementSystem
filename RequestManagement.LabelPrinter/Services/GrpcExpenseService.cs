@@ -108,6 +108,7 @@ public sealed class GrpcExpenseService(ExpenseService.ExpenseServiceClient clien
             NomenclatureArticle = nomenclature?.Article ?? string.Empty,
             UnitOfMeasure = nomenclature?.UnitOfMeasure ?? string.Empty,
             Quantity = (decimal)source.Quantity,
+            AvailableQuantity = (decimal)(stock.InitialQuantity + stock.ReceivedQuantity - stock.ConsumedQuantity) + (decimal)source.Quantity,
             EquipmentName = source.Equipment?.Name ?? string.Empty,
             EquipmentStateNumber = source.Equipment?.LicensePlate ?? string.Empty,
             DriverName = source.Driver?.ShortName ?? source.Driver?.FullName ?? string.Empty,
