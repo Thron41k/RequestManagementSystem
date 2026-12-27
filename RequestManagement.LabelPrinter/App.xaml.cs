@@ -71,10 +71,16 @@ public partial class App : Application
             options.Address = serverAddress)
             .AddInterceptor<AuthTokenInterceptor>();
 
+        services.AddGrpcClient<ExpenseService.ExpenseServiceClient>(options =>
+            options.Address = serverAddress)
+            .AddInterceptor<AuthTokenInterceptor>();
+
         services.AddTransient<GrpcAuthService>();
         services.AddTransient<GrpcIncomingService>();
         services.AddTransient<GrpcWarehouseService>();
         services.AddTransient<GrpcEquipmentService>();
+        services.AddTransient<GrpcExpenseService>();
+        services.AddTransient<ExpenseListViewModel>();
         services.AddTransient<LoginViewModel>();
         services.AddTransient<MainViewModel>();
         services.AddTransient<ServerSettingsViewModel>();
@@ -85,6 +91,7 @@ public partial class App : Application
         services.AddTransient<SettingsWindow>();
         services.AddTransient<IncomingImportWindow>();
         services.AddTransient<LabelPrintWindow>();
+        services.AddTransient<ExpenseListWindow>();
 
         Services = services.BuildServiceProvider();
 
