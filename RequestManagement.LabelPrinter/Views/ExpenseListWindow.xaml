@@ -68,8 +68,7 @@
                              materialDesign:HintAssist.HintPaddingBrush="White"
                              materialDesign:HintAssist.FloatingScale="1"
                              materialDesign:TextFieldAssist.HasClearButton="False"
-                             Style="{StaticResource MaterialDesignOutlinedTextBox}"
-                             Width="336"/>
+                             Style="{StaticResource MaterialDesignOutlinedTextBox}"/>
                 </DockPanel>
             </Grid>
 
@@ -85,7 +84,7 @@
                             Command="{Binding ClearSearchTextCommand}"
                             Width="32" Margin="4,0,0,0" ToolTip="Очистить поиск"/>
                     <TextBox Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                             FontSize="14" Width="400"
+                             FontSize="14"
                              materialDesign:HintAssist.Hint="Номенклатура"
                              materialDesign:HintAssist.HintPaddingBrush="White"
                              materialDesign:HintAssist.FloatingScale="1"
@@ -115,8 +114,7 @@
                              materialDesign:HintAssist.Hint="Водитель"
                              materialDesign:HintAssist.HintPaddingBrush="White"
                              materialDesign:HintAssist.FloatingScale="1"
-                             Style="{StaticResource MaterialDesignOutlinedTextBox}"
-                             Width="400"/>
+                             Style="{StaticResource MaterialDesignOutlinedTextBox}"/>
                 </DockPanel>
             </Grid>
 
