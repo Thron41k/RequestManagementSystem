@@ -32,12 +32,16 @@ public sealed class UpdateInstaller
             $"OneCOverlayClient.Update-{Guid.NewGuid():N}.ps1");
 
         var removedFilesJson = JsonSerializer.Serialize(package.RemovedFiles);
+        var requiresElevation = RequiresElevation(targetDirectory);
+        var applicationProcessName = Path.GetFileNameWithoutExtension(targetPath);
 
-        var script = $$"""
+        var script = $"""
             $ErrorActionPreference = 'Stop'
             $processIdToWait = {{Environment.ProcessId}}
             $targetPath = {{ToPowerShellLiteral(targetPath)}}
             $targetDirectory = {{ToPowerShellLiteral(targetDirectory)}}
+            $applicationProcessName = {{ToPowerShellLiteral(applicationProcessName)}}
+            $requiresElevation = {{requiresElevation.ToString().ToLowerInvariant()}}
             $stagingDirectory = {{ToPowerShellLiteral(Path.GetFullPath(package.StagingDirectory))}}
             $packageDirectory = {{ToPowerShellLiteral(Path.GetFullPath(package.PackageDirectory))}}
             $expectedVersion = {{ToPowerShellLiteral(targetVersion.ToString(3))}}
@@ -76,6 +80,51 @@ public sealed class UpdateInstaller
                 catch {
                     Write-UpdateLog "Не удалось показать сообщение: $($_.Exception.Message)"
                 }
+            }
+
+            function Start-UpdatedApplication {
+                param(
+                    [string]$TargetPath,
+                    [string]$WorkingDirectory,
+                    [string]$ProcessName,
+                    [bool]$RequiresElevation
+                )
+
+                if (-not $RequiresElevation) {
+                    return Start-Process -FilePath $TargetPath -WorkingDirectory $WorkingDirectory -PassThru -ErrorAction Stop
+                }
+
+                # The updater may run elevated to write into Program Files.
+                # Launch through the existing desktop shell so the app returns
+                # with the interactive user's normal (non-elevated) token.
+                $startedAt = Get-Date
+                $explorerPath = Join-Path $env:WINDIR 'explorer.exe'
+                $quotedTargetPath = '"' + $TargetPath + '"'
+
+                Start-Process -FilePath $explorerPath -ArgumentList $quotedTargetPath -WorkingDirectory $WorkingDirectory -ErrorAction Stop | Out-Null
+
+                $deadline = (Get-Date).AddSeconds(20)
+                while ((Get-Date) -lt $deadline) {
+                    $candidate = Get-Process -Name $ProcessName -ErrorAction SilentlyContinue |
+                        Where-Object {
+                            try {
+                                $_.StartTime -ge $startedAt
+                            }
+                            catch {
+                                $false
+                            }
+                        } |
+                        Sort-Object StartTime -Descending |
+                        Select-Object -First 1
+
+                    if ($candidate) {
+                        return $candidate
+                    }
+
+                    Start-Sleep -Milliseconds 250
+                }
+
+                throw "Не удалось запустить $ProcessName от имени текущего пользователя."
             }
 
             function Get-SafeDestination {
@@ -177,8 +226,8 @@ public sealed class UpdateInstaller
                     throw "После обновления не найден исполняемый файл: $targetPath"
                 }
 
-                Write-UpdateLog 'Файлы обновлены. Запуск приложения.'
-                $newProcess = Start-Process -FilePath $targetPath -WorkingDirectory $targetDirectory -PassThru -ErrorAction Stop
+                Write-UpdateLog 'Файлы обновлены. Запуск приложения от имени текущего пользователя.'
+                $newProcess = Start-UpdatedApplication -TargetPath $targetPath -WorkingDirectory $targetDirectory -ProcessName $applicationProcessName -RequiresElevation $requiresElevation
                 Start-Sleep -Seconds {{NewProcessStartupTimeoutSeconds}}
                 $newProcess.Refresh()
 
@@ -238,8 +287,8 @@ public sealed class UpdateInstaller
 
                 if (Test-Path -LiteralPath $targetPath -PathType Leaf) {
                     try {
-                        Start-Process -FilePath $targetPath -WorkingDirectory $targetDirectory -ErrorAction Stop | Out-Null
-                        Write-UpdateLog 'Предыдущая версия приложения запущена повторно.'
+                        $null = Start-UpdatedApplication -TargetPath $targetPath -WorkingDirectory $targetDirectory -ProcessName $applicationProcessName -RequiresElevation $requiresElevation
+                        Write-UpdateLog 'Предыдущая версия приложения запущена повторно от имени текущего пользователя.'
                     }
                     catch {
                         Write-UpdateLog "Не удалось повторно запустить приложение: $($_.Exception.Message)"
@@ -270,7 +319,6 @@ public sealed class UpdateInstaller
         var logPath = GetUpdateLogPath();
         try
         {
-            var requiresElevation = RequiresElevation(targetDirectory);
             var startInfo = new ProcessStartInfo
             {
                 FileName = "powershell.exe",
