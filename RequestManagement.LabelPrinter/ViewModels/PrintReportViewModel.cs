@@ -108,8 +108,13 @@ public partial class PrintReportViewModel : ObservableObject
     {
         try
         {
-            var commissions = await _commissionsService.GetAllAsync();
-            var picker = new CommissionsPickerWindow(commissions, SelectedCommissions) { Owner = Owner };
+            var picker = new CommissionsPickerWindow(
+                _commissionsService,
+                _driverService,
+                SelectedCommissions)
+            {
+                Owner = Owner
+            };
             if (picker.ShowDialog() == true && picker.SelectedCommissions is not null)
                 SelectedCommissions = picker.SelectedCommissions;
         }

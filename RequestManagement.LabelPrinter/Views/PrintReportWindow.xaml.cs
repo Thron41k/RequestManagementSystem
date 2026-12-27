@@ -12,6 +12,7 @@ public partial class PrintReportWindow : Window
     {
         InitializeComponent();
         _viewModel = viewModel;
+        _viewModel.Owner = this;
         Content = new PrintReportView(viewModel);
     }
 
