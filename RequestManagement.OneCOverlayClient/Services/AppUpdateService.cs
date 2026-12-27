@@ -53,8 +53,7 @@ public sealed class AppUpdateService(HttpClient httpClient)
             var tagName = GetString(release, "tag_name");
             if (string.IsNullOrWhiteSpace(tagName) ||
                 !tagName.StartsWith(ReleaseTagPrefix, StringComparison.OrdinalIgnoreCase) ||
-                !Version.TryParse(tagName[ReleaseTagPrefix.Length..], out var version) ||
-                version <= CurrentVersion)
+                !Version.TryParse(tagName[ReleaseTagPrefix.Length..], out var version))
             {
                 continue;
             }
@@ -86,6 +85,11 @@ public sealed class AppUpdateService(HttpClient httpClient)
             .ToArray();
 
         var latest = orderedReleases[^1];
+        if (latest.Version <= CurrentVersion)
+        {
+            return null;
+        }
+
         return new AppUpdateInfo(
             CurrentVersion,
             latest.Version,
