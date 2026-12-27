@@ -160,7 +160,7 @@ public sealed class WindowsStartupService
 
             ((dynamic)taskFolder).DeleteTask(taskName, 0);
         }
-        catch (COMException exception) when (IsTaskNotFound(exception))
+        catch (Exception exception) when (IsTaskNotFound(exception))
         {
             // The task is already absent.
         }
@@ -194,8 +194,9 @@ public sealed class WindowsStartupService
 
             return registeredTask is not null;
         }
-        catch (COMException exception) when (IsTaskNotFound(exception))
+        catch (Exception exception) when (IsTaskNotFound(exception))
         {
+            // A missing task is the normal state before auto-start is enabled.
             return false;
         }
         catch (COMException exception)
@@ -230,7 +231,8 @@ public sealed class WindowsStartupService
             $"{message}. HRESULT: 0x{exception.HResult:X8}. {exception.Message}",
             exception);
 
-    private static bool IsTaskNotFound(COMException exception) =>
+    private static bool IsTaskNotFound(Exception exception) =>
+        exception is FileNotFoundException ||
         exception.HResult is ErrorFileNotFound or SchedulerTaskNotFound;
 
     private static void ReleaseComObject(object? value)
