@@ -8,6 +8,8 @@ using Microsoft.Extensions.Logging;
 using RequestManagement.LabelPrinter.Services;
 using RequestManagement.LabelPrinter.ViewModels;
 using RequestManagement.LabelPrinter.Views;
+using RequestManagement.LabelPrinter.Services.Interfaces;
+using RequestManagement.LabelPrinter.Services.ExcelTemplate;
 using RequestManagement.Server.Controllers;
 
 namespace RequestManagement.LabelPrinter;
@@ -83,6 +85,10 @@ public partial class App : Application
             options.Address = serverAddress)
             .AddInterceptor<AuthTokenInterceptor>();
 
+        services.AddGrpcClient<CommissionsService.CommissionsServiceClient>(options =>
+            options.Address = serverAddress)
+            .AddInterceptor<AuthTokenInterceptor>();
+
         services.AddTransient<GrpcAuthService>();
         services.AddTransient<GrpcIncomingService>();
         services.AddTransient<GrpcWarehouseService>();
@@ -90,7 +96,20 @@ public partial class App : Application
         services.AddTransient<GrpcExpenseService>();
         services.AddTransient<GrpcDriverService>();
         services.AddTransient<GrpcDefectService>();
-        services.AddTransient<ExpensePrintService>();
+        services.AddTransient<GrpcCommissionsService>();
+        services.AddTransient<PrintReportViewModel>();
+        services.AddTransient<PrintReportWindow>();
+        services.AddSingleton<IPrinterService, PrinterService>();
+        services.AddSingleton<IExcelPrintService, ExcelPrintService>();
+        services.AddSingleton<IFileSaveDialogService, FileSaveDialogService>();
+        services.AddSingleton<IExcelWriterService, ExcelWriterService>();
+        services.AddSingleton<IExcelTemplateWriter, ActPartsTemplate>();
+        services.AddSingleton<IExcelTemplateWriter, LimitPartsTemplate>();
+        services.AddSingleton<IExcelTemplateWriter, DefectPartsTemplate>();
+        services.AddSingleton<IExcelTemplateWriter, Mb7PartsTemplate>();
+        services.AddSingleton<IExcelTemplateWriter, ConsumablesTemplate>();
+        services.AddSingleton<IExcelTemplateWriter, OperationsTemplate>();
+        services.AddSingleton<IExcelTemplateWriter, RequisitionInvoiceTemplate>();
         services.AddTransient<ExpenseListViewModel>();
         services.AddTransient<LoginViewModel>();
         services.AddTransient<MainViewModel>();

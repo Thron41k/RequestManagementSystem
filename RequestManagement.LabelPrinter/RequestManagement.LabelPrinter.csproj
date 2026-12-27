@@ -21,10 +21,13 @@
     <PackageReference Include="Grpc.Net.ClientFactory" Version="2.71.0" />
     <PackageReference Include="MaterialDesignColors" Version="5.2.1" />
     <PackageReference Include="MaterialDesignThemes" Version="5.2.1" />
+    <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.135" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.0" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
     <PackageReference Include="QRCoder" Version="1.6.0" />
+    <PackageReference Include="Microsoft.Office.Interop.Excel" Version="16.0.18925.20022" />
+    <PackageReference Include="System.Drawing.Common" Version="9.0.8" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\RequestManagement.Common\RequestManagement.Common.csproj" />
@@ -35,5 +38,15 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </None>
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\ActPartsTemplate.xlsx" />
+    <EmbeddedResource Include="Resources\LimitPartsTemplate.xlsx" />
+    <EmbeddedResource Include="Resources\DefectPartsTemplate.xlsx" />
+    <EmbeddedResource Include="Resources\Mb7PartsTemplate.xlsx" />
+    <EmbeddedResource Include="Resources\ConsumablesTemplate.xlsx" />
+    <EmbeddedResource Include="Resources\OperationsTemplate.xlsx" />
+    <EmbeddedResource Include="Resources\RequisitionInvoiceTemplate.xlsx" />
   </ItemGroup>
 </Project>

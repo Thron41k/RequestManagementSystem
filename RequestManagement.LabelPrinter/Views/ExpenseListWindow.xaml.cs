@@ -10,6 +10,7 @@ public partial class ExpenseListWindow : Window
 {
     private readonly ExpenseListViewModel _viewModel;
     private readonly GrpcExpenseService _expenseService;
+    private readonly GrpcWarehouseService _warehouseService;
     private readonly GrpcEquipmentService _equipmentService;
     private readonly GrpcDriverService _driverService;
     private readonly GrpcDefectService _defectService;
@@ -17,6 +18,7 @@ public partial class ExpenseListWindow : Window
     public ExpenseListWindow(
         ExpenseListViewModel viewModel,
         GrpcExpenseService expenseService,
+        GrpcWarehouseService warehouseService,
         GrpcEquipmentService equipmentService,
         GrpcDriverService driverService,
         GrpcDefectService defectService)
@@ -24,12 +26,14 @@ public partial class ExpenseListWindow : Window
         InitializeComponent();
         _viewModel = viewModel;
         _expenseService = expenseService;
+        _warehouseService = warehouseService;
         _equipmentService = equipmentService;
         _driverService = driverService;
         _defectService = defectService;
         DataContext = viewModel;
 
         _viewModel.EditRequested += OnEditRequested;
+        _viewModel.PrintRequested += OnPrintRequested;
         Loaded += OnLoaded;
     }
 
@@ -47,7 +51,8 @@ public partial class ExpenseListWindow : Window
     private async void WarehouseTextBox_OnPreviewMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         if (IsClearButtonClick(e)) return;
-        var picker = new WarehousePickerWindow(_viewModel.Warehouses, _viewModel.SelectedWarehouse) { Owner = this };
+        var picker = new WarehousePickerWindow(_warehouseService, _driverService) { Owner = this };
+        picker.Initialize(_viewModel.SelectedWarehouse);
         if (picker.ShowDialog() == true && picker.SelectedWarehouse is not null)
         {
             _viewModel.SelectedWarehouse = picker.SelectedWarehouse;
@@ -88,6 +93,15 @@ public partial class ExpenseListWindow : Window
         }
     }
 
+    private void OnPrintRequested(IReadOnlyList<ExpenseListItem> expenses, DateTime fromDate, DateTime toDate)
+    {
+        var printWindow = ((App)Application.Current).Services
+            .GetRequiredService<PrintReportWindow>();
+        printWindow.Owner = this;
+        printWindow.Initialize(expenses, fromDate, toDate);
+        printWindow.ShowDialog();
+    }
+
     private async void OnEditRequested(ExpenseListItem expense)
     {
         var editor = new ExpenseEditWindow(
@@ -126,6 +140,7 @@ public partial class ExpenseListWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _viewModel.EditRequested -= OnEditRequested;
+        _viewModel.PrintRequested -= OnPrintRequested;
         base.OnClosed(e);
     }
 }

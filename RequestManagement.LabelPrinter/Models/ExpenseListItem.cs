@@ -12,9 +12,14 @@ public sealed partial class ExpenseListItem : ObservableObject
     public Guid? ClientIssueId { get; init; }
     public DateTime Date { get; init; }
     public int StockId { get; init; }
+    public int WarehouseId { get; init; }
+    public string WarehouseName { get; init; } = string.Empty;
+    public int NomenclatureId { get; init; }
     public int EquipmentId { get; init; }
     public int DriverId { get; init; }
     public int DefectId { get; init; }
+    public int DefectGroupId { get; init; }
+    public string DefectGroupName { get; init; } = string.Empty;
     public int Term { get; init; }
 
     public string NomenclatureName { get; init; } = string.Empty;

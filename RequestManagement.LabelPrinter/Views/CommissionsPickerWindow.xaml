@@ -1,0 +1,37 @@
+<Window x:Class="RequestManagement.LabelPrinter.Views.CommissionsPickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+        Title="Комиссия" Width="830" Height="600"
+        WindowStartupLocation="CenterOwner">
+    <Grid Margin="15">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBox Grid.Row="0" Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}"
+                 Margin="5" FontSize="14"
+                 Style="{StaticResource MaterialDesignOutlinedTextBox}"
+                 materialDesign:HintAssist.Hint="Фильтр комиссий"
+                 materialDesign:TextFieldAssist.HasClearButton="True"/>
+        <DataGrid Grid.Row="1" ItemsSource="{Binding CommissionsView}"
+                  SelectedItem="{Binding SelectedCommissions, Mode=TwoWay}"
+                  AutoGenerateColumns="False" CanUserAddRows="False"
+                  IsReadOnly="True" SelectionMode="Single"
+                  SelectionUnit="FullRow" Margin="5"
+                  MouseDoubleClick="CommissionsGrid_MouseDoubleClick">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Комиссия" Binding="{Binding Name}" Width="*"/>
+                <DataGridTextColumn Header="Филиал" Binding="{Binding BranchName}" Width="*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+        <StackPanel Grid.Row="2" Orientation="Horizontal"
+                    HorizontalAlignment="Center" Margin="0,10,0,5">
+            <Button Content="Выбрать" Width="120" Margin="8,0"
+                    IsDefault="True" Click="Accept_Click"/>
+            <Button Content="Отмена" Width="120" Margin="8,0"
+                    IsCancel="True" Click="Cancel_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>
