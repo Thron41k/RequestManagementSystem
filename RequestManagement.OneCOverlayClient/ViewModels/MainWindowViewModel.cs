@@ -48,13 +48,13 @@ public partial class MainWindowViewModel : ObservableObject
         Warehouses.Count > 0 &&
         !IsLoadingWarehouses;
 
-    private bool CanStartMaterialsInUse =>
+    private bool CanStartMaterialsInUse() =>
         SelectedFinanciallyResponsiblePerson is not null &&
         StartDate.HasValue &&
         EndDate.HasValue &&
         StartDate.Value.Date <= EndDate.Value.Date;
 
-    private bool CanMove => SelectedWarehouse is not null;
+    private bool CanMove() => SelectedWarehouse is not null;
 
     public MainWindowViewModel(
         MaterialsInUseViewModel materialsInUseViewModel,
@@ -99,21 +99,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         _warehouseLoadTask = LoadWarehousesAsync(value.Id);
-    }
-
-    partial void OnSelectedWarehouseChanged(Warehouse? value)
-    {
-        MoveCommand.NotifyCanExecuteChanged();
-    }
-
-    partial void OnStartDateChanged(DateTime? value)
-    {
-        MaterialsInUseCommand.NotifyCanExecuteChanged();
-    }
-
-    partial void OnEndDateChanged(DateTime? value)
-    {
-        MaterialsInUseCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnIsLoadingWarehousesChanged(bool value)
