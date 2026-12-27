@@ -7,6 +7,7 @@ on:
       - "feature/**"
     paths:
       - "RequestManagement.OneCOverlayClient/**"
+      - "RequestManagement.GrpcClient/**"
       - "RequestManagement.Common/**"
       - "RequestManagement.Server/**"
       - "WpfClient/**"
@@ -18,6 +19,7 @@ on:
       - master
     paths:
       - "RequestManagement.OneCOverlayClient/**"
+      - "RequestManagement.GrpcClient/**"
       - "RequestManagement.Common/**"
       - "RequestManagement.Server/**"
       - "WpfClient/**"
@@ -34,7 +36,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Parse release script
         shell: pwsh
@@ -89,10 +91,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up .NET 9
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 9.0.x
 
@@ -108,10 +110,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up .NET 9
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 9.0.x
 
@@ -127,10 +129,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up .NET 9
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 9.0.x
 
