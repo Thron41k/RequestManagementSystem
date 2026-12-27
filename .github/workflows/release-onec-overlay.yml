@@ -14,10 +14,10 @@ jobs:
 
     steps:
       - name: Получение исходного кода
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Установка .NET 9 SDK
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 9.0.x
 
@@ -26,7 +26,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          .\.github\scripts\Build-OneCOverlayRelease.ps1 -TagName "$env:GITHUB_REF_NAME"
+          .\\.github\\scripts\\Build-OneCOverlayRelease.ps1 -TagName "$env:GITHUB_REF_NAME"
 
       - name: Создание релиза GitHub
         uses: softprops/action-gh-release@v2
