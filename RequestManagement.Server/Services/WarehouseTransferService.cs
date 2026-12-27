@@ -92,6 +92,7 @@ public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
         {
             var expenses = await _dbContext.Expenses
                 .Include(expense => expense.Stock)
+                .Include(expense => expense.Defect)
                 .Where(expense => ids.Contains(expense.Id))
                 .ToListAsync(cancellationToken);
 
