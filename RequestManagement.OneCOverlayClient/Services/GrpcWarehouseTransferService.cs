@@ -2,7 +2,7 @@ using System.Globalization;
 using Grpc.Core;
 using OneCOverlayClient.Services.Interfaces;
 using RequestManagement.Common.Models;
-using RequestManagement.Server.Controllers;
+using GrpcExpense = RequestManagement.Server.Controllers.Expense;
 using ExpenseModel = RequestManagement.Common.Models.Expense;
 
 namespace OneCOverlayClient.Services;
@@ -32,7 +32,7 @@ public sealed class GrpcWarehouseTransferService(
         var headers = CreateAuthorizationHeaders();
         var response = await clientFactory.CreateExpenseClient()
             .GetWarehouseTransfersAsync(
-                new GetWarehouseTransfersRequest
+                new RequestManagement.Server.Controllers.GetWarehouseTransfersRequest
                 {
                     WarehouseId = warehouseId,
                     DateFrom = dateFrom.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
@@ -64,7 +64,7 @@ public sealed class GrpcWarehouseTransferService(
 
         var response = await clientFactory.CreateExpenseClient()
             .UpdateWarehouseTransferDocumentNumberAsync(
-                new UpdateWarehouseTransferDocumentNumberRequest
+                new RequestManagement.Server.Controllers.UpdateWarehouseTransferDocumentNumberRequest
                 {
                     WarehouseId = warehouseId,
                     ExpenseIds = { ids },
@@ -89,7 +89,7 @@ public sealed class GrpcWarehouseTransferService(
         return headers;
     }
 
-    private static ExpenseModel MapExpense(Expense source)
+    private static ExpenseModel MapExpense(GrpcExpense source)
     {
         var stock = source.Stock;
         var nomenclature = stock.Nomenclature;
