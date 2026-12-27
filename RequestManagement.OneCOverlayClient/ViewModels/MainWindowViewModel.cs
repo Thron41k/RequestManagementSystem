@@ -228,7 +228,7 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         var transferView = new WarehouseTransferView(_warehouseTransferViewModel);
-        var window = CreateOverlayWindow(transferView, 214);
+        var window = CreateOverlayWindow(transferView, 244);
 
         _windowService.Hide(this);
         try

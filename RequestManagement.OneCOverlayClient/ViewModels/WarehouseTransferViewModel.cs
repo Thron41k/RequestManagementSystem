@@ -322,21 +322,21 @@ public partial class WarehouseTransferViewModel : ObservableObject
     [RelayCommand]
     private void CopyEquipmentNameToClipboard()
     {
-        CopyToClipboard(SelectedExpense?.Equipment.FullName);
+        CopyToClipboard(MainSelectedExpense?.Equipment.FullName);
     }
 
     [RelayCommand]
     private void CopyDriverNameToClipboard()
     {
-        CopyToClipboard(SelectedExpense?.Driver.ShortName);
+        CopyToClipboard(MainSelectedExpense?.Driver.ShortName);
     }
 
     [RelayCommand]
     private void CopyDocumentDateToClipboard()
     {
-        if (SelectedExpense is not null)
+        if (MainSelectedExpense is not null)
         {
-            CopyToClipboard(SelectedExpense.Date.ToString("dd.MM.yyyy"));
+            CopyToClipboard(MainSelectedExpense.Date.ToString("dd.MM.yyyy"));
         }
     }
 
