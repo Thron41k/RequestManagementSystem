@@ -160,6 +160,7 @@ public sealed class WindowsStartupService
                     new XElement(taskNamespace + "StopIfGoingOnBatteries", "false"),
                     new XElement(taskNamespace + "AllowHardTerminate", "true"),
                     new XElement(taskNamespace + "StartWhenAvailable", "true"),
+                    new XElement(taskNamespace + "ExecutionTimeLimit", "PT0S"),
                     new XElement(taskNamespace + "Enabled", "true")),
                 new XElement(
                     taskNamespace + "Actions",
