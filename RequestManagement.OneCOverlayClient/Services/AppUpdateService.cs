@@ -322,6 +322,8 @@ public sealed class AppUpdateService(HttpClient httpClient)
                     stagingDirectory,
                     allowEmpty: false);
 
+                PruneStagingDirectory(stagingDirectory, latestManifest);
+
                 await ValidatePackageFilesAsync(
                     latestManifest,
                     stagingDirectory,
