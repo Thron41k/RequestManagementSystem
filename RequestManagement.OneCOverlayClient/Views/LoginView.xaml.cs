@@ -64,7 +64,7 @@ public partial class LoginView : Window
             .GetRequiredService<SettingsWindow>();
         settingsWindow.Owner = this;
 
-        if (settingsWindow.ShowDialog() != true)
+        if (settingsWindow.ShowDialog() != true || !settingsWindow.ServerAddressChanged)
         {
             return;
         }
