@@ -35,7 +35,7 @@ public sealed class UpdateInstaller
         var requiresElevation = RequiresElevation(targetDirectory);
         var applicationProcessName = Path.GetFileNameWithoutExtension(targetPath);
 
-        var script = $"""
+        var script = $$"""
             $ErrorActionPreference = 'Stop'
             $processIdToWait = {{Environment.ProcessId}}
             $targetPath = {{ToPowerShellLiteral(targetPath)}}
