@@ -1,7 +1,6 @@
 using RequestManagement.Common.Models;
 using RequestManagement.Server.Controllers;
 using CommonEquipment = RequestManagement.Common.Models.Equipment;
-using ServerEquipmentGroup = RequestManagement.Server.Controllers.EquipmentEquipmentGroup;
 
 namespace RequestManagement.LabelPrinter.Services;
 

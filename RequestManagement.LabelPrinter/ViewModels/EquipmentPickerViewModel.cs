@@ -77,7 +77,7 @@ public partial class EquipmentPickerViewModel : ObservableObject
 
     private async Task ReloadAsync(int? selectedId)
     {
-        var items = await _equipmentService.GetAllAsync(FilterText.Trim());
+        var items = await _equipmentService.GetAllAsync(FilterText.Trim().ToLowerInvariant());
         EquipmentList = new ObservableCollection<Equipment>(items);
         EquipmentViewSource = new CollectionViewSource { Source = EquipmentList };
         SelectedEquipment = selectedId.HasValue

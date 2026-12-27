@@ -90,7 +90,7 @@ public partial class WarehousePickerViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var items = await _warehouseService.GetAllAsync(FilterText);
+            var items = await _warehouseService.GetAllAsync(FilterText.Trim().ToLowerInvariant());
             WarehouseList = new ObservableCollection<Warehouse>(items);
             WarehouseViewSource = new CollectionViewSource { Source = WarehouseList };
             foreach (var sort in sorts)

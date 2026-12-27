@@ -93,7 +93,7 @@ public partial class DefectPickerViewModel : ObservableObject
 
     private async Task ReloadDefectsAsync(int? selectedId)
     {
-        var defects = await _defectService.GetAllAsync(FilterText.Trim());
+        var defects = await _defectService.GetAllAsync(FilterText.Trim().ToLowerInvariant());
         var groupNames = DefectGroupList.ToDictionary(group => group.Id, group => group.Name);
 
         DefectViewItemList = new ObservableCollection<DefectListItem>(
