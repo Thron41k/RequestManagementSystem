@@ -119,6 +119,9 @@ public partial class ExpenseListViewModel : ObservableObject
 
     public Task Load() => LoadExpensesAsync();
 
+    [RelayCommand]
+    private Task RefreshExpenses() => LoadExpensesAsync();
+
     public async Task LoadExpensesAsync()
     {
         if (!_isInitialized || _isLoading) return;
