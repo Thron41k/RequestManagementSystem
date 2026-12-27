@@ -275,13 +275,16 @@ public partial class PrintReportViewModel : ObservableObject
         var expenseCodes = _listExpense
             .Select(expense => expense.Code?.Trim())
             .Where(code => !string.IsNullOrWhiteSpace(code))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var issueIds = _listExpense
+            .Where(expense => expense.ClientIssueId.HasValue)
+            .Select(expense => expense.ClientIssueId!.Value)
+            .ToHashSet();
 
-        if (expenseCodes.Count == 0)
+        if (expenseCodes.Count == 0 && issueIds.Count == 0)
         {
             MessageBox.Show(
-                "У выбранных расходов отсутствуют номера документов.",
+                "У выбранных расходов отсутствуют номера и связи с выдачами WarehouseScan.",
                 "Печать требования-накладной",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
@@ -312,7 +315,8 @@ public partial class PrintReportViewModel : ObservableObject
 
         var matchingIncomings = incomings
             .Where(incoming =>
-                expenseCodes.Contains(incoming.Code) &&
+                ((incoming.ClientIssueId.HasValue && issueIds.Contains(incoming.ClientIssueId.Value)) ||
+                 (!string.IsNullOrWhiteSpace(incoming.Code) && expenseCodes.Contains(incoming.Code))) &&
                 incoming.DocType.Contains("Перемещение", StringComparison.OrdinalIgnoreCase))
             .ToList();
 
@@ -330,17 +334,23 @@ public partial class PrintReportViewModel : ObservableObject
         var matchedCodes = matchingIncomings
             .Select(incoming => incoming.Code)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var missingCodes = expenseCodes
-            .Where(code => !matchedCodes.Contains(code))
-            .OrderBy(code => code)
+        var matchedIssues = matchingIncomings
+            .Where(incoming => incoming.ClientIssueId.HasValue)
+            .Select(incoming => incoming.ClientIssueId!.Value)
+            .ToHashSet();
+        var missing = _listExpense.Where(expense =>
+            expense.ClientIssueId is Guid issueId
+                ? !matchedIssues.Contains(issueId)
+                : string.IsNullOrWhiteSpace(expense.Code) || !matchedCodes.Contains(expense.Code))
+            .Select(expense => expense.Id)
             .ToList();
 
-        if (missingCodes.Count > 0)
+        if (missing.Count > 0)
         {
             MessageBox.Show(
-                "Для некоторых документов расхода не найдены связанные приходы. " +
-                "В файл попадут только найденные документы:\n" +
-                string.Join(", ", missingCodes),
+                "Для некоторых расходов не найдены связанные приходы. " +
+                "В файл попадут только найденные документы. ID расходов:\n" +
+                string.Join(", ", missing),
                 "Печать требования-накладной",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
