@@ -1,14 +1,21 @@
 ﻿using Grpc.Core;
+using System.Globalization;
 using Microsoft.Extensions.Configuration.UserSecrets;
 using RequestManagement.Common.Interfaces;
 using System.Security.Claims;
 using RequestManagement.Common.Utilities;
+using RequestManagement.Server.Services;
 
 namespace RequestManagement.Server.Controllers;
 
-public class ExpenseController(IExpenseService expenseService, ILogger<ExpenseController> logger) : ExpenseService.ExpenseServiceBase
+public class ExpenseController(
+    IExpenseService expenseService,
+    IWarehouseTransferService warehouseTransferService,
+    ILogger<ExpenseController> logger) : ExpenseService.ExpenseServiceBase
 {
     private readonly IExpenseService _expenseService = expenseService ?? throw new ArgumentNullException(nameof(expenseService));
+    private readonly IWarehouseTransferService _warehouseTransferService =
+        warehouseTransferService ?? throw new ArgumentNullException(nameof(warehouseTransferService));
     private readonly ILogger<ExpenseController> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     public override async Task<GetNomenclatureMapingResponse> GetNomenclatureMaping(
@@ -223,6 +230,137 @@ public class ExpenseController(IExpenseService expenseService, ILogger<ExpenseCo
 
         return response;
     }
+
+
+    public override async Task<GetAllExpensesResponse> GetWarehouseTransfers(
+        GetWarehouseTransfersRequest request,
+        ServerCallContext context)
+    {
+        EnsureAuthenticated(context);
+
+        if (request.WarehouseId <= 0 ||
+            !TryParseIsoDate(request.DateFrom, out var dateFrom) ||
+            !TryParseIsoDate(request.DateTo, out var dateTo) ||
+            dateFrom > dateTo)
+        {
+            throw new RpcException(new Status(
+                StatusCode.InvalidArgument,
+                "Укажите склад и корректный период в формате yyyy-MM-dd."));
+        }
+
+        var transfers = await _warehouseTransferService.GetTransfersAsync(
+            request.WarehouseId,
+            dateFrom,
+            dateTo,
+            context.CancellationToken);
+
+        var response = new GetAllExpensesResponse();
+        response.Expenses.AddRange(transfers.Select(ToGrpcWarehouseTransfer));
+        return response;
+    }
+
+    public override async Task<UpdateWarehouseTransferDocumentNumberResponse>
+        UpdateWarehouseTransferDocumentNumber(
+            UpdateWarehouseTransferDocumentNumberRequest request,
+            ServerCallContext context)
+    {
+        EnsureAuthenticated(context);
+
+        if (request.WarehouseId <= 0 || request.ExpenseIds.Count == 0)
+        {
+            throw new RpcException(new Status(
+                StatusCode.InvalidArgument,
+                "Не указан склад или не выбраны строки перемещения."));
+        }
+
+        try
+        {
+            var success = await _warehouseTransferService.UpdateDocumentNumberAsync(
+                request.WarehouseId,
+                request.ExpenseIds,
+                request.DocumentNumber,
+                context.CancellationToken);
+
+            return new UpdateWarehouseTransferDocumentNumberResponse { Success = success };
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw new RpcException(new Status(StatusCode.FailedPrecondition, exception.Message));
+        }
+    }
+
+    private static void EnsureAuthenticated(ServerCallContext context)
+    {
+        if (context.GetHttpContext().User.Identity is { IsAuthenticated: false })
+        {
+            throw new RpcException(new Status(StatusCode.Unauthenticated, "User is not authenticated"));
+        }
+    }
+
+    private static bool TryParseIsoDate(string value, out DateTime date) =>
+        DateTime.TryParseExact(
+            value,
+            "yyyy-MM-dd",
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.None,
+            out date);
+
+    private static Expense ToGrpcWarehouseTransfer(RequestManagement.Common.Models.Expense source) =>
+        new()
+        {
+            Id = source.Id,
+            Code = source.Code ?? string.Empty,
+            ClientIssueId = source.ClientIssueId?.ToString() ?? string.Empty,
+            Term = source.Term ?? 0,
+            Stock = new ExpenseStock
+            {
+                Id = source.StockId,
+                Warehouse = new ExpenseWarehouse
+                {
+                    Id = source.Stock.Warehouse.Id,
+                    Name = source.Stock.Warehouse.Name,
+                    Code = source.Stock.Warehouse.Code ?? string.Empty
+                },
+                Nomenclature = new ExpenseNomenclature
+                {
+                    Id = source.Stock.Nomenclature.Id,
+                    Name = source.Stock.Nomenclature.Name,
+                    Code = source.Stock.Nomenclature.Code,
+                    UnitOfMeasure = source.Stock.Nomenclature.UnitOfMeasure,
+                    Article = source.Stock.Nomenclature.Article ?? string.Empty
+                },
+                InitialQuantity = (double)source.Stock.InitialQuantity,
+                ReceivedQuantity = (double)source.Stock.ReceivedQuantity,
+                ConsumedQuantity = (double)source.Stock.ConsumedQuantity
+            },
+            Quantity = (double)source.Quantity,
+            Equipment = new ExpenseEquipment
+            {
+                Id = source.Equipment.Id,
+                Name = source.Equipment.Name,
+                Code = source.Equipment.Code,
+                LicensePlate = source.Equipment.StateNumber ?? string.Empty
+            },
+            Driver = new ExpenseDriver
+            {
+                Id = source.Driver.Id,
+                Code = source.Driver.Code,
+                FullName = source.Driver.FullName,
+                ShortName = source.Driver.ShortName,
+                Position = source.Driver.Position
+            },
+            Defect = new ExpenseDefect
+            {
+                Id = source.Defect.Id,
+                Name = source.Defect.Name,
+                DefectGroup = new ExpenseDefectGroup
+                {
+                    Id = source.Defect.DefectGroupId,
+                    Name = source.Defect.DefectGroup.Name
+                }
+            },
+            Date = source.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+        };
 
     public override async Task<CreateExpenseResponse> CreateExpense(CreateExpenseRequest request, ServerCallContext context)
     {
