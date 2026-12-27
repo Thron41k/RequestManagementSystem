@@ -27,7 +27,7 @@ public sealed class SavedCredentialsStore
     // The format and storage path are shared with LabelPrinter so saved profiles
     // can be unlocked by either desktop application.
     private static readonly byte[] LegacyAdditionalAuthenticatedData =
-        Encoding.UTF8.GetBytes("OneCOverlayClient.SavedCredentials.v1");
+        Encoding.UTF8.GetBytes("RequestManagement.LabelPrinter.SavedCredentials.v1");
 
     private readonly string _filePath;
 
@@ -384,7 +384,7 @@ public sealed class SavedCredentialsStore
     }
 
     private static byte[] CreateAdditionalAuthenticatedData(Guid id, string accountName) =>
-        Encoding.UTF8.GetBytes($"OneCOverlayClient.SavedCredentials.v2|{id:N}|{accountName}");
+        Encoding.UTF8.GetBytes($"RequestManagement.LabelPrinter.SavedCredentials.v2|{id:N}|{accountName}");
 
     private static byte[] DecodeBase64(string? value, int? expectedLength, string fieldName)
     {
