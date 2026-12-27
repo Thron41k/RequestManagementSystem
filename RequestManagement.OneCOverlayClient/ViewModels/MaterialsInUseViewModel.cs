@@ -212,7 +212,8 @@ namespace OneCOverlayClient.ViewModels
         private void CopyDocumentDateToClipboard()
         {
             if (SelectedMaterialsInUse == null) return;
-            Clipboard.SetText(SelectedMaterialsInUse.Date.ToString("dd.MM.yyyy"));
+            var date = SelectedMaterialsInUse.Date.Date.AddHours(17);
+            Clipboard.SetText(date.ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.InvariantCulture));
         }
     }
 }
