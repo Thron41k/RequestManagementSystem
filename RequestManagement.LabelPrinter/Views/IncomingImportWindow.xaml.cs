@@ -8,11 +8,15 @@ namespace RequestManagement.LabelPrinter.Views;
 public partial class IncomingImportWindow : Window
 {
     private readonly IncomingImportViewModel _viewModel;
+    private readonly GrpcWarehouseService _warehouseService;
+    private readonly GrpcDriverService _driverService;
 
-    public IncomingImportWindow(IncomingImportViewModel viewModel)
+    public IncomingImportWindow(IncomingImportViewModel viewModel, GrpcWarehouseService warehouseService, GrpcDriverService driverService)
     {
         InitializeComponent();
         _viewModel = viewModel;
+        _warehouseService = warehouseService;
+        _driverService = driverService;
         DataContext = viewModel;
     }
 
@@ -52,19 +56,15 @@ public partial class IncomingImportWindow : Window
         return false;
     }
 
-    private void WarehouseTextBox_OnPreviewMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    private async void WarehouseTextBox_OnPreviewMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         if (e.OriginalSource is ButtonBase)
         {
             return;
         }
 
-        var picker = new WarehousePickerWindow(
-            _viewModel.Warehouses,
-            _viewModel.SelectedWarehouse)
-        {
-            Owner = this
-        };
+        var picker = new WarehousePickerWindow(_warehouseService, _driverService) { Owner = this };
+        picker.Initialize(_viewModel.SelectedWarehouse);
 
         if (picker.ShowDialog() == true && picker.SelectedWarehouse is not null)
         {

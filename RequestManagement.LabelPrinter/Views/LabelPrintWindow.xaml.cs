@@ -11,12 +11,16 @@ namespace RequestManagement.LabelPrinter.Views;
 public partial class LabelPrintWindow : Window
 {
     private readonly IncomingPrintViewModel _viewModel;
+    private readonly GrpcWarehouseService _warehouseService;
+    private readonly GrpcDriverService _driverService;
     private bool _isInitialized;
 
-    public LabelPrintWindow(IncomingPrintViewModel viewModel)
+    public LabelPrintWindow(IncomingPrintViewModel viewModel, GrpcWarehouseService warehouseService, GrpcDriverService driverService)
     {
         InitializeComponent();
         _viewModel = viewModel;
+        _warehouseService = warehouseService;
+        _driverService = driverService;
         DataContext = viewModel;
         Loaded += Window_Loaded;
     }
@@ -35,19 +39,15 @@ public partial class LabelPrintWindow : Window
         }
     }
 
-    private void WarehouseTextBox_OnPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    private async void WarehouseTextBox_OnPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (IsInsideButton(e.OriginalSource as DependencyObject))
         {
             return;
         }
 
-        var picker = new WarehousePickerWindow(
-            _viewModel.Warehouses,
-            _viewModel.SelectedWarehouse)
-        {
-            Owner = this
-        };
+        var picker = new WarehousePickerWindow(_warehouseService, _driverService) { Owner = this };
+        picker.Initialize(_viewModel.SelectedWarehouse);
 
         if (picker.ShowDialog() == true && picker.SelectedWarehouse is not null)
         {

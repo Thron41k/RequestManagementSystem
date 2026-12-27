@@ -218,7 +218,7 @@ public partial class WarehousePickerViewModel : ObservableObject
     [RelayCommand]
     private void SelectFinanciallyResponsiblePerson()
     {
-        var picker = new Views.DriverPickerWindow(Drivers, SelectedFinanciallyResponsiblePerson)
+        var picker = new RequestManagement.LabelPrinter.Views.DriverPickerWindow(Drivers, SelectedFinanciallyResponsiblePerson)
         {
             Owner = _owner
         };
