@@ -111,8 +111,11 @@ public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
                 incoming.Date == expense.Date &&
                 incoming.Stock.NomenclatureId == expense.Stock.NomenclatureId);
 
-            var destinationWarehouses = linkedCandidates
-                .Concat(legacyCandidates)
+            var destinationCandidates = linkedCandidates.Any()
+                ? linkedCandidates
+                : legacyCandidates;
+
+            var destinationWarehouses = destinationCandidates
                 .Select(incoming => incoming.Stock.Warehouse)
                 .Where(warehouse => warehouse is not null)
                 .DistinctBy(warehouse => warehouse.Id)
