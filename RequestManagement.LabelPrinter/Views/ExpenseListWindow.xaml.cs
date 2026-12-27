@@ -1,6 +1,7 @@
 using System.Windows;
-using System.Windows.Input;
 using Microsoft.Extensions.DependencyInjection;
+using RequestManagement.LabelPrinter.Models;
+using RequestManagement.LabelPrinter.Services;
 using RequestManagement.LabelPrinter.ViewModels;
 
 namespace RequestManagement.LabelPrinter.Views;
@@ -8,12 +9,27 @@ namespace RequestManagement.LabelPrinter.Views;
 public partial class ExpenseListWindow : Window
 {
     private readonly ExpenseListViewModel _viewModel;
+    private readonly GrpcExpenseService _expenseService;
+    private readonly GrpcEquipmentService _equipmentService;
+    private readonly GrpcDriverService _driverService;
+    private readonly GrpcDefectService _defectService;
 
-    public ExpenseListWindow(ExpenseListViewModel viewModel)
+    public ExpenseListWindow(
+        ExpenseListViewModel viewModel,
+        GrpcExpenseService expenseService,
+        GrpcEquipmentService equipmentService,
+        GrpcDriverService driverService,
+        GrpcDefectService defectService)
     {
         InitializeComponent();
         _viewModel = viewModel;
+        _expenseService = expenseService;
+        _equipmentService = equipmentService;
+        _driverService = driverService;
+        _defectService = defectService;
         DataContext = viewModel;
+
+        _viewModel.EditRequested += OnEditRequested;
         Loaded += OnLoaded;
     }
 
@@ -23,46 +39,73 @@ public partial class ExpenseListWindow : Window
         await _viewModel.InitializeAsync();
     }
 
-    private async void SelectWarehouse_Click(object sender, RoutedEventArgs e)
+    private async void FilterDate_SelectedDateChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
-        var picker = new WarehousePickerWindow(
-            _viewModel.Warehouses,
-            _viewModel.SelectedWarehouse)
-        {
-            Owner = this
-        };
+        await _viewModel.LoadExpensesAsync();
+    }
 
-        if (picker.ShowDialog() == true)
+    private async void WarehouseTextBox_OnPreviewMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is System.Windows.Controls.Button) return;
+        var picker = new WarehousePickerWindow(_viewModel.Warehouses, _viewModel.SelectedWarehouse) { Owner = this };
+        if (picker.ShowDialog() == true && picker.SelectedWarehouse is not null)
         {
             _viewModel.SelectedWarehouse = picker.SelectedWarehouse;
-            await _viewModel.ReloadAsync();
+            await _viewModel.LoadExpensesAsync();
         }
     }
 
-    private async void SelectEquipment_Click(object sender, RoutedEventArgs e)
+    private async void DefectTextBox_OnPreviewMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        var picker = new EquipmentPickerWindow(
-            _viewModel.Equipment,
-            _viewModel.SelectedEquipment)
+        var picker = new DefectPickerWindow(_viewModel.Defects, _viewModel.SelectedDefect) { Owner = this };
+        if (picker.ShowDialog() == true && picker.SelectedDefect is not null)
+        {
+            _viewModel.SelectedDefect = picker.SelectedDefect;
+            await _viewModel.LoadExpensesAsync();
+        }
+    }
+
+    private async void EquipmentTextBox_OnPreviewMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        var picker = new EquipmentPickerWindow(_viewModel.Equipment, _viewModel.SelectedEquipment) { Owner = this };
+        if (picker.ShowDialog() == true && picker.SelectedEquipment is not null)
+        {
+            _viewModel.SelectedEquipment = picker.SelectedEquipment;
+            await _viewModel.LoadExpensesAsync();
+        }
+    }
+
+    private async void DriverTextBox_OnPreviewMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        var picker = new DriverPickerWindow(_viewModel.Drivers, _viewModel.SelectedDriver) { Owner = this };
+        if (picker.ShowDialog() == true && picker.SelectedDriver is not null)
+        {
+            _viewModel.SelectedDriver = picker.SelectedDriver;
+            await _viewModel.LoadExpensesAsync();
+        }
+    }
+
+    private async void OnEditRequested(ExpenseListItem expense)
+    {
+        var editor = new ExpenseEditWindow(
+            expense,
+            _expenseService,
+            _equipmentService,
+            _driverService,
+            _defectService)
         {
             Owner = this
         };
 
-        if (picker.ShowDialog() == true)
+        if (editor.ShowDialog() == true)
         {
-            _viewModel.SelectedEquipment = picker.SelectedEquipment;
-            await _viewModel.ReloadAsync();
+            await _viewModel.LoadExpensesAsync();
         }
     }
 
-    private async void SearchText_KeyDown(object sender, KeyEventArgs e)
+    protected override void OnClosed(EventArgs e)
     {
-        if (e.Key != Key.Enter)
-        {
-            return;
-        }
-
-        e.Handled = true;
-        await _viewModel.ReloadAsync();
+        _viewModel.EditRequested -= OnEditRequested;
+        base.OnClosed(e);
     }
 }

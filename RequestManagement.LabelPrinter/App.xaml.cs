@@ -75,11 +75,22 @@ public partial class App : Application
             options.Address = serverAddress)
             .AddInterceptor<AuthTokenInterceptor>();
 
+        services.AddGrpcClient<DriverService.DriverServiceClient>(options =>
+            options.Address = serverAddress)
+            .AddInterceptor<AuthTokenInterceptor>();
+
+        services.AddGrpcClient<DefectService.DefectServiceClient>(options =>
+            options.Address = serverAddress)
+            .AddInterceptor<AuthTokenInterceptor>();
+
         services.AddTransient<GrpcAuthService>();
         services.AddTransient<GrpcIncomingService>();
         services.AddTransient<GrpcWarehouseService>();
         services.AddTransient<GrpcEquipmentService>();
         services.AddTransient<GrpcExpenseService>();
+        services.AddTransient<GrpcDriverService>();
+        services.AddTransient<GrpcDefectService>();
+        services.AddTransient<ExpensePrintService>();
         services.AddTransient<ExpenseListViewModel>();
         services.AddTransient<LoginViewModel>();
         services.AddTransient<MainViewModel>();

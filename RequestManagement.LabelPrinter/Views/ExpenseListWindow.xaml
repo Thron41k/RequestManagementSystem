@@ -1,163 +1,194 @@
 <Window x:Class="RequestManagement.LabelPrinter.Views.ExpenseListWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
         Title="Расходы"
-        Width="1420" Height="820"
-        MinWidth="1120" MinHeight="650"
+        Width="1280" Height="850"
+        MinWidth="1200" MinHeight="800"
         WindowStartupLocation="CenterOwner"
-        Background="#FFF7F8FA">
-    <Grid Margin="18">
+        Background="White">
+    <Grid Margin="10">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="2,0,2,14">
-            <TextBlock Text="Расходы" FontSize="26" FontWeight="SemiBold"
-                       Foreground="#263238"/>
-            <TextBlock Text="Просмотр и удаление расходных документов"
-                       FontSize="13" Foreground="#65727D" Margin="0,4,0,0"/>
-        </StackPanel>
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
 
-        <Border Grid.Row="1" Background="White" BorderBrush="#D8DEE5"
-                BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="270"/>
-                    <ColumnDefinition Width="18"/>
-                    <ColumnDefinition Width="260"/>
-                    <ColumnDefinition Width="18"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0">
-                    <TextBlock Text="Период с" Foreground="#65727D" FontSize="11"/>
-                    <DatePicker SelectedDate="{Binding FromDate}" Width="132"
-                                Margin="0,3,0,0"/>
-                </StackPanel>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="по" Foreground="#65727D" FontSize="11"/>
-                    <DatePicker SelectedDate="{Binding ToDate}" Width="132"
-                                Margin="0,3,0,0"/>
+            <Grid Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="5,9,0,5">
+                    <Label FontSize="14" Content="Период: с"
+                           Margin="0,0,0,3" VerticalAlignment="Center"/>
+                    <DatePicker SelectedDate="{Binding FromDate}"
+                                SelectedDateChanged="FilterDate_SelectedDateChanged"
+                                FontSize="14"
+                                Style="{StaticResource MaterialDesignOutlinedDatePicker}"/>
+                    <Label FontSize="14" Content="по"
+                           Margin="3,0,5,3" VerticalAlignment="Center"/>
+                    <DatePicker SelectedDate="{Binding ToDate}"
+                                SelectedDateChanged="FilterDate_SelectedDateChanged"
+                                FontSize="14"
+                                Style="{StaticResource MaterialDesignOutlinedDatePicker}"/>
                 </StackPanel>
 
-                <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                    <TextBlock Text="Склад" Foreground="#65727D" FontSize="11"/>
-                    <DockPanel Margin="0,3,0,0">
-                        <Button Content="Выбрать" Click="SelectWarehouse_Click"
-                                Padding="10,5" Margin="0,0,5,0"/>
-                        <Button Content="×" Command="{Binding ClearWarehouseCommand}"
-                                Padding="9,5" ToolTip="Сбросить склад"/>
-                        <TextBlock Text="{Binding SelectedWarehouse.Name}"
-                                   VerticalAlignment="Center" Margin="8,0,0,0"
-                                   TextTrimming="CharacterEllipsis"/>
-                    </DockPanel>
-                </StackPanel>
+                <DockPanel Grid.Row="1" Width="336" Margin="10,10,0,5" LastChildFill="True">
+                    <Button DockPanel.Dock="Right" Content="×"
+                            Command="{Binding ClearSelectedWarehouseCommand}"
+                            Width="32" Margin="4,0,0,0" ToolTip="Сбросить склад"/>
+                    <TextBox Text="{Binding SelectedWarehouse.Name}"
+                             IsReadOnly="True" FontSize="14"
+                             PreviewMouseLeftButtonDown="WarehouseTextBox_OnPreviewMouseLeftButtonDown"
+                             materialDesign:HintAssist.Hint="Склад"
+                             materialDesign:HintAssist.HintPaddingBrush="White"
+                             materialDesign:HintAssist.FloatingScale="1"
+                             materialDesign:TextFieldAssist.HasClearButton="False"
+                             Style="{StaticResource MaterialDesignOutlinedTextBox}"/>
+                </DockPanel>
 
-                <StackPanel Grid.Column="4" VerticalAlignment="Center">
-                    <TextBlock Text="Техника" Foreground="#65727D" FontSize="11"/>
-                    <DockPanel Margin="0,3,0,0">
-                        <Button Content="Выбрать" Click="SelectEquipment_Click"
-                                Padding="10,5" Margin="0,0,5,0"/>
-                        <Button Content="×" Command="{Binding ClearEquipmentCommand}"
-                                Padding="9,5" ToolTip="Сбросить технику"/>
-                        <TextBlock Text="{Binding SelectedEquipment.Name}"
-                                   VerticalAlignment="Center" Margin="8,0,0,0"
-                                   TextTrimming="CharacterEllipsis"/>
-                    </DockPanel>
-                </StackPanel>
-
-                <StackPanel Grid.Column="6" VerticalAlignment="Center">
-                    <TextBlock Text="Поиск по номенклатуре, коду или артикулу"
-                               Foreground="#65727D" FontSize="11"/>
-                    <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                             Margin="0,3,0,0" MinHeight="32"
-                             VerticalContentAlignment="Center"
-                             KeyDown="SearchText_KeyDown"/>
-                </StackPanel>
-
-                <Button Grid.Column="7" Content="Обновить"
-                        Command="{Binding LoadCommand}"
-                        Padding="18,9" Margin="12,17,0,0"
-                        VerticalAlignment="Center" IsDefault="True"/>
+                <DockPanel Grid.Row="2" Width="336" Margin="10,10,0,5" LastChildFill="True">
+                    <Button DockPanel.Dock="Right" Content="×"
+                            Command="{Binding ClearSelectedDefectCommand}"
+                            Width="32" Margin="4,0,0,0" ToolTip="Сбросить дефект"/>
+                    <TextBox Text="{Binding SelectedDefect.Name}"
+                             IsReadOnly="True" FontSize="14"
+                             PreviewMouseLeftButtonDown="DefectTextBox_OnPreviewMouseLeftButtonDown"
+                             materialDesign:HintAssist.Hint="Дефект"
+                             materialDesign:HintAssist.HintPaddingBrush="White"
+                             materialDesign:HintAssist.FloatingScale="1"
+                             materialDesign:TextFieldAssist.HasClearButton="False"
+                             Style="{StaticResource MaterialDesignOutlinedTextBox}"/>
+                </DockPanel>
             </Grid>
-        </Border>
 
-        <DataGrid Grid.Row="2" ItemsSource="{Binding Expenses}"
-                  AutoGenerateColumns="False" CanUserAddRows="False"
-                  IsReadOnly="True" SelectionMode="Single"
-                  SelectionUnit="FullRow" HeadersVisibility="Column"
-                  Background="White" RowBackground="White"
-                  AlternatingRowBackground="#FFF5F7FA"
-                  BorderBrush="#D8DEE5" BorderThickness="1"
-                  GridLinesVisibility="Horizontal">
+            <Grid Grid.Column="1" Margin="10,0,15,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <DockPanel Grid.Row="0" Width="400" Margin="10,9,0,5" LastChildFill="True">
+                    <Button DockPanel.Dock="Right" Content="×"
+                            Command="{Binding ClearSearchTextCommand}"
+                            Width="32" Margin="4,0,0,0" ToolTip="Очистить поиск"/>
+                    <TextBox Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             FontSize="14"
+                             materialDesign:HintAssist.Hint="Номенклатура"
+                             materialDesign:HintAssist.HintPaddingBrush="White"
+                             materialDesign:HintAssist.FloatingScale="1"
+                             Style="{StaticResource MaterialDesignOutlinedTextBox}"/>
+                </DockPanel>
+
+                <DockPanel Grid.Row="1" Width="400" Margin="10,10,0,5" LastChildFill="True">
+                    <Button DockPanel.Dock="Right" Content="×"
+                            Command="{Binding ClearSelectedEquipmentCommand}"
+                            Width="32" Margin="4,0,0,0" ToolTip="Сбросить технику"/>
+                    <TextBox Text="{Binding SelectedEquipment.Name}"
+                             IsReadOnly="True" FontSize="14"
+                             PreviewMouseLeftButtonDown="EquipmentTextBox_OnPreviewMouseLeftButtonDown"
+                             materialDesign:HintAssist.Hint="Техника"
+                             materialDesign:HintAssist.HintPaddingBrush="White"
+                             materialDesign:HintAssist.FloatingScale="1"
+                             Style="{StaticResource MaterialDesignOutlinedTextBox}"/>
+                </DockPanel>
+
+                <DockPanel Grid.Row="2" Width="400" Margin="10,10,0,5" LastChildFill="True">
+                    <Button DockPanel.Dock="Right" Content="×"
+                            Command="{Binding ClearSelectedDriverCommand}"
+                            Width="32" Margin="4,0,0,0" ToolTip="Сбросить водителя"/>
+                    <TextBox Text="{Binding SelectedDriver.FullName}"
+                             IsReadOnly="True" FontSize="14"
+                             PreviewMouseLeftButtonDown="DriverTextBox_OnPreviewMouseLeftButtonDown"
+                             materialDesign:HintAssist.Hint="Водитель"
+                             materialDesign:HintAssist.HintPaddingBrush="White"
+                             materialDesign:HintAssist.FloatingScale="1"
+                             Style="{StaticResource MaterialDesignOutlinedTextBox}"/>
+                </DockPanel>
+            </Grid>
+
+            <Grid Grid.Column="2" Margin="5" VerticalAlignment="Center">
+                <Button Content="Напечатать выбранные"
+                        Command="{Binding PrintCommand}"
+                        Padding="18,9"/>
+            </Grid>
+        </Grid>
+
+        <DataGrid Grid.Row="1"
+                  ItemsSource="{Binding ExpensesViewSource.View}"
+                  SelectedItem="{Binding SelectedExpense, Mode=TwoWay}"
+                  AutoGenerateColumns="False"
+                  CanUserAddRows="False"
+                  Margin="10,10,10,5"
+                  SelectionMode="Single"
+                  SelectionUnit="FullRow"
+                  Name="ExpenseListDataGrid">
+            <DataGrid.Resources>
+                <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#0078d7"/>
+                <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="White"/>
+                <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#FFE5E5E5"/>
+            </DataGrid.Resources>
+            <DataGrid.ContextMenu>
+                <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                    <MenuItem Header="Редактировать" Command="{Binding DoubleClickCommand}"/>
+                    <MenuItem Header="Отметить все" Command="{Binding SelectAllCommand}"/>
+                    <MenuItem Header="Снять отметки со всех" Command="{Binding DeselectAllCommand}"/>
+                    <MenuItem Header="Инвертировать отметки" Command="{Binding InvertSelectedCommand}"/>
+                    <Separator/>
+                    <MenuItem Header="Удалить выбранный" Command="{Binding ExpenseDeleteCommand}"/>
+                    <MenuItem Header="{Binding MenuDeleteItemText}" Command="{Binding ExpenseDeleteRangeCommand}"/>
+                </ContextMenu>
+            </DataGrid.ContextMenu>
+            <DataGrid.InputBindings>
+                <MouseBinding MouseAction="LeftDoubleClick"
+                              Command="{Binding DoubleClickCommand}"/>
+            </DataGrid.InputBindings>
             <DataGrid.Columns>
-                <DataGridTemplateColumn Header="✓" Width="42">
+                <DataGridTemplateColumn Header="" SortMemberPath="IsSelected"
+                                        CanUserSort="True" Width="50">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay,
-                                UpdateSourceTrigger=PropertyChanged}"
-                                      HorizontalAlignment="Center"
-                                      VerticalAlignment="Center"/>
+                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                      Command="{Binding DataContext.ExpenseListCheckedUpdateCommand,
+                                          RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTextColumn Header="Дата" Binding="{Binding Date, StringFormat={}{0:dd.MM.yyyy}}"
-                                    Width="95"/>
-                <DataGridTextColumn Header="Документ" Binding="{Binding DocumentNumber}"
-                                    Width="160"/>
-                <DataGridTextColumn Header="Склад" Binding="{Binding WarehouseName}"
-                                    Width="170"/>
-                <DataGridTextColumn Header="Номенклатура" Binding="{Binding NomenclatureName}"
-                                    Width="2*"/>
-                <DataGridTextColumn Header="Код" Binding="{Binding NomenclatureCode}"
-                                    Width="100"/>
+                <DataGridTextColumn Header="Дата"
+                                    Binding="{Binding Date, StringFormat={}{0:dd.MM.yyyy}}"
+                                    IsReadOnly="True" Width="100"/>
+                <DataGridTextColumn Header="Наименование" Binding="{Binding NomenclatureName}"
+                                    IsReadOnly="True" Width="*"/>
                 <DataGridTextColumn Header="Артикул" Binding="{Binding NomenclatureArticle}"
-                                    Width="135"/>
-                <DataGridTextColumn Header="Ед." Binding="{Binding UnitOfMeasure}" Width="65"/>
-                <DataGridTextColumn Header="Кол-во" Binding="{Binding Quantity, StringFormat={}{0:N3}}"
-                                    Width="90"/>
+                                    IsReadOnly="True" Width="250"/>
+                <DataGridTextColumn Header="Ед.изм." Binding="{Binding UnitOfMeasure}"
+                                    IsReadOnly="True" Width="95"/>
+                <DataGridTextColumn Header="Кол-во" Binding="{Binding Quantity}"
+                                    IsReadOnly="True" Width="76"/>
                 <DataGridTextColumn Header="Техника" Binding="{Binding EquipmentName}"
-                                    Width="1.5*"/>
-                <DataGridTextColumn Header="Гос. номер" Binding="{Binding EquipmentStateNumber}"
-                                    Width="105"/>
+                                    IsReadOnly="True" Width="*"/>
+                <DataGridTextColumn Header="г.н." Binding="{Binding EquipmentStateNumber}"
+                                    IsReadOnly="True" Width="100"/>
                 <DataGridTextColumn Header="Водитель" Binding="{Binding DriverName}"
-                                    Width="150"/>
+                                    IsReadOnly="True" Width="150"/>
                 <DataGridTextColumn Header="Дефект" Binding="{Binding DefectName}"
-                                    Width="150"/>
-                <DataGridTemplateColumn Header="" Width="76">
-                    <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate>
-                            <Button Content="Удалить"
-                                    Padding="8,3"
-                                    Command="{Binding DataContext.DeleteExpenseCommand,
-                                        RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                    CommandParameter="{Binding}"/>
-                        </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
+                                    IsReadOnly="True" Width="180"/>
             </DataGrid.Columns>
         </DataGrid>
 
-        <DockPanel Grid.Row="3" Margin="0,12,0,0" LastChildFill="True">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Content="Отметить все" Command="{Binding SelectAllCommand}"
-                        Padding="12,7" Margin="0,0,8,0"/>
-                <Button Content="Снять отметки" Command="{Binding DeselectAllCommand}"
-                        Padding="12,7" Margin="0,0,8,0"/>
-                <Button Content="Удалить выбранные" Command="{Binding DeleteSelectedCommand}"
-                        IsEnabled="{Binding HasSelectedExpenses}"
-                        Padding="14,7"/>
-            </StackPanel>
-            <StackPanel>
-                <TextBlock Text="{Binding StatusText}" Foreground="#46545F"/>
-                <TextBlock Text="{Binding SelectionSummary}" Foreground="#7A858E"
-                           FontSize="11" Margin="0,3,0,0"/>
-            </StackPanel>
-        </DockPanel>
+        <TextBlock Grid.Row="2" Text="{Binding StatusText}"
+                   Foreground="Gray" Margin="10,2,0,4"
+                   TextWrapping="Wrap"/>
     </Grid>
 </Window>

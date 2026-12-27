@@ -11,21 +11,21 @@ public sealed partial class ExpenseListItem : ObservableObject
     public string Code { get; init; } = string.Empty;
     public Guid? ClientIssueId { get; init; }
     public DateTime Date { get; init; }
-    public string DocumentNumber =>
-        !string.IsNullOrWhiteSpace(Code)
-            ? Code
-            : ClientIssueId.HasValue
-                ? "Ожидает номер 1С"
-                : "Без номера";
+    public int StockId { get; init; }
+    public int EquipmentId { get; init; }
+    public int DriverId { get; init; }
+    public int DefectId { get; init; }
+    public int Term { get; init; }
 
-    public string WarehouseName { get; init; } = string.Empty;
     public string NomenclatureName { get; init; } = string.Empty;
     public string NomenclatureCode { get; init; } = string.Empty;
     public string NomenclatureArticle { get; init; } = string.Empty;
     public string UnitOfMeasure { get; init; } = string.Empty;
     public decimal Quantity { get; init; }
+    public decimal AvailableQuantity { get; init; }
     public string EquipmentName { get; init; } = string.Empty;
     public string EquipmentStateNumber { get; init; } = string.Empty;
     public string DriverName { get; init; } = string.Empty;
+    public string DriverFullName { get; init; } = string.Empty;
     public string DefectName { get; init; } = string.Empty;
 }

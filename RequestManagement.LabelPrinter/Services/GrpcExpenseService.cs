@@ -1,6 +1,7 @@
 using System.Globalization;
 using RequestManagement.LabelPrinter.Models;
 using RequestManagement.Server.Controllers;
+using GrpcExpense = RequestManagement.Server.Controllers.Expense;
 
 namespace RequestManagement.LabelPrinter.Services;
 
@@ -10,6 +11,8 @@ public sealed class GrpcExpenseService(ExpenseService.ExpenseServiceClient clien
         string filter,
         int warehouseId,
         int equipmentId,
+        int driverId,
+        int defectId,
         DateTime fromDate,
         DateTime toDate,
         CancellationToken cancellationToken = default)
@@ -20,12 +23,42 @@ public sealed class GrpcExpenseService(ExpenseService.ExpenseServiceClient clien
                 Filter = filter?.Trim() ?? string.Empty,
                 WarehouseId = warehouseId,
                 EquipmentId = equipmentId,
+                DriverId = driverId,
+                DefectId = defectId,
                 FromDate = fromDate.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
                 ToDate = toDate.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)
             },
             cancellationToken: cancellationToken);
 
         return response.Expenses.Select(Map).ToList();
+    }
+
+    public async Task<bool> UpdateAsync(
+        int id,
+        int stockId,
+        decimal quantity,
+        int equipmentId,
+        int driverId,
+        int defectId,
+        DateTime date,
+        int term,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await client.UpdateExpenseAsync(
+            new UpdateExpenseRequest
+            {
+                Id = id,
+                StockId = stockId,
+                Quantity = (double)quantity,
+                EquipmentId = equipmentId,
+                DriverId = driverId,
+                DefectId = defectId,
+                Date = date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
+                Term = term
+            },
+            cancellationToken: cancellationToken);
+
+        return response.Success;
     }
 
     public async Task<bool> DeleteAsync(
@@ -47,7 +80,7 @@ public sealed class GrpcExpenseService(ExpenseService.ExpenseServiceClient clien
         return response.Success;
     }
 
-    private static ExpenseListItem Map(Expense source)
+    private static ExpenseListItem Map(GrpcExpense source)
     {
         var stock = source.Stock;
         var nomenclature = stock.Nomenclature;
@@ -65,15 +98,21 @@ public sealed class GrpcExpenseService(ExpenseService.ExpenseServiceClient clien
                 out var date)
                     ? date
                     : DateTime.MinValue,
-            WarehouseName = stock.Warehouse?.Name ?? string.Empty,
+            StockId = stock.Id,
+            EquipmentId = source.Equipment.Id,
+            DriverId = source.Driver.Id,
+            DefectId = source.Defect.Id,
+            Term = source.Term,
             NomenclatureName = nomenclature?.Name ?? string.Empty,
             NomenclatureCode = nomenclature?.Code ?? string.Empty,
             NomenclatureArticle = nomenclature?.Article ?? string.Empty,
             UnitOfMeasure = nomenclature?.UnitOfMeasure ?? string.Empty,
             Quantity = (decimal)source.Quantity,
+            AvailableQuantity = (decimal)(stock.InitialQuantity + stock.ReceivedQuantity - stock.ConsumedQuantity) + (decimal)source.Quantity,
             EquipmentName = source.Equipment?.Name ?? string.Empty,
             EquipmentStateNumber = source.Equipment?.LicensePlate ?? string.Empty,
             DriverName = source.Driver?.ShortName ?? source.Driver?.FullName ?? string.Empty,
+            DriverFullName = source.Driver?.FullName ?? string.Empty,
             DefectName = source.Defect?.Name ?? string.Empty
         };
     }

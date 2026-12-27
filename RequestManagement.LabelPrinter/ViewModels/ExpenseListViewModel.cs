@@ -1,65 +1,117 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Windows;
+using System.Windows.Data;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Grpc.Core;
 using RequestManagement.Common.Models;
+using RequestManagement.Common.Utilities;
 using RequestManagement.LabelPrinter.Models;
 using RequestManagement.LabelPrinter.Services;
 
 namespace RequestManagement.LabelPrinter.ViewModels;
 
-public partial class ExpenseListViewModel(
-    GrpcExpenseService expenseService,
-    GrpcWarehouseService warehouseService,
-    GrpcEquipmentService equipmentService) : ObservableObject
+public partial class ExpenseListViewModel : ObservableObject
 {
+    private readonly GrpcExpenseService _expenseService;
+    private readonly GrpcWarehouseService _warehouseService;
+    private readonly GrpcEquipmentService _equipmentService;
+    private readonly GrpcDriverService _driverService;
+    private readonly GrpcDefectService _defectService;
+    private readonly ExpensePrintService _printService;
+    private readonly DispatcherTimer _filterTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
     private bool _isInitialized;
+    private bool _isLoading;
 
+    [ObservableProperty] private string _menuDeleteItemText = "Удалить отмеченные";
+    [ObservableProperty] private ExpenseListItem? _selectedExpense;
     [ObservableProperty] private ObservableCollection<ExpenseListItem> _expenses = [];
-    [ObservableProperty] private Warehouse? _selectedWarehouse;
-    [ObservableProperty] private Equipment? _selectedEquipment;
-    [ObservableProperty] private DateTime _fromDate = DateTime.Today.AddDays(-14);
-    [ObservableProperty] private DateTime _toDate = DateTime.Today;
+    [ObservableProperty] private Warehouse _selectedWarehouse = new();
+    [ObservableProperty] private Defect _selectedDefect = new();
+    [ObservableProperty] private Equipment _selectedEquipment = new();
+    [ObservableProperty] private Driver _selectedDriver = new();
     [ObservableProperty] private string _searchText = string.Empty;
-    [ObservableProperty] private string _statusText = "Загрузка...";
+    [ObservableProperty] private DateTime _fromDate;
+    [ObservableProperty] private DateTime _toDate;
+    [ObservableProperty] private CollectionViewSource _expensesViewSource = new();
     [ObservableProperty] private bool _isBusy;
+    [ObservableProperty] private string _statusText = "Выберите склад.";
+
+    public event Action<ExpenseListItem>? EditRequested;
 
     public IReadOnlyList<Warehouse> Warehouses { get; private set; } = [];
     public IReadOnlyList<Equipment> Equipment { get; private set; } = [];
+    public IReadOnlyList<Driver> Drivers { get; private set; } = [];
+    public IReadOnlyList<Defect> Defects { get; private set; } = [];
 
-    public bool HasSelectedExpenses => Expenses.Any(item => item.IsSelected);
+    public ExpenseListViewModel(
+        GrpcExpenseService expenseService,
+        GrpcWarehouseService warehouseService,
+        GrpcEquipmentService equipmentService,
+        GrpcDriverService driverService,
+        GrpcDefectService defectService,
+        ExpensePrintService printService)
+    {
+        _expenseService = expenseService;
+        _warehouseService = warehouseService;
+        _equipmentService = equipmentService;
+        _driverService = driverService;
+        _defectService = defectService;
+        _printService = printService;
 
-    public string SelectionSummary =>
-        $"Выбрано: {Expenses.Count(item => item.IsSelected)} из {Expenses.Count}";
+        var range = DateRangeHelper.GetCurrentHalfMonthRange();
+        _fromDate = range.FromDate;
+        _toDate = range.ToDate;
+
+        _filterTimer.Tick += async (_, _) =>
+        {
+            _filterTimer.Stop();
+            if (_isInitialized)
+            {
+                await LoadExpensesAsync();
+            }
+        };
+    }
+
+    partial void OnSearchTextChanged(string value)
+    {
+        if (!_isInitialized) return;
+        _filterTimer.Stop();
+        _filterTimer.Start();
+    }
 
     public async Task InitializeAsync()
     {
-        if (_isInitialized)
-        {
-            return;
-        }
+        if (_isInitialized) return;
 
         IsBusy = true;
         StatusText = "Загрузка справочников...";
         try
         {
-            var warehousesTask = warehouseService.GetAllAsync();
-            var equipmentTask = equipmentService.GetAllAsync();
-            await Task.WhenAll(warehousesTask, equipmentTask);
+            var warehousesTask = _warehouseService.GetAllAsync();
+            var equipmentTask = _equipmentService.GetAllAsync();
+            var driversTask = _driverService.GetAllAsync();
+            var defectsTask = _defectService.GetAllAsync();
+
+            await Task.WhenAll(warehousesTask, equipmentTask, driversTask, defectsTask);
 
             Warehouses = warehousesTask.Result;
             Equipment = equipmentTask.Result;
+            Drivers = driversTask.Result;
+            Defects = defectsTask.Result;
+
             OnPropertyChanged(nameof(Warehouses));
             OnPropertyChanged(nameof(Equipment));
-            _isInitialized = true;
+            OnPropertyChanged(nameof(Drivers));
+            OnPropertyChanged(nameof(Defects));
 
-            await LoadExpensesCoreAsync();
+            _isInitialized = true;
+            await LoadExpensesAsync();
         }
         catch (Exception exception)
         {
-            SetErrorStatus(exception);
+            HandleException(exception);
         }
         finally
         {
@@ -67,124 +119,147 @@ public partial class ExpenseListViewModel(
         }
     }
 
-    public Task ReloadAsync() => LoadAsync();
+    public Task Load() => LoadExpensesAsync();
 
-    [RelayCommand]
-    private async Task LoadAsync()
+    public async Task LoadExpensesAsync()
     {
-        if (IsBusy)
+        if (!_isInitialized || _isLoading) return;
+
+        if (!ValidateDates()) return;
+
+        if (SelectedWarehouse.Id == 0)
         {
+            Expenses = [];
+            ExpensesViewSource = new CollectionViewSource { Source = Expenses };
+            StatusText = "Выберите склад.";
+            ExpenseListCheckedUpdate();
             return;
         }
 
-        if (FromDate.Date > ToDate.Date)
-        {
-            StatusText = "Дата начала периода не может быть позже даты окончания.";
-            return;
-        }
-
+        _isLoading = true;
         IsBusy = true;
         StatusText = "Загрузка расходов...";
+        var sorts = ExpensesViewSource.View?.SortDescriptions.ToArray() ?? [];
+
         try
         {
-            await LoadExpensesCoreAsync();
+            var items = await _expenseService.GetAllAsync(
+                SearchText,
+                SelectedWarehouse.Id,
+                SelectedEquipment.Id,
+                SelectedDriver.Id,
+                SelectedDefect.Id,
+                FromDate,
+                ToDate);
+
+            Expenses = new ObservableCollection<ExpenseListItem>(items);
+            ExpensesViewSource = new CollectionViewSource { Source = Expenses };
+            foreach (var sort in sorts)
+            {
+                ExpensesViewSource.View?.SortDescriptions.Add(sort);
+            }
+
+            ExpenseListCheckedUpdate();
+            StatusText = $"Загружено расходов: {Expenses.Count}.";
         }
         catch (Exception exception)
         {
-            SetErrorStatus(exception);
+            HandleException(exception);
         }
         finally
         {
+            _isLoading = false;
             IsBusy = false;
         }
     }
 
-    private async Task LoadExpensesCoreAsync()
+    [RelayCommand]
+    private void DoubleClick()
     {
-        var items = await expenseService.GetAllAsync(
-            SearchText,
-            SelectedWarehouse?.Id ?? 0,
-            SelectedEquipment?.Id ?? 0,
-            FromDate,
-            ToDate);
-
-        foreach (var item in items)
+        if (SelectedExpense is not null)
         {
-            item.PropertyChanged += OnExpensePropertyChanged;
+            EditRequested?.Invoke(SelectedExpense);
         }
-
-        Expenses = new ObservableCollection<ExpenseListItem>(
-            items.OrderByDescending(item => item.Date).ThenBy(item => item.NomenclatureName));
-
-        OnSelectionChanged();
-        StatusText = $"Загружено расходов: {Expenses.Count}.";
     }
 
     [RelayCommand]
-    private async Task DeleteSelectedAsync()
+    private void ExpenseListCheckedUpdate()
     {
-        var selected = Expenses.Where(item => item.IsSelected).ToArray();
-        if (selected.Length == 0 || IsBusy)
-        {
-            return;
-        }
-
-        var answer = MessageBox.Show(
-            $"Удалить выбранные строки расходов ({selected.Length})?\n\n" +
-            "Для выдач WarehouseScan будут также удалены связанные строки перемещения.",
-            "Удаление расходов",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-
-        if (answer != MessageBoxResult.Yes)
-        {
-            return;
-        }
-
-        await DeleteAsync(selected.Select(item => item.Id), selected.Length);
+        MenuDeleteItemText = $"Удалить отмеченные({Expenses.Count(item => item.IsSelected)})";
     }
 
     [RelayCommand]
-    private async Task DeleteExpenseAsync(ExpenseListItem? expense)
+    private void Print()
     {
-        if (expense is null || IsBusy)
+        var selected = Expenses.Where(item => item.IsSelected).ToList();
+        if (selected.Count == 0)
         {
+            MessageBox.Show("Отметьте расходы, которые необходимо напечатать.",
+                "Печать расходов", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
-        var answer = MessageBox.Show(
-            $"Удалить расход «{expense.NomenclatureName}» от {expense.Date:dd.MM.yyyy}?\n\n" +
-            "Для выдач WarehouseScan будут также удалены связанные строки перемещения.",
-            "Удаление расхода",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-
-        if (answer != MessageBoxResult.Yes)
+        try
         {
-            return;
+            _printService.Print(selected);
         }
-
-        await DeleteAsync([expense.Id], 1);
+        catch (Exception exception)
+        {
+            MessageBox.Show($"Не удалось напечатать расходы.\n{exception.Message}",
+                "Печать расходов", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
-    private async Task DeleteAsync(IEnumerable<int> ids, int count)
+    [RelayCommand]
+    private async Task ExpenseDeleteAsync()
     {
+        if (SelectedExpense is null) return;
+
+        var answer = MessageBox.Show(
+            $"Удалить расход «{SelectedExpense.NomenclatureName}» от {SelectedExpense.Date:dd.MM.yyyy}?",
+            "Удаление расхода", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+
+        if (answer == MessageBoxResult.Yes)
+        {
+            await DeleteAsync([SelectedExpense.Id]);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ExpenseDeleteRangeAsync()
+    {
+        var ids = Expenses.Where(item => item.IsSelected).Select(item => item.Id).ToArray();
+        if (ids.Length == 0) return;
+
+        var answer = MessageBox.Show(
+            $"Удалить отмеченные расходы ({ids.Length})?",
+            "Удаление расходов", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+
+        if (answer == MessageBoxResult.Yes)
+        {
+            await DeleteAsync(ids);
+        }
+    }
+
+    private async Task DeleteAsync(IEnumerable<int> ids)
+    {
+        if (IsBusy) return;
+
         IsBusy = true;
         try
         {
-            var success = await expenseService.DeleteAsync(ids);
+            var success = await _expenseService.DeleteAsync(ids);
             if (!success)
             {
                 StatusText = "Сервер не подтвердил удаление расходов.";
                 return;
             }
 
-            await LoadExpensesCoreAsync();
-            StatusText = $"Удалено строк расходов: {count}.";
+            await LoadExpensesAsync();
         }
         catch (Exception exception)
         {
-            SetErrorStatus(exception);
+            HandleException(exception);
         }
         finally
         {
@@ -195,46 +270,89 @@ public partial class ExpenseListViewModel(
     [RelayCommand]
     private void SelectAll()
     {
-        foreach (var item in Expenses)
-        {
-            item.IsSelected = true;
-        }
-
-        OnSelectionChanged();
+        foreach (var item in Expenses) item.IsSelected = true;
+        ExpensesViewSource.View?.Refresh();
+        ExpenseListCheckedUpdate();
     }
 
     [RelayCommand]
     private void DeselectAll()
     {
-        foreach (var item in Expenses)
-        {
-            item.IsSelected = false;
-        }
-
-        OnSelectionChanged();
+        foreach (var item in Expenses) item.IsSelected = false;
+        ExpensesViewSource.View?.Refresh();
+        ExpenseListCheckedUpdate();
     }
 
     [RelayCommand]
-    private void ClearWarehouse() => SelectedWarehouse = null;
+    private void InvertSelected()
+    {
+        foreach (var item in Expenses) item.IsSelected = !item.IsSelected;
+        ExpensesViewSource.View?.Refresh();
+        ExpenseListCheckedUpdate();
+    }
 
     [RelayCommand]
-    private void ClearEquipment() => SelectedEquipment = null;
-
-    private void OnExpensePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private async Task ClearSelectedWarehouse()
     {
-        if (e.PropertyName == nameof(ExpenseListItem.IsSelected))
+        SelectedWarehouse = new Warehouse();
+        await LoadExpensesAsync();
+    }
+
+    [RelayCommand]
+    private async Task ClearSelectedDefect()
+    {
+        SelectedDefect = new Defect();
+        await LoadExpensesAsync();
+    }
+
+    [RelayCommand]
+    private async Task ClearSelectedEquipment()
+    {
+        SelectedEquipment = new Equipment();
+        await LoadExpensesAsync();
+    }
+
+    [RelayCommand]
+    private async Task ClearSelectedDriver()
+    {
+        SelectedDriver = new Driver();
+        await LoadExpensesAsync();
+    }
+
+    [RelayCommand]
+    private void ClearSearchText() => SearchText = string.Empty;
+
+    private bool ValidateDates()
+    {
+        if (FromDate == DateTime.MinValue || ToDate == DateTime.MinValue ||
+            FromDate == DateTime.MaxValue || ToDate == DateTime.MaxValue)
         {
-            OnSelectionChanged();
+            StatusText = "Пожалуйста, выберите корректные даты.";
+            return false;
         }
+
+        if (FromDate.Date > ToDate.Date)
+        {
+            StatusText = "Дата начала не может быть позже даты окончания.";
+            return false;
+        }
+
+        if (FromDate.Year < 2000 || ToDate.Year < 2000)
+        {
+            StatusText = "Даты не могут быть раньше 2000 года.";
+            return false;
+        }
+
+        if ((ToDate.Date - FromDate.Date).TotalDays > 365)
+        {
+            StatusText = "Диапазон дат не должен превышать одного года.";
+            return false;
+        }
+
+        return true;
     }
 
-    private void OnSelectionChanged()
-    {
-        OnPropertyChanged(nameof(HasSelectedExpenses));
-        OnPropertyChanged(nameof(SelectionSummary));
-    }
-
-    private void SetErrorStatus(Exception exception)
+    private void HandleException(Exception exception)
     {
         StatusText = exception is RpcException { StatusCode: StatusCode.Unauthenticated }
             ? "Сессия завершена. Закройте окно и выполните вход повторно."
