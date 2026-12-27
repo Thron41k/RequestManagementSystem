@@ -10,11 +10,16 @@ $fullArchiveName = "OneCOverlayClient-win-x64-full.zip"
 $deltaArchiveName = "OneCOverlayClient-win-x64-delta.zip"
 $manifestName = "OneCOverlayClient-update-manifest.json"
 
-if ($TagName -notmatch "^onec-overlay-v(?<version>\d+\.\d+\.\d+)$") {
+$tagMatch = [regex]::Match(
+    $TagName,
+    "^onec-overlay-v(?<version>\d+\.\d+\.\d+)$",
+    [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+
+if (-not $tagMatch.Success) {
     throw "Недопустимый тег релиза OneCOverlayClient: $TagName"
 }
 
-$versionString = $Matches.version
+$versionString = $tagMatch.Groups["version"].Value
 $version = [Version]$versionString
 $repository = $env:GITHUB_REPOSITORY
 if ([string]::IsNullOrWhiteSpace($repository)) {
