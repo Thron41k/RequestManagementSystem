@@ -155,7 +155,7 @@ public sealed class WarehouseScanIssueUploadService(
                 throw new InvalidOperationException("Выбранный водитель не найден на сервере. Синхронизируйте справочники.");
             }
 
-            const int defaultDefectId = 1;
+            const int defaultDefectId = 36; // Перемещение.
             const int defaultApplicationId = 1;
 
             if (!await _dbContext.Defects.AnyAsync(
