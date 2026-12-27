@@ -26,6 +26,7 @@ public static class IncomingConverter
                 Quantity = (double)inc.Quantity,
                 Date = inc.Date.ToString("dd.MM.yyyy"),
                 Code = inc.Code,
+                ClientIssueId = inc.ClientIssueId?.ToString() ?? string.Empty,
                 DocType = inc.DocType,
                 ApplicationId = inc.ApplicationId,
                 InWarehouseId = inc.InWarehouseId ?? 0

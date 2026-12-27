@@ -68,6 +68,7 @@ message Expense {
   string date = 7;
   string code = 8;
   int32 term = 9;
+  string client_issue_id = 10;
 }
 
 message ExpenseDefectGroup {

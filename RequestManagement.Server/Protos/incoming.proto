@@ -109,6 +109,7 @@ message Incoming {
   string doc_type = 6;
   int32 application_id = 7;
   int32 in_warehouse_id = 8;
+  string client_issue_id = 9;
 }
 
 message IncomingWarehouse {

@@ -36,6 +36,7 @@ internal class GrpcExpenseService(IGrpcClientFactory clientFactory, AuthTokenSto
         {
             Id = expense.Id,
             Code = expense.Code,
+            ClientIssueId = Guid.TryParse(expense.ClientIssueId, out var issueId) ? issueId : null,
             StockId = expense.Stock.Id,
             Stock = new Stock
             {

@@ -252,7 +252,9 @@ public sealed class WarehouseScanTransferDeletionService(
         // Older WarehouseScan uploads stored ClientIssueId only on the first
         // expense row. Recover the remaining split rows when the transfer
         // identity is unambiguous and associate them before deleting.
-        var legacySplitExpenses = await _dbContext.Expenses
+        var legacySplitExpenses = string.IsNullOrWhiteSpace(incoming.Code)
+            ? new List<Expense>()
+            : await _dbContext.Expenses
             .Include(expense => expense.Stock)
             .Where(expense =>
                 expense.ClientIssueId == null &&
