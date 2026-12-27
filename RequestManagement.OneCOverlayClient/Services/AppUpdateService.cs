@@ -127,6 +127,7 @@ public sealed class AppUpdateService(HttpClient httpClient)
                 release => release.Version == update.CurrentVersion);
 
             UpdateManifest? currentManifest = null;
+            var currentInstallationIsValid = false;
             if (currentRelease is not null)
             {
                 try
@@ -135,13 +136,10 @@ public sealed class AppUpdateService(HttpClient httpClient)
                         currentRelease,
                         cancellationToken);
 
-                    if (!await IsInstalledVersionValidAsync(
-                            currentManifest,
-                            AppContext.BaseDirectory,
-                            cancellationToken))
-                    {
-                        currentManifest = null;
-                    }
+                    currentInstallationIsValid = await IsInstalledVersionValidAsync(
+                        currentManifest,
+                        AppContext.BaseDirectory,
+                        cancellationToken);
                 }
                 catch (Exception exception) when (
                     exception is HttpRequestException or JsonException or InvalidDataException or IOException)
@@ -151,7 +149,7 @@ public sealed class AppUpdateService(HttpClient httpClient)
             }
 
             var latestRelease = releases[^1];
-            var latestManifest = currentManifest is not null
+            var latestManifest = currentInstallationIsValid
                 ? await TryDownloadDeltaChainAsync(
                     releases,
                     currentRelease!,
