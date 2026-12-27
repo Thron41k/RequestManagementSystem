@@ -1,6 +1,6 @@
-using RequestManagement.Common.Models;
 using RequestManagement.Server.Controllers;
 using CommonEquipment = RequestManagement.Common.Models.Equipment;
+using CommonEquipmentGroup = RequestManagement.Common.Models.EquipmentGroup;
 
 namespace RequestManagement.LabelPrinter.Services;
 
@@ -24,7 +24,7 @@ public sealed class GrpcEquipmentService(EquipmentService.EquipmentServiceClient
             EquipmentGroupId = item.EquipmentGroup?.Id,
             EquipmentGroup = item.EquipmentGroup is null
                 ? null
-                : new EquipmentGroup
+                : new CommonEquipmentGroup
                 {
                     Id = item.EquipmentGroup.Id,
                     Name = item.EquipmentGroup.Name
