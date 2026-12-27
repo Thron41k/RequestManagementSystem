@@ -50,6 +50,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\RequestManagement.Common\RequestManagement.Common.csproj" />
+    <ProjectReference Include="..\RequestManagement.Server\RequestManagement.Server.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Compile Update="Views\DriverView.xaml.cs">
