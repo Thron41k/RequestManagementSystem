@@ -19,6 +19,19 @@ public static class ServiceConfigurator
         var services = new ServiceCollection();
         services.AddMessageHandlers();
 
+        services.AddSingleton(_ =>
+        {
+            var httpClient = new HttpClient
+            {
+                Timeout = TimeSpan.FromMinutes(10)
+            };
+            httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(
+                "RequestManagement.OneCOverlayClient-Updater");
+            return httpClient;
+        });
+        services.AddSingleton<AppUpdateService>();
+        services.AddSingleton<UpdateInstaller>();
+
         services.AddSingleton<ServerSettingsStore>();
         services.AddSingleton<SavedCredentialsStore>();
         services.AddSingleton<AuthTokenStore>();
