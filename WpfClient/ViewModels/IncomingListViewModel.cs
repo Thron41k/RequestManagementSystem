@@ -110,7 +110,8 @@ public partial class IncomingListViewModel : ObservableObject
             MessagesEnum.ShowPrintReportDialog,
             typeof(IncomingListViewModel),
             false,
-            _incomings.Where(x => selectedDoc.Any(y => y.Code == x.Code) && x.DocType == "Перемещение").ToList(), FromDate, ToDate));
+            _incomings.Where(x => selectedDoc.Any(y => SameDocument(y, x)) &&
+                (x.DocType == "Перемещение" || x.DocType == "Перемещение WarehouseScan")).ToList(), FromDate, ToDate));
     }
 
     [RelayCommand]
@@ -135,10 +136,10 @@ public partial class IncomingListViewModel : ObservableObject
     [RelayCommand]
     private async Task IncomingsDeleteAsync()
     {
-        var selected = IncomingsDocs.Where(x => x.IsSelected).Select(x => x.Code).ToList();
+        var selected = IncomingsDocs.Where(x => x.IsSelected).ToList();
         if (selected.Any())
         {
-            var result = await _incomingService.DeleteIncomingsAsync(_incomings.Where(x => selected.Contains(x.Code)).Select(x => x.Id).ToList());
+            var result = await _incomingService.DeleteIncomingsAsync(_incomings.Where(x => selected.Any(y => SameDocument(y, x))).Select(x => x.Id).ToList());
             if (result)
             {
                 await LoadIncomingsAsync();
@@ -151,7 +152,7 @@ public partial class IncomingListViewModel : ObservableObject
     {
         if (SelectedIncomingDoc != null)
         {
-            var newList = _incomings.Where(x => x.Code == SelectedIncomingDoc.Code)
+            var newList = _incomings.Where(x => SameDocument(SelectedIncomingDoc, x))
                 .Select(x => x.Clone())
                 .ToList();
             await _messageBus.Publish(new ShowResultMessage(MessagesEnum.ShowLabelCountSelector,
@@ -177,7 +178,7 @@ public partial class IncomingListViewModel : ObservableObject
         }
         var currentSortDescriptions = (IncomingsDocsViewSource.View?.SortDescriptions!).ToList() ?? [];
         _incomings = await _incomingService.GetAllIncomingsAsync(SearchText, SelectedWarehouse.Id, FromDate.ToString(CultureInfo.CurrentCulture), ToDate.ToString(CultureInfo.CurrentCulture));
-        IncomingsDocs = new ObservableCollection<Incoming>(_incomings.DistinctBy(x => x.Code));
+        IncomingsDocs = new ObservableCollection<Incoming>(_incomings.DistinctBy(DocumentKey));
         IncomingsDocsViewSource.Source = IncomingsDocs;
         if (_lastSelectionIndex != -1) SelectionIndex = _lastSelectionIndex;
         if (currentSortDescriptions.Any())
@@ -244,9 +245,20 @@ public partial class IncomingListViewModel : ObservableObject
 
     partial void OnSelectedIncomingDocChanged(Incoming? value)
     {
-        _incomingsItems = new ObservableCollection<Incoming>(_incomings.Where(x => x.Code == value?.Code));
+        _incomingsItems = new ObservableCollection<Incoming>(_incomings.Where(x => value != null && SameDocument(value, x)));
         IncomingsItemsViewSource.Source = _incomingsItems;
     }
+    // Empty document numbers must never group unrelated WarehouseScan issues.
+    private static string DocumentKey(Incoming incoming) =>
+        !string.IsNullOrWhiteSpace(incoming.Code)
+            ? $"code:{incoming.Code}"
+            : incoming.ClientIssueId is Guid issueId
+                ? $"issue:{issueId}"
+                : $"incoming:{incoming.Id}";
+
+    private static bool SameDocument(Incoming left, Incoming right) =>
+        DocumentKey(left) == DocumentKey(right);
+
     private bool ValidateDates()
     {
         // Проверка на нулевые или экстремальные значения
