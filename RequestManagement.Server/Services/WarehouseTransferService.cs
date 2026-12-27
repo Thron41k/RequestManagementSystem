@@ -119,16 +119,41 @@ public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
 
             // Prefer the stable WarehouseScan link. Legacy transfers are linked
             // by the old document number and source warehouse when available.
-            var incomings = await _dbContext.Incomings
-                .Where(incoming =>
-                    (incoming.ClientIssueId.HasValue &&
-                     issueIds.Contains(incoming.ClientIssueId.Value)) ||
-                    (originalCodes.Contains(incoming.Code) &&
-                     (!incoming.InWarehouseId.HasValue ||
-                      incoming.InWarehouseId.Value == warehouseId) &&
-                     (incoming.DocType == LegacyTransferDocumentType ||
-                      incoming.DocType == WarehouseScanTransferDocumentType)))
-                .ToListAsync(cancellationToken);
+            var linkedIncomings = issueIds.Length == 0
+                ? []
+                : await _dbContext.Incomings
+                    .Where(incoming =>
+                        incoming.ClientIssueId.HasValue &&
+                        issueIds.Contains(incoming.ClientIssueId.Value))
+                    .ToListAsync(cancellationToken);
+
+            var legacyIncomingCandidates = originalCodes.Length == 0
+                ? []
+                : await _dbContext.Incomings
+                    .Where(incoming =>
+                        originalCodes.Contains(incoming.Code) &&
+                        (!incoming.InWarehouseId.HasValue ||
+                         incoming.InWarehouseId.Value == warehouseId) &&
+                        (incoming.DocType == LegacyTransferDocumentType ||
+                         incoming.DocType == WarehouseScanTransferDocumentType))
+                    .ToListAsync(cancellationToken);
+
+            // Legacy rows may not carry ClientIssueId. Match their paired
+            // incoming by document number, exact transaction date and source
+            // warehouse instead of updating every incoming with a reused code.
+            var legacyIncomings = legacyIncomingCandidates
+                .Where(incoming => expenses.Any(expense =>
+                    string.Equals(
+                        expense.Code?.Trim(),
+                        incoming.Code?.Trim(),
+                        StringComparison.OrdinalIgnoreCase) &&
+                    expense.Date == incoming.Date))
+                .ToArray();
+
+            var incomings = linkedIncomings
+                .Concat(legacyIncomings)
+                .DistinctBy(incoming => incoming.Id)
+                .ToList();
 
             var linkedIssueIds = incomings
                 .Where(incoming => incoming.ClientIssueId.HasValue)
