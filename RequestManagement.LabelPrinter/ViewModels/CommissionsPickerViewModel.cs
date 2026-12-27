@@ -14,7 +14,6 @@ public partial class CommissionsPickerViewModel : ObservableObject
     private readonly GrpcCommissionsService _commissionsService;
     private readonly GrpcDriverService _driverService;
     private readonly Window _owner;
-    private IReadOnlyList<Driver>? _drivers;
 
     [ObservableProperty]
     private ObservableCollection<Commissions> _commissionsList = [];
@@ -243,8 +242,7 @@ public partial class CommissionsPickerViewModel : ObservableObject
     {
         try
         {
-            _drivers ??= await _driverService.GetAllAsync();
-            var picker = new DriverPickerWindow(_drivers, selectedDriver) { Owner = _owner };
+            var picker = new DriverPickerWindow(_driverService, selectedDriver) { Owner = _owner };
             return picker.ShowDialog() == true ? picker.SelectedDriver : selectedDriver;
         }
         catch (Exception exception)
