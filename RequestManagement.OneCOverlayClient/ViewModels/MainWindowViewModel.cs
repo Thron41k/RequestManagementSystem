@@ -199,7 +199,7 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         var materialsInUseView = new MaterialsInUseView(_materialsInUseViewModel);
-        var window = CreateOverlayWindow(materialsInUseView);
+        var window = CreateOverlayWindow(materialsInUseView, 118);
 
         _windowService.Hide(this);
         try
@@ -228,7 +228,7 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         var transferView = new WarehouseTransferView(_warehouseTransferViewModel);
-        var window = CreateOverlayWindow(transferView);
+        var window = CreateOverlayWindow(transferView, 214);
 
         _windowService.Hide(this);
         try
@@ -254,14 +254,14 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    private static Window CreateOverlayWindow(UIElement content)
+    private static Window CreateOverlayWindow(UIElement content, double height)
     {
         var window = new Window
         {
             Content = content,
             Title = string.Empty,
             Width = 729,
-            Height = 118,
+            Height = height,
             Left = 1130,
             Top = 50,
             ResizeMode = ResizeMode.NoResize,

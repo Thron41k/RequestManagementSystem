@@ -305,8 +305,9 @@ public class ExpenseController(
             DateTimeStyles.None,
             out date);
 
-    private static Expense ToGrpcWarehouseTransfer(RequestManagement.Common.Models.Expense source) =>
-        new()
+    private static Expense ToGrpcWarehouseTransfer(RequestManagement.Common.Models.Expense source)
+    {
+        var result = new Expense
         {
             Id = source.Id,
             Code = source.Code ?? string.Empty,
@@ -361,6 +362,19 @@ public class ExpenseController(
             },
             Date = source.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
         };
+
+        if (source.DestinationWarehouse is { } destinationWarehouse)
+        {
+            result.DestinationWarehouse = new ExpenseWarehouse
+            {
+                Id = destinationWarehouse.Id,
+                Name = destinationWarehouse.Name,
+                Code = destinationWarehouse.Code ?? string.Empty
+            };
+        }
+
+        return result;
+    }
 
     public override async Task<CreateExpenseResponse> CreateExpense(CreateExpenseRequest request, ServerCallContext context)
     {

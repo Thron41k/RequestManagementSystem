@@ -29,6 +29,12 @@ public partial class WarehouseTransferViewModel : ObservableObject
     private string _documentNumber = string.Empty;
 
     [ObservableProperty]
+    private string _destinationWarehouseName = "Не определён";
+
+    [ObservableProperty]
+    private string _destinationWarehouseCode = string.Empty;
+
+    [ObservableProperty]
     private string _mainProgress = "0/0";
 
     [ObservableProperty]
@@ -128,6 +134,8 @@ public partial class WarehouseTransferViewModel : ObservableObject
             MainSelectedExpense = null;
             SelectedExpense = null;
             DocumentNumber = string.Empty;
+            DestinationWarehouseName = "Не определён";
+            DestinationWarehouseCode = string.Empty;
             MainProgress = "0/0";
             Progress = "0/0";
             return;
@@ -144,6 +152,21 @@ public partial class WarehouseTransferViewModel : ObservableObject
 
         var document = _documents[_documentIndex];
         MainSelectedExpense = document.Items[0];
+        var destinationWarehouses = document.Items
+            .Select(expense => expense.DestinationWarehouse)
+            .Where(warehouse => warehouse is not null)
+            .DistinctBy(warehouse => warehouse.Id)
+            .ToArray();
+
+        DestinationWarehouseName = destinationWarehouses.Length switch
+        {
+            0 => "Склад получателя не определён",
+            1 => destinationWarehouses[0].Name,
+            _ => "Несколько складов получателей"
+        };
+        DestinationWarehouseCode = destinationWarehouses.Length == 1
+            ? destinationWarehouses[0].Code ?? string.Empty
+            : string.Empty;
         DocumentNumber = document.DocumentNumber;
         MainProgress = $"{_documentIndex + 1}/{_documents.Count}";
         _itemIndex = 0;
@@ -256,6 +279,18 @@ public partial class WarehouseTransferViewModel : ObservableObject
     private void CopyWarehouseCodeToClipboard()
     {
         CopyToClipboard(MainSelectedExpense?.Stock.Warehouse.Code);
+    }
+
+    [RelayCommand]
+    private void CopyDestinationWarehouseNameToClipboard()
+    {
+        CopyToClipboard(DestinationWarehouseName);
+    }
+
+    [RelayCommand]
+    private void CopyDestinationWarehouseCodeToClipboard()
+    {
+        CopyToClipboard(DestinationWarehouseCode);
     }
 
     [RelayCommand]
