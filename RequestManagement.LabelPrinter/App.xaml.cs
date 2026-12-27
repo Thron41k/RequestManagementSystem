@@ -197,7 +197,7 @@ public partial class App : Application
             progressWindow.Show();
 
             var progress = new Progress<AppUpdateProgress>(progressWindow.ReportProgress);
-            var packagePath = await updateService.DownloadAndVerifyAsync(update, progress);
+            var package = await updateService.DownloadAndVerifyAsync(update, progress);
 
             await progressWindow.Dispatcher.InvokeAsync(progressWindow.ShowInstalling);
             await Task.Delay(500);
@@ -206,7 +206,7 @@ public partial class App : Application
             progressWindow = null;
 
             Services.GetRequiredService<UpdateInstaller>()
-                .StartAndExitAfterUpdate(packagePath, update.LatestVersion);
+                .StartAndExitAfterUpdate(package, update.LatestVersion);
 
             Shutdown();
         }
