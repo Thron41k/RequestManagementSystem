@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>net9.0;net10.0</TargetFrameworks>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
@@ -25,5 +25,11 @@
     <Protobuf Include="..\RequestManagement.Server\Protos\defectgroup.proto" GrpcServices="Client" />
     <Protobuf Include="..\RequestManagement.Server\Protos\equipmentgroups.proto" GrpcServices="Client" />
     <Protobuf Include="..\RequestManagement.Server\Protos\commissions.proto" GrpcServices="Client" />
+    <Protobuf Include="..\RequestManagement.Server\Protos\nomenclature.proto" GrpcServices="Client" />
+    <Protobuf Include="..\RequestManagement.Server\Protos\stock.proto" GrpcServices="Client" />
+    <Protobuf Include="..\RequestManagement.Server\Protos\nomenclatureanalog.proto" GrpcServices="Client" />
+    <Protobuf Include="..\RequestManagement.Server\Protos\sparepartsownership.proto" GrpcServices="Client" />
+    <Protobuf Include="..\RequestManagement.Server\Protos\materialsinuse.proto" GrpcServices="Client" />
+    <Protobuf Include="..\RequestManagement.Server\Protos\reasonsforwritingoffmaterialsfromoperation.proto" GrpcServices="Client" />
   </ItemGroup>
 </Project>

@@ -79,6 +79,14 @@ $previousCandidates = @(
             continue
         }
 
+        # Incomplete releases must not be used as a delta baseline.
+        $fullArchiveAsset = $release.assets |
+            Where-Object { $_.name -eq $fullArchiveName } |
+            Select-Object -First 1
+        if ($null -eq $fullArchiveAsset) {
+            continue
+        }
+
         $tagMatch = [regex]::Match(
             [string]$release.tag_name,
             "^$releasePrefix(?<candidateVersion>\d+\.\d+\.\d+)$",
