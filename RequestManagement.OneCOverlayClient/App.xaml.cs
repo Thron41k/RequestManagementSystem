@@ -1,23 +1,23 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using System.Windows;
-using OneCOverlayClient.ViewModels;
 using OneCOverlayClient.Views;
 
 namespace OneCOverlayClient;
 
-/// <summary>
-/// Interaction logic for App.xaml
-/// </summary>
 public partial class App : Application
 {
-    public IServiceProvider ServiceProvider { get; private set; }
+    public IServiceProvider ServiceProvider { get; private set; } = null!;
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        base.OnStartup(e);
+        ShutdownMode = ShutdownMode.OnLastWindowClose;
+
         ServiceProvider = ServiceConfigurator.ConfigureServices();
         ServiceProvider.ConfigureMessageHandlers();
-        var loginViewModel = ServiceProvider.GetRequiredService<LoginViewModel>();
-        var loginWindow = new LoginView(loginViewModel);
+
+        var loginWindow = ServiceProvider.GetRequiredService<LoginView>();
+        MainWindow = loginWindow;
         loginWindow.Show();
     }
 }

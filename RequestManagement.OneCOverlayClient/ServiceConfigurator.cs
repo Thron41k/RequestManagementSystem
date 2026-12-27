@@ -1,92 +1,74 @@
-﻿using System.Net;
+using System.Net;
+using Grpc.Net.Client;
+using Grpc.Net.Client.Web;
+using Microsoft.Extensions.DependencyInjection;
 using OneCOverlayClient.Services;
 using OneCOverlayClient.Services.Interfaces;
 using OneCOverlayClient.ViewModels;
 using OneCOverlayClient.Views;
-using Microsoft.Extensions.DependencyInjection;
-using RequestManagement.Server.Controllers;
-using System.Net.Http;
-using Grpc.Net.Client;
-using Grpc.Net.Client.Web;
 using RequestManagement.Common.Interfaces;
+using RequestManagement.Server.Controllers;
 
 namespace OneCOverlayClient;
 
-public class ServiceConfigurator
+public static class ServiceConfigurator
 {
     public static IServiceProvider ConfigureServices()
     {
-        var serviceCollection = new ServiceCollection();
-        serviceCollection.AddMessageHandlers();
-        serviceCollection.AddSingleton(services =>
-        {
-            var httpClientHandler = new HttpClientHandler();
-            var grpcWebHandler = new GrpcWebHandler(GrpcWebMode.GrpcWeb, httpClientHandler)
-            {
-                GrpcWebMode = GrpcWebMode.GrpcWeb
-            };
+        var services = new ServiceCollection();
+        services.AddMessageHandlers();
 
-            var channel = GrpcChannel.ForAddress($"https://{Vars.Server}:5444", new GrpcChannelOptions
+        services.AddSingleton<ServerSettingsStore>();
+        services.AddSingleton<SavedCredentialsStore>();
+        services.AddSingleton<AuthTokenStore>();
+
+        services.AddSingleton(serviceProvider =>
+        {
+            var endpoint = serviceProvider
+                .GetRequiredService<ServerSettingsStore>()
+                .LoadAddress();
+
+            var httpClientHandler = new HttpClientHandler();
+            var grpcWebHandler = new GrpcWebHandler(GrpcWebMode.GrpcWeb, httpClientHandler);
+
+            return GrpcChannel.ForAddress(endpoint, new GrpcChannelOptions
             {
                 HttpHandler = grpcWebHandler,
                 HttpVersion = HttpVersion.Version11,
                 HttpVersionPolicy = HttpVersionPolicy.RequestVersionOrLower
             });
-            return new AuthService.AuthServiceClient(channel);
         });
 
-        serviceCollection.AddSingleton(services =>
-        {
-            var httpClientHandler = new HttpClientHandler();
-            var grpcWebHandler = new GrpcWebHandler(GrpcWebMode.GrpcWeb, httpClientHandler)
-            {
-                GrpcWebMode = GrpcWebMode.GrpcWeb
-            };
+        services.AddSingleton(serviceProvider =>
+            new AuthService.AuthServiceClient(serviceProvider.GetRequiredService<GrpcChannel>()));
 
-            var channel = GrpcChannel.ForAddress($"https://{Vars.Server}:5444", new GrpcChannelOptions
-            {
-                HttpHandler = grpcWebHandler,
-                HttpVersion = HttpVersion.Version11,
-                HttpVersionPolicy = HttpVersionPolicy.RequestVersionOrLower
-            });
-            return new MaterialsInUseService.MaterialsInUseServiceClient(channel);
-        });
+        services.AddSingleton(serviceProvider =>
+            new MaterialsInUseService.MaterialsInUseServiceClient(
+                serviceProvider.GetRequiredService<GrpcChannel>()));
 
-        serviceCollection.AddSingleton(services =>
-        {
-            var httpClientHandler = new HttpClientHandler();
-            var grpcWebHandler = new GrpcWebHandler(GrpcWebMode.GrpcWeb, httpClientHandler)
-            {
-                GrpcWebMode = GrpcWebMode.GrpcWeb
-            };
+        services.AddSingleton(serviceProvider =>
+            new DriverService.DriverServiceClient(serviceProvider.GetRequiredService<GrpcChannel>()));
 
-            var channel = GrpcChannel.ForAddress($"https://{Vars.Server}:5444", new GrpcChannelOptions
-            {
-                HttpHandler = grpcWebHandler,
-                HttpVersion = HttpVersion.Version11,
-                HttpVersionPolicy = HttpVersionPolicy.RequestVersionOrLower
-            });
-            return new DriverService.DriverServiceClient(channel);
-        });
+        services.AddSingleton<IWindowService, WindowService>();
+        services.AddSingleton<IGrpcClientFactory, GrpcClientFactory>();
 
-        // Сервисы и ViewModel'ы
-        serviceCollection.AddScoped<LoginViewModel>();
-        serviceCollection.AddScoped<MainWindowViewModel>();
-        serviceCollection.AddScoped<MaterialsInUseViewModel>();
-        serviceCollection.AddScoped<DriverViewModel>();
-        serviceCollection.AddSingleton<AuthTokenStore>();
-        serviceCollection.AddSingleton<IWindowService, WindowService>();
-        serviceCollection.AddSingleton<IGrpcClientFactory, GrpcClientFactory>();
-        serviceCollection.AddScoped<IMaterialsInUseService, GrpcMaterialsInUseService>();
-        serviceCollection.AddScoped<GrpcAuthService>();
-        serviceCollection.AddScoped<IDriverService, GrpcDriverService>();
+        services.AddTransient<GrpcAuthService>();
+        services.AddScoped<IMaterialsInUseService, GrpcMaterialsInUseService>();
+        services.AddScoped<IDriverService, GrpcDriverService>();
 
-        // Представления
-        serviceCollection.AddTransient<LoginView>();
-        serviceCollection.AddTransient<MainWindowView>();
-        serviceCollection.AddTransient<MaterialsInUseView>();
-        serviceCollection.AddTransient<DriverView>();
+        services.AddScoped<LoginViewModel>();
+        services.AddScoped<MainWindowViewModel>();
+        services.AddScoped<MaterialsInUseViewModel>();
+        services.AddScoped<DriverViewModel>();
+        services.AddTransient<ServerSettingsViewModel>();
 
-        return serviceCollection.BuildServiceProvider();
+        services.AddTransient<LoginView>();
+        services.AddTransient<MainWindowView>();
+        services.AddTransient<MaterialsInUseView>();
+        services.AddTransient<DriverView>();
+        services.AddTransient<SettingsWindow>();
+        services.AddTransient<SavedAccountsWindow>();
+
+        return services.BuildServiceProvider();
     }
 }
