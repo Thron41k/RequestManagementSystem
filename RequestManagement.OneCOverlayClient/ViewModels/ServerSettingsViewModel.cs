@@ -1,4 +1,5 @@
 using System.IO;
+using System.Security;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OneCOverlayClient.Services;
@@ -10,6 +11,8 @@ public partial class ServerSettingsViewModel : ObservableObject
     private const int ServerPort = 5444;
 
     private readonly ServerSettingsStore _settingsStore;
+    private readonly WindowsStartupService _windowsStartupService;
+    private readonly string _initialServerAddress;
 
     [ObservableProperty]
     private string _serverHost = string.Empty;
@@ -17,12 +20,23 @@ public partial class ServerSettingsViewModel : ObservableObject
     [ObservableProperty]
     private string _errorMessage = string.Empty;
 
+    [ObservableProperty]
+    private bool _autoStartEnabled;
+
+    public bool ServerAddressChanged { get; private set; }
+
     public event EventHandler? Saved;
 
-    public ServerSettingsViewModel(ServerSettingsStore settingsStore)
+    public ServerSettingsViewModel(
+        ServerSettingsStore settingsStore,
+        WindowsStartupService windowsStartupService)
     {
         _settingsStore = settingsStore;
-        _serverHost = ExtractHost(settingsStore.LoadAddress());
+        _windowsStartupService = windowsStartupService;
+
+        _initialServerAddress = settingsStore.LoadAddress();
+        _serverHost = ExtractHost(_initialServerAddress);
+        _autoStartEnabled = windowsStartupService.IsEnabled;
     }
 
     partial void OnServerHostChanged(string value)
@@ -51,11 +65,22 @@ public partial class ServerSettingsViewModel : ObservableObject
         try
         {
             _settingsStore.SaveAddress(normalizedAddress);
+            _windowsStartupService.SetEnabled(AutoStartEnabled);
+
+            ServerAddressChanged = !string.Equals(
+                _initialServerAddress,
+                normalizedAddress,
+                StringComparison.OrdinalIgnoreCase);
+
             ErrorMessage = string.Empty;
             Saved?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception exception) when (
-            exception is IOException or UnauthorizedAccessException or ArgumentException)
+            exception is IOException or
+            UnauthorizedAccessException or
+            ArgumentException or
+            InvalidOperationException or
+            SecurityException)
         {
             ErrorMessage = $"Не удалось сохранить настройки: {exception.Message}";
         }
