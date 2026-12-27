@@ -46,7 +46,7 @@ public partial class ExpenseListWindow : Window
 
     private async void WarehouseTextBox_OnPreviewMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        if (e.OriginalSource is System.Windows.Controls.Button) return;
+        if (IsClearButtonClick(e)) return;
         var picker = new WarehousePickerWindow(_viewModel.Warehouses, _viewModel.SelectedWarehouse) { Owner = this };
         if (picker.ShowDialog() == true && picker.SelectedWarehouse is not null)
         {
@@ -57,6 +57,7 @@ public partial class ExpenseListWindow : Window
 
     private async void DefectTextBox_OnPreviewMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
+        if (IsClearButtonClick(e)) return;
         var picker = new DefectPickerWindow(_viewModel.Defects, _viewModel.SelectedDefect) { Owner = this };
         if (picker.ShowDialog() == true && picker.SelectedDefect is not null)
         {
@@ -67,6 +68,7 @@ public partial class ExpenseListWindow : Window
 
     private async void EquipmentTextBox_OnPreviewMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
+        if (IsClearButtonClick(e)) return;
         var picker = new EquipmentPickerWindow(_viewModel.Equipment, _viewModel.SelectedEquipment) { Owner = this };
         if (picker.ShowDialog() == true && picker.SelectedEquipment is not null)
         {
@@ -77,6 +79,7 @@ public partial class ExpenseListWindow : Window
 
     private async void DriverTextBox_OnPreviewMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
+        if (IsClearButtonClick(e)) return;
         var picker = new DriverPickerWindow(_viewModel.Drivers, _viewModel.SelectedDriver) { Owner = this };
         if (picker.ShowDialog() == true && picker.SelectedDriver is not null)
         {
@@ -101,6 +104,23 @@ public partial class ExpenseListWindow : Window
         {
             await _viewModel.LoadExpensesAsync();
         }
+    }
+
+    private static bool IsClearButtonClick(System.Windows.Input.MouseButtonEventArgs e)
+    {
+        DependencyObject? current = e.OriginalSource as DependencyObject;
+
+        while (current is not null)
+        {
+            if (current is System.Windows.Controls.Button)
+            {
+                return true;
+            }
+
+            current = System.Windows.Media.VisualTreeHelper.GetParent(current);
+        }
+
+        return false;
     }
 
     protected override void OnClosed(EventArgs e)
