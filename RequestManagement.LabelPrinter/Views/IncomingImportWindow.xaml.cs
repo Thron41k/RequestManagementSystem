@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using RequestManagement.LabelPrinter.ViewModels;
+using RequestManagement.LabelPrinter.Services;
 
 namespace RequestManagement.LabelPrinter.Views;
 
