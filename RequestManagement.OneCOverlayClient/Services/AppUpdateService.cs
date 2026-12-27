@@ -60,6 +60,20 @@ public sealed class AppUpdateService(HttpClient httpClient)
                 {
                     var cacheJson = await File.ReadAllTextAsync(cachePath, cancellationToken);
                     cache = JsonSerializer.Deserialize<ReleaseMetadataCache>(cacheJson);
+
+                    if (string.IsNullOrWhiteSpace(cache?.ETag) ||
+                        string.IsNullOrWhiteSpace(cache.ReleasesJson))
+                    {
+                        cache = null;
+                    }
+                    else
+                    {
+                        using var cachedDocument = JsonDocument.Parse(cache.ReleasesJson);
+                        if (cachedDocument.RootElement.ValueKind != JsonValueKind.Array)
+                        {
+                            cache = null;
+                        }
+                    }
                 }
             }
         }
