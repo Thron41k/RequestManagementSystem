@@ -165,7 +165,7 @@ public partial class PrintReportViewModel : ObservableObject
         }
     }
 
-    private async Task<PrintDocument?> CreateDocumentAsync()
+    private async Task<ExpensePrintDocument?> CreateDocumentAsync()
     {
         if (_expenses.Count == 0)
         {
@@ -192,18 +192,18 @@ public partial class PrintReportViewModel : ObservableObject
 
         return SelectedTypeDocumentForPrint switch
         {
-            0 => new PrintDocument(ExcelTemplateType.ActParts, model, "Акты"),
-            1 => new PrintDocument(ExcelTemplateType.LimitParts, model, "Лимитные карты"),
-            2 => new PrintDocument(ExcelTemplateType.DefectParts, model, "Дефектные ведомости"),
-            3 => new PrintDocument(ExcelTemplateType.Mb7Parts, model, "Ведомость учета выдачи автошин и АКБ"),
-            4 => new PrintDocument(ExcelTemplateType.Consumables, model, "Расходные материалы"),
-            5 => new PrintDocument(ExcelTemplateType.Operations, model, "Передача в эксплуатацию"),
+            0 => new ExpensePrintDocument(ExcelTemplateType.ActParts, model, "Акты"),
+            1 => new ExpensePrintDocument(ExcelTemplateType.LimitParts, model, "Лимитные карты"),
+            2 => new ExpensePrintDocument(ExcelTemplateType.DefectParts, model, "Дефектные ведомости"),
+            3 => new ExpensePrintDocument(ExcelTemplateType.Mb7Parts, model, "Ведомость учета выдачи автошин и АКБ"),
+            4 => new ExpensePrintDocument(ExcelTemplateType.Consumables, model, "Расходные материалы"),
+            5 => new ExpensePrintDocument(ExcelTemplateType.Operations, model, "Передача в эксплуатацию"),
             6 => await CreateExpenseRequisitionInvoicesAsync(),
             _ => InvalidDocumentType()
         };
     }
 
-    private async Task<PrintDocument?> CreateExpenseRequisitionInvoicesAsync()
+    private async Task<ExpensePrintDocument?> CreateExpenseRequisitionInvoicesAsync()
     {
         var expenseCodes = _expenses
             .Select(expense => expense.Code?.Trim())
@@ -273,10 +273,10 @@ public partial class PrintReportViewModel : ObservableObject
             Incomings = matching
         };
 
-        return new PrintDocument(ExcelTemplateType.RequisitionInvoice, printModel, "Требования-накладные");
+        return new ExpensePrintDocument(ExcelTemplateType.RequisitionInvoice, printModel, "Требования-накладные");
     }
 
-    private PrintDocument? InvalidDocumentType()
+    private ExpensePrintDocument? InvalidDocumentType()
     {
         MessageBox.Show(Owner, "Выберите тип документа.", "Печать отчётов",
             MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -339,5 +339,5 @@ public partial class PrintReportViewModel : ObservableObject
         MessageBox.Show(Owner, $"{message}\n{exception.Message}",
             "Печать отчётов", MessageBoxButton.OK, MessageBoxImage.Error);
 
-    private sealed record PrintDocument(ExcelTemplateType Template, object Data, string FileName);
+    private sealed record ExpensePrintDocument(ExcelTemplateType Template, object Data, string FileName);
 }
