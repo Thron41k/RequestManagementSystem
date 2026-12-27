@@ -5,7 +5,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
              mc:Ignorable="d"
-             d:DesignHeight="244" d:DesignWidth="719">
+             d:DesignHeight="210" d:DesignWidth="719">
     <Grid Margin="5">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -187,7 +187,7 @@
                 </Grid.ColumnDefinitions>
 
                 <Button Grid.Column="0"
-                        Height="60" Width="50"
+                        Height="44" Width="50"
                         Style="{StaticResource MaterialDesignFlatLightBgButton}"
                         Command="{Binding PrevItemCommand}">
                     <materialDesign:PackIcon Kind="ArrowExpandLeft"
@@ -219,9 +219,8 @@
                 </Grid>
 
                 <Button Grid.Column="2"
-                        Height="60" Width="50"
+                        Height="44" Width="50"
                         Style="{StaticResource MaterialDesignFlatLightBgButton}"
-                        Margin="0,6,0,6"
                         Command="{Binding NextItemCommand}">
                     <materialDesign:PackIcon Kind="ArrowExpandLeft"
                                              Margin="-29,-1,0,0"
