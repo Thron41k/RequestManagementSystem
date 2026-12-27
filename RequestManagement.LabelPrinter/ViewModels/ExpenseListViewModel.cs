@@ -130,7 +130,7 @@ public partial class ExpenseListViewModel(
         }
 
         var answer = MessageBox.Show(
-            $"Удалить выбранные строки расходов ({selected.Length})?\\n\\n" +
+            $"Удалить выбранные строки расходов ({selected.Length})?\n\n" +
             "Для выдач WarehouseScan будут также удалены связанные строки перемещения.",
             "Удаление расходов",
             MessageBoxButton.YesNo,
@@ -153,7 +153,7 @@ public partial class ExpenseListViewModel(
         }
 
         var answer = MessageBox.Show(
-            $"Удалить расход «{expense.NomenclatureName}» от {expense.Date:dd.MM.yyyy}?\\n\\n" +
+            $"Удалить расход «{expense.NomenclatureName}» от {expense.Date:dd.MM.yyyy}?\n\n" +
             "Для выдач WarehouseScan будут также удалены связанные строки перемещения.",
             "Удаление расхода",
             MessageBoxButton.YesNo,
