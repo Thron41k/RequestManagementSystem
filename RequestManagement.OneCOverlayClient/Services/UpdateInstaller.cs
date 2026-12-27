@@ -160,14 +160,20 @@ public sealed class UpdateInstaller
                 Write-UpdateLog "Папка подготовленных файлов: $stagingDirectory."
 
                 $deadline = (Get-Date).AddSeconds({{ParentProcessTimeoutSeconds}})
-                while (Get-Process -Id $processIdToWait -ErrorAction SilentlyContinue) {
-                    if ((Get-Date) -ge $deadline) {
-                        throw "Приложение не завершилось за {{ParentProcessTimeoutSeconds}} секунд."
+                while ($true) {
+                    $runningProcesses = @(Get-Process -Name $applicationProcessName -ErrorAction SilentlyContinue)
+                    if ($runningProcesses.Count -eq 0) {
+                        break
                     }
+
+                    if ((Get-Date) -ge $deadline) {
+                        throw "Все экземпляры приложения не завершились за {{ParentProcessTimeoutSeconds}} секунд."
+                    }
+
                     Start-Sleep -Milliseconds 300
                 }
 
-                Write-UpdateLog 'Исходный процесс завершён.'
+                Write-UpdateLog 'Все экземпляры приложения завершены.'
                 New-Item -ItemType Directory -Path $backupRoot -Force | Out-Null
 
                 $stagedFiles = @(Get-ChildItem -LiteralPath $stagingDirectory -File -Recurse)
