@@ -22,6 +22,7 @@ public static class IncomingConverter
                 Quantity = (decimal)incomingProto.Quantity,
                 Date = DateTime.Parse(incomingProto.Date),
                 Code = incomingProto.Code,
+                ClientIssueId = Guid.TryParse(incomingProto.ClientIssueId, out var issueId) ? issueId : null,
                 DocType = incomingProto.DocType,
                 ApplicationId = incomingProto.ApplicationId,
                 InWarehouseId = incomingProto.InWarehouseId
