@@ -60,16 +60,19 @@ public static class ServiceConfigurator
         services.AddScoped<IMaterialsInUseService, GrpcMaterialsInUseService>();
         services.AddScoped<IDriverService, GrpcDriverService>();
         services.AddTransient<IWarehouseLookupService, GrpcWarehouseLookupService>();
+        services.AddScoped<IWarehouseTransferService, GrpcWarehouseTransferService>();
 
         services.AddScoped<LoginViewModel>();
         services.AddScoped<MainWindowViewModel>();
         services.AddScoped<MaterialsInUseViewModel>();
+        services.AddScoped<WarehouseTransferViewModel>();
         services.AddScoped<DriverViewModel>();
         services.AddTransient<ServerSettingsViewModel>();
 
         services.AddTransient<LoginView>();
         services.AddTransient<MainWindowView>();
         services.AddTransient<MaterialsInUseView>();
+        services.AddTransient<WarehouseTransferView>();
         services.AddTransient<DriverView>();
         services.AddTransient<SettingsWindow>();
         services.AddTransient<SavedAccountsWindow>();
