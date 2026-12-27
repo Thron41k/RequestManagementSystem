@@ -43,7 +43,7 @@
                                 Style="{StaticResource MaterialDesignOutlinedDatePicker}"/>
                 </StackPanel>
 
-                <DockPanel Grid.Row="1" Margin="10,10,0,5" LastChildFill="True">
+                <DockPanel Grid.Row="1" Width="336" Margin="10,10,0,5" LastChildFill="True">
                     <Button DockPanel.Dock="Right" Content="×"
                             Command="{Binding ClearSelectedWarehouseCommand}"
                             Width="32" Margin="4,0,0,0" ToolTip="Сбросить склад"/>
@@ -54,11 +54,10 @@
                              materialDesign:HintAssist.HintPaddingBrush="White"
                              materialDesign:HintAssist.FloatingScale="1"
                              materialDesign:TextFieldAssist.HasClearButton="False"
-                             Style="{StaticResource MaterialDesignOutlinedTextBox}"
-                             Width="336"/>
+                             Style="{StaticResource MaterialDesignOutlinedTextBox}"/>
                 </DockPanel>
 
-                <DockPanel Grid.Row="2" Margin="10,10,0,5" LastChildFill="True">
+                <DockPanel Grid.Row="2" Width="336" Margin="10,10,0,5" LastChildFill="True">
                     <Button DockPanel.Dock="Right" Content="×"
                             Command="{Binding ClearSelectedDefectCommand}"
                             Width="32" Margin="4,0,0,0" ToolTip="Сбросить дефект"/>
@@ -81,7 +80,7 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <DockPanel Grid.Row="0" Margin="10,9,0,5" LastChildFill="True">
+                <DockPanel Grid.Row="0" Width="400" Margin="10,9,0,5" LastChildFill="True">
                     <Button DockPanel.Dock="Right" Content="×"
                             Command="{Binding ClearSearchTextCommand}"
                             Width="32" Margin="4,0,0,0" ToolTip="Очистить поиск"/>
@@ -93,7 +92,7 @@
                              Style="{StaticResource MaterialDesignOutlinedTextBox}"/>
                 </DockPanel>
 
-                <DockPanel Grid.Row="1" Margin="10,10,0,5" LastChildFill="True">
+                <DockPanel Grid.Row="1" Width="400" Margin="10,10,0,5" LastChildFill="True">
                     <Button DockPanel.Dock="Right" Content="×"
                             Command="{Binding ClearSelectedEquipmentCommand}"
                             Width="32" Margin="4,0,0,0" ToolTip="Сбросить технику"/>
@@ -103,11 +102,10 @@
                              materialDesign:HintAssist.Hint="Техника"
                              materialDesign:HintAssist.HintPaddingBrush="White"
                              materialDesign:HintAssist.FloatingScale="1"
-                             Style="{StaticResource MaterialDesignOutlinedTextBox}"
-                             Width="400"/>
+                             Style="{StaticResource MaterialDesignOutlinedTextBox}"/>
                 </DockPanel>
 
-                <DockPanel Grid.Row="2" Margin="10,10,0,5" LastChildFill="True">
+                <DockPanel Grid.Row="2" Width="400" Margin="10,10,0,5" LastChildFill="True">
                     <Button DockPanel.Dock="Right" Content="×"
                             Command="{Binding ClearSelectedDriverCommand}"
                             Width="32" Margin="4,0,0,0" ToolTip="Сбросить водителя"/>
