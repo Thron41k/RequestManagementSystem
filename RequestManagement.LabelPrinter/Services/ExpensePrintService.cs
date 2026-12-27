@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using RequestManagement.LabelPrinter.Models;
@@ -57,10 +58,13 @@ public sealed class ExpensePrintService
             BorderThickness = new Thickness(0.5)
         };
 
-        var widths = new[] { 70d, 220d, 90d, 60d, 170d, 100d, 150d, 150d };
+        var widths = new[] { 1.1d, 3.8d, 1.8d, 0.8d, 1.1d, 1.5d, 2.4d, 2.4d };
         foreach (var width in widths)
         {
-            table.Columns.Add(new TableColumn { Width = new GridLength(width) });
+            table.Columns.Add(new TableColumn
+            {
+                Width = new GridLength(width, GridUnitType.Star)
+            });
         }
 
         var header = new TableRow();
