@@ -140,21 +140,35 @@ $previousCandidates = @(
             continue
         }
 
+        $releaseAssetNames = @($release.assets | ForEach-Object { $_.name })
         $modernAsset = $release.assets |
             Where-Object { $_.name -eq $fullArchiveName } |
             Select-Object -First 1
-
+        $manifestAsset = $release.assets |
+            Where-Object { $_.name -eq $manifestName } |
+            Select-Object -First 1
+        $deltaAsset = $release.assets |
+            Where-Object { $_.name -eq $deltaArchiveName } |
+            Select-Object -First 1
         $legacyAsset = $release.assets |
             Where-Object { $_.name -eq $legacyArchiveName } |
             Select-Object -First 1
 
-        $baselineAsset = if ($null -ne $modernAsset) { $modernAsset } else { $legacyAsset }
-        if ($null -ne $baselineAsset) {
+        $isCompleteModernRelease = $null -ne $modernAsset -and
+            $null -ne $manifestAsset -and
+            $null -ne $deltaAsset
+        $isLegacyOnlyRelease = $null -eq $modernAsset -and
+            $null -eq $manifestAsset -and
+            $null -eq $deltaAsset -and
+            $null -ne $legacyAsset
+
+        if ($isCompleteModernRelease -or $isLegacyOnlyRelease) {
+            $baselineAsset = if ($isCompleteModernRelease) { $modernAsset } else { $legacyAsset }
             [PSCustomObject]@{
                 Version = $candidateVersion
                 Release = $release
                 Asset = $baselineAsset
-                IsModern = $null -ne $modernAsset
+                IsModern = $isCompleteModernRelease
             }
         }
     }
