@@ -33,7 +33,8 @@ internal static class IncomingConverter
                 Code = source.Code,
                 DocType = source.DocType,
                 ApplicationId = source.ApplicationId,
-                InWarehouseId = source.InWarehouseId
+                InWarehouseId = source.InWarehouseId,
+                ClientIssueId = Guid.TryParse(source.ClientIssueId, out var issueId) ? issueId : null
             };
 
             if (stocks.TryGetValue(source.StockId, out var stockSource))
@@ -47,6 +48,9 @@ internal static class IncomingConverter
                     ConsumedQuantity = (decimal)stockSource.ConsumedQuantity,
                     NomenclatureId = stockSource.NomenclatureId
                 };
+
+                if (warehouses.TryGetValue(stockSource.WarehouseId, out var stockWarehouse))
+                    stock.Warehouse = MapWarehouse(stockWarehouse, drivers);
 
                 if (nomenclatures.TryGetValue(stockSource.NomenclatureId, out var nomenclatureSource))
                 {
@@ -65,13 +69,7 @@ internal static class IncomingConverter
 
             if (source.InWarehouseId > 0 && warehouses.TryGetValue(source.InWarehouseId, out var warehouseSource))
             {
-                incoming.InWarehouse = new CommonWarehouse
-                {
-                    Id = warehouseSource.Id,
-                    Name = warehouseSource.Name,
-                    Code = warehouseSource.Code,
-                    FinanciallyResponsiblePersonId = warehouseSource.FinanciallyResponsiblePersonId
-                };
+                incoming.InWarehouse = MapWarehouse(warehouseSource, drivers);
             }
 
             if (source.ApplicationId > 0 &&
@@ -119,6 +117,32 @@ internal static class IncomingConverter
         }
 
         return result;
+    }
+
+    private static CommonWarehouse MapWarehouse(IncomingWarehouse source, IReadOnlyDictionary<int, IncomingDriver> drivers)
+    {
+        var warehouse = new CommonWarehouse
+        {
+            Id = source.Id,
+            Name = source.Name,
+            Code = source.Code,
+            FinanciallyResponsiblePersonId = source.FinanciallyResponsiblePersonId
+        };
+
+        if (source.FinanciallyResponsiblePersonId > 0 &&
+            drivers.TryGetValue(source.FinanciallyResponsiblePersonId, out var driver))
+        {
+            warehouse.FinanciallyResponsiblePerson = new CommonDriver
+            {
+                Id = driver.Id,
+                FullName = driver.FullName,
+                ShortName = driver.ShortName,
+                Position = driver.Position,
+                Code = driver.Code
+            };
+        }
+
+        return warehouse;
     }
 
     private static DateTime ParseDate(string value) =>

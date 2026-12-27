@@ -19,7 +19,6 @@ public partial class ExpenseListViewModel : ObservableObject
     private readonly GrpcEquipmentService _equipmentService;
     private readonly GrpcDriverService _driverService;
     private readonly GrpcDefectService _defectService;
-    private readonly ExpensePrintService _printService;
     private readonly DispatcherTimer _filterTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
     private bool _isInitialized;
     private bool _isLoading;
@@ -39,6 +38,7 @@ public partial class ExpenseListViewModel : ObservableObject
     [ObservableProperty] private string _statusText = "Выберите склад.";
 
     public event Action<ExpenseListItem>? EditRequested;
+    public event Action<IReadOnlyList<ExpenseListItem>, DateTime, DateTime>? PrintRequested;
 
     public IReadOnlyList<Warehouse> Warehouses { get; private set; } = [];
     public IReadOnlyList<Equipment> Equipment { get; private set; } = [];
@@ -50,15 +50,13 @@ public partial class ExpenseListViewModel : ObservableObject
         GrpcWarehouseService warehouseService,
         GrpcEquipmentService equipmentService,
         GrpcDriverService driverService,
-        GrpcDefectService defectService,
-        ExpensePrintService printService)
+        GrpcDefectService defectService)
     {
         _expenseService = expenseService;
         _warehouseService = warehouseService;
         _equipmentService = equipmentService;
         _driverService = driverService;
         _defectService = defectService;
-        _printService = printService;
 
         var range = DateRangeHelper.GetCurrentHalfMonthRange();
         _fromDate = range.FromDate;
@@ -199,15 +197,7 @@ public partial class ExpenseListViewModel : ObservableObject
             return;
         }
 
-        try
-        {
-            _printService.Print(selected);
-        }
-        catch (Exception exception)
-        {
-            MessageBox.Show($"Не удалось напечатать расходы.\n{exception.Message}",
-                "Печать расходов", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
+        PrintRequested?.Invoke(selected, FromDate, ToDate);
     }
 
     [RelayCommand]

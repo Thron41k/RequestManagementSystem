@@ -33,6 +33,7 @@ public partial class ExpenseListWindow : Window
         DataContext = viewModel;
 
         _viewModel.EditRequested += OnEditRequested;
+        _viewModel.PrintRequested += OnPrintRequested;
         Loaded += OnLoaded;
     }
 
@@ -92,6 +93,15 @@ public partial class ExpenseListWindow : Window
         }
     }
 
+    private void OnPrintRequested(IReadOnlyList<ExpenseListItem> expenses, DateTime fromDate, DateTime toDate)
+    {
+        var printWindow = ((App)Application.Current).Services
+            .GetRequiredService<PrintReportWindow>();
+        printWindow.Owner = this;
+        printWindow.Initialize(expenses, fromDate, toDate);
+        printWindow.ShowDialog();
+    }
+
     private async void OnEditRequested(ExpenseListItem expense)
     {
         var editor = new ExpenseEditWindow(
@@ -130,6 +140,7 @@ public partial class ExpenseListWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _viewModel.EditRequested -= OnEditRequested;
+        _viewModel.PrintRequested -= OnPrintRequested;
         base.OnClosed(e);
     }
 }
