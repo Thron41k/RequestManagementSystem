@@ -102,6 +102,7 @@ public class ExpenseController(IExpenseService expenseService, ILogger<ExpenseCo
         {
             Id = e.Id,
             Code = e.Code,
+            ClientIssueId = e.ClientIssueId?.ToString() ?? string.Empty,
             Term = e.Term ?? 0,
             Stock = new ExpenseStock
             {
@@ -169,6 +170,7 @@ public class ExpenseController(IExpenseService expenseService, ILogger<ExpenseCo
         {
             Id = e.Id,
             Code = e.Code,
+            ClientIssueId = e.ClientIssueId?.ToString() ?? string.Empty,
             Term = e.Term ?? 0,
             Stock = new ExpenseStock
             {
