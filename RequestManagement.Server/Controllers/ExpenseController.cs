@@ -374,6 +374,7 @@ public class ExpenseController(
         }
 
         return result;
+    }
 
     public override async Task<CreateExpenseResponse> CreateExpense(CreateExpenseRequest request, ServerCallContext context)
     {
