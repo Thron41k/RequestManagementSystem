@@ -1,4 +1,6 @@
 using System.IO.Compression;
+using System.Net;
+using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -26,20 +28,125 @@ public sealed class AppUpdateService(HttpClient httpClient)
 
     public Version CurrentVersion => ApplicationVersion.Current;
 
-    public async Task<AppUpdateInfo?> CheckForUpdateAsync(
-        CancellationToken cancellationToken = default)
+    private static string ReleaseCachePath
     {
-        using var response = await httpClient.GetAsync(
-            ReleasesApiUrl,
+        get
+        {
+            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (string.IsNullOrWhiteSpace(localAppData))
+            {
+                localAppData = Path.GetTempPath();
+            }
+
+            return Path.Combine(
+                localAppData,
+                "RequestManagement",
+                "OneCOverlayClient",
+                "release-metadata-cache.json");
+        }
+    }
+
+    private async Task<string> GetReleaseMetadataAsync(CancellationToken cancellationToken)
+    {
+        ReleaseMetadataCache? cache = null;
+        try
+        {
+            var cachePath = ReleaseCachePath;
+            if (File.Exists(cachePath))
+            {
+                var cacheInfo = new FileInfo(cachePath);
+                if (cacheInfo.Length is > 0 and <= 6 * 1024 * 1024)
+                {
+                    var cacheJson = await File.ReadAllTextAsync(cachePath, cancellationToken);
+                    cache = JsonSerializer.Deserialize<ReleaseMetadataCache>(cacheJson);
+                }
+            }
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or JsonException)
+        {
+            cache = null;
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, ReleasesApiUrl);
+        if (!string.IsNullOrWhiteSpace(cache?.ETag) &&
+            EntityTagHeaderValue.TryParse(cache.ETag, out var entityTag))
+        {
+            request.Headers.IfNoneMatch.Add(entityTag);
+        }
+
+        using var response = await httpClient.SendAsync(
+            request,
             HttpCompletionOption.ResponseHeadersRead,
             cancellationToken);
 
+        if (response.StatusCode == HttpStatusCode.NotModified)
+        {
+            if (string.IsNullOrWhiteSpace(cache?.ReleasesJson))
+            {
+                throw new InvalidDataException(
+                    "GitHub вернул 304 без локального кеша списка релизов.");
+            }
+
+            return cache.ReleasesJson;
+        }
+
         response.EnsureSuccessStatusCode();
 
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var document = await JsonDocument.ParseAsync(
-            stream,
-            cancellationToken: cancellationToken);
+        if (response.Content.Headers.ContentLength is > 6 * 1024 * 1024)
+        {
+            throw new InvalidDataException("Ответ со списком релизов превышает 6 МБ.");
+        }
+
+        var releasesJson = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (string.IsNullOrWhiteSpace(releasesJson))
+        {
+            throw new InvalidDataException("GitHub вернул пустой список релизов.");
+        }
+
+        try
+        {
+            var cacheDirectory = Path.GetDirectoryName(ReleaseCachePath)!;
+            Directory.CreateDirectory(cacheDirectory);
+
+            var updatedCache = new ReleaseMetadataCache(
+                response.Headers.ETag?.ToString(),
+                releasesJson);
+
+            var serializedCache = JsonSerializer.Serialize(updatedCache);
+            var temporaryPath = $"{ReleaseCachePath}.{Guid.NewGuid():N}.tmp";
+
+            try
+            {
+                await File.WriteAllTextAsync(
+                    temporaryPath,
+                    serializedCache,
+                    cancellationToken);
+
+                File.Move(temporaryPath, ReleaseCachePath, overwrite: true);
+            }
+            finally
+            {
+                if (File.Exists(temporaryPath))
+                {
+                    File.Delete(temporaryPath);
+                }
+            }
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException)
+        {
+            // The updater must work even when its optional metadata cache cannot be written.
+        }
+
+        return releasesJson;
+    }
+
+    public async Task<AppUpdateInfo?> CheckForUpdateAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var releasesJson = await GetReleaseMetadataAsync(cancellationToken);
+        using var document = JsonDocument.Parse(releasesJson);
 
         var releases = new List<AppUpdateRelease>();
 
@@ -779,6 +886,10 @@ public sealed class AppUpdateService(HttpClient httpClient)
             // Cleanup must not hide the original update error.
         }
     }
+
+    private sealed record ReleaseMetadataCache(
+        string? ETag,
+        string ReleasesJson);
 
     private sealed class UpdateManifest
     {
