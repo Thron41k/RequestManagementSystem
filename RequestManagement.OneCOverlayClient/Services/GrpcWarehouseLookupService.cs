@@ -1,6 +1,6 @@
 using Grpc.Core;
 using OneCOverlayClient.Services.Interfaces;
-using RequestManagement.Common.Models;
+using CommonWarehouse = RequestManagement.Common.Models.Warehouse;
 using RequestManagement.Server.Controllers;
 
 namespace OneCOverlayClient.Services;
@@ -9,7 +9,7 @@ public sealed class GrpcWarehouseLookupService(
     IGrpcClientFactory clientFactory,
     AuthTokenStore tokenStore) : IWarehouseLookupService
 {
-    public async Task<IReadOnlyList<Warehouse>> GetByMolIdAsync(
+    public async Task<IReadOnlyList<CommonWarehouse>> GetByMolIdAsync(
         int molId,
         CancellationToken cancellationToken = default)
     {
@@ -32,7 +32,7 @@ public sealed class GrpcWarehouseLookupService(
                 cancellationToken: cancellationToken);
 
         return response.Warehouse
-            .Select(warehouse => new Warehouse
+            .Select(warehouse => new CommonWarehouse
             {
                 Id = warehouse.Id,
                 Name = warehouse.Name,
