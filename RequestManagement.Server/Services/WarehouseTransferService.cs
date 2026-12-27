@@ -39,7 +39,7 @@ public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
                 nameof(dateFrom));
         }
 
-        return await _dbContext.Expenses
+        var expenses = await _dbContext.Expenses
             .AsNoTracking()
             .Include(expense => expense.Stock)
                 .ThenInclude(stock => stock.Warehouse)
@@ -57,6 +57,78 @@ public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
             .ThenBy(expense => expense.Code)
             .ThenBy(expense => expense.Id)
             .ToListAsync(cancellationToken);
+
+        if (expenses.Count == 0)
+        {
+            return expenses;
+        }
+
+        var issueIds = expenses
+            .Where(expense => expense.ClientIssueId.HasValue)
+            .Select(expense => expense.ClientIssueId!.Value)
+            .Distinct()
+            .ToArray();
+
+        var documentCodes = expenses
+            .Select(expense => expense.Code?.Trim())
+            .Where(code => !string.IsNullOrWhiteSpace(code))
+            .Select(code => code!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        var incomingCandidates = await _dbContext.Incomings
+            .AsNoTracking()
+            .Include(incoming => incoming.Stock)
+                .ThenInclude(stock => stock.Warehouse)
+            .Where(incoming =>
+                incoming.DocType == LegacyTransferDocumentType ||
+                incoming.DocType == WarehouseScanTransferDocumentType)
+            .Where(incoming =>
+                !incoming.InWarehouseId.HasValue ||
+                incoming.InWarehouseId.Value == warehouseId)
+            .Where(incoming =>
+                (incoming.ClientIssueId.HasValue &&
+                 issueIds.Contains(incoming.ClientIssueId.Value)) ||
+                (documentCodes.Contains(incoming.Code) &&
+                 incoming.Date >= start &&
+                 incoming.Date < endExclusive))
+            .ToListAsync(cancellationToken);
+
+        foreach (var expense in expenses)
+        {
+            var linkedCandidates = expense.ClientIssueId is Guid issueId
+                ? incomingCandidates.Where(incoming =>
+                    incoming.ClientIssueId == issueId &&
+                    incoming.Stock.NomenclatureId == expense.Stock.NomenclatureId)
+                : Enumerable.Empty<RequestManagement.Common.Models.Incoming>();
+
+            var legacyCandidates = incomingCandidates.Where(incoming =>
+                !string.IsNullOrWhiteSpace(expense.Code) &&
+                string.Equals(
+                    incoming.Code?.Trim(),
+                    expense.Code.Trim(),
+                    StringComparison.OrdinalIgnoreCase) &&
+                incoming.Date == expense.Date &&
+                incoming.Stock.NomenclatureId == expense.Stock.NomenclatureId);
+
+            var destinationCandidates = linkedCandidates.Any()
+                ? linkedCandidates
+                : legacyCandidates;
+
+            var destinationWarehouses = destinationCandidates
+                .Select(incoming => incoming.Stock.Warehouse)
+                .Where(warehouse => warehouse is not null)
+                .DistinctBy(warehouse => warehouse.Id)
+                .ToArray();
+
+            // Do not guess if the historical data points to multiple destination
+            // warehouses. The UI will clearly mark such a destination as unknown.
+            expense.DestinationWarehouse = destinationWarehouses.Length == 1
+                ? destinationWarehouses[0]
+                : null;
+        }
+
+        return expenses;
     }
 
     public async Task<bool> UpdateDocumentNumberAsync(
