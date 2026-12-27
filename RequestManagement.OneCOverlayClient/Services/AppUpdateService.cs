@@ -398,6 +398,7 @@ public sealed class AppUpdateService(HttpClient httpClient)
             }
 
             long downloadedBytes = 0;
+            long totalUncompressedBytes = 0;
             var archiveIndex = 0;
 
             foreach (var (release, manifest) in manifests)
@@ -422,13 +423,22 @@ public sealed class AppUpdateService(HttpClient httpClient)
                     downloadedBytes,
                     totalBytes));
 
-                ExtractAndValidateArchive(
-                    archivePath,
-                    stagingDirectory,
-                    allowEmpty: true);
+                totalUncompressedBytes = checked(
+                    totalUncompressedBytes + ExtractAndValidateArchive(
+                        archivePath,
+                        stagingDirectory,
+                        allowEmpty: true));
+
+                if (totalUncompressedBytes > MaximumUncompressedSize)
+                {
+                    throw new InvalidDataException(
+                        "Суммарный распакованный размер цепочки обновлений превышает 2 ГБ.");
+                }
             }
 
             var latestManifest = manifests[^1].Manifest;
+            PruneStagingDirectory(stagingDirectory, latestManifest);
+
             await ValidatePackageFilesAsync(
                 latestManifest,
                 stagingDirectory,
@@ -684,7 +694,7 @@ public sealed class AppUpdateService(HttpClient httpClient)
         return archivePath;
     }
 
-    private static void ExtractAndValidateArchive(
+    private static long ExtractAndValidateArchive(
         string archivePath,
         string destinationDirectory,
         bool allowEmpty)
@@ -746,6 +756,41 @@ public sealed class AppUpdateService(HttpClient httpClient)
 
             Directory.CreateDirectory(targetDirectory);
             entry.ExtractToFile(targetPath, overwrite: true);
+        }
+
+        return totalUncompressedSize;
+    }
+
+    private static void PruneStagingDirectory(
+        string stagingDirectory,
+        UpdateManifest latestManifest)
+    {
+        var allowedPaths = latestManifest.Files
+            .Select(file => file.Path.Replace('\\', '/'))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var filePath in Directory.EnumerateFiles(
+                     stagingDirectory,
+                     "*",
+                     SearchOption.AllDirectories))
+        {
+            var relativePath = Path.GetRelativePath(stagingDirectory, filePath)
+                .Replace('\\', '/');
+
+            if (!allowedPaths.Contains(relativePath))
+            {
+                File.Delete(filePath);
+            }
+        }
+
+        foreach (var directory in Directory
+                     .EnumerateDirectories(stagingDirectory, "*", SearchOption.AllDirectories)
+                     .OrderByDescending(path => path.Length))
+        {
+            if (!Directory.EnumerateFileSystemEntries(directory).Any())
+            {
+                Directory.Delete(directory);
+            }
         }
     }
 
