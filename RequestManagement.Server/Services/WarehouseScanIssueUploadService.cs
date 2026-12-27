@@ -200,13 +200,8 @@ public sealed class WarehouseScanIssueUploadService(
                 _dbContext.Stocks.Add(destinationStock);
             }
 
-            // Reuse the latest WarehouseScan document for the equipment and
-            // destination warehouse. A deterministic fallback keeps concurrent
-            // uploads for the same pair on the same document code.
-            var transferCode = await FindOrCreateTransferDocumentCodeAsync(
-                equipmentId,
-                item.DestinationWarehouseId,
-                cancellationToken);
+            // The document number is assigned in 1C after the document is created.
+            const string transferCode = "";
 
             // A warehouse may contain multiple Stock rows for the same
             // nomenclature. Split the expense across available rows so the
@@ -345,27 +340,6 @@ public sealed class WarehouseScanIssueUploadService(
                 item.ClientIssueId,
                 "Не удалось провести перемещение на сервере. Запись сохранена на устройстве; повторите отправку.");
         }
-    }
-
-    private async Task<string> FindOrCreateTransferDocumentCodeAsync(
-        int equipmentId,
-        int destinationWarehouseId,
-        CancellationToken cancellationToken)
-    {
-        var existingDocumentCode = await (
-            from expense in _dbContext.Expenses.AsNoTracking()
-            join incoming in _dbContext.Incomings.AsNoTracking()
-                on expense.Code equals incoming.Code
-            where expense.EquipmentId == equipmentId &&
-                  expense.Code != null &&
-                  incoming.DocType == WarehouseScanDocumentType &&
-                  incoming.Stock.WarehouseId == destinationWarehouseId
-            group incoming by expense.Code into document
-            orderby document.Max(item => item.Date) descending
-            select document.Key
-        ).FirstOrDefaultAsync(cancellationToken);
-
-        return existingDocumentCode ?? $"WS-G{equipmentId}-{destinationWarehouseId}";
     }
 
     private async Task<bool> IsSameTransferAsync(
