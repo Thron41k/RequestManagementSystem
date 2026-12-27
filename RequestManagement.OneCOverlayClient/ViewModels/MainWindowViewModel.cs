@@ -12,7 +12,8 @@ namespace OneCOverlayClient.ViewModels;
 
 public partial class MainWindowViewModel : ObservableObject
 {
-    private readonly MaterialsInUseViewModel _materialsInUseViewModel;\n    private readonly WarehouseTransferViewModel _warehouseTransferViewModel;
+    private readonly MaterialsInUseViewModel _materialsInUseViewModel;
+    private readonly WarehouseTransferViewModel _warehouseTransferViewModel;
     private readonly IWindowService _windowService;
     private readonly IMessageBus _messageBus;
     private readonly IWarehouseLookupService _warehouseLookupService;
@@ -27,10 +28,12 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(MaterialsInUseCommand))]
+    [NotifyCanExecuteChangedFor(nameof(MoveCommand))]
     private DateTime? _startDate = DateTime.Today;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(MaterialsInUseCommand))]
+    [NotifyCanExecuteChangedFor(nameof(MoveCommand))]
     private DateTime? _endDate = DateTime.Today;
 
     [ObservableProperty]
@@ -62,11 +65,13 @@ public partial class MainWindowViewModel : ObservableObject
 
     public MainWindowViewModel(
         MaterialsInUseViewModel materialsInUseViewModel,
+        WarehouseTransferViewModel warehouseTransferViewModel,
         IWindowService windowService,
         IMessageBus messageBus,
         IWarehouseLookupService warehouseLookupService)
     {
-        _materialsInUseViewModel = materialsInUseViewModel;\n        _warehouseTransferViewModel = warehouseTransferViewModel;
+        _materialsInUseViewModel = materialsInUseViewModel;
+        _warehouseTransferViewModel = warehouseTransferViewModel;
         _windowService = windowService;
         _messageBus = messageBus;
         _warehouseLookupService = warehouseLookupService;
@@ -194,27 +199,7 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         var materialsInUseView = new MaterialsInUseView(_materialsInUseViewModel);
-        var window = new Window
-        {
-            Content = materialsInUseView,
-            Title = string.Empty,
-            Width = 729,
-            Height = 118,
-            Left = 1130,
-            Top = 50,
-            ResizeMode = ResizeMode.NoResize,
-            WindowStyle = WindowStyle.None,
-            Topmost = true,
-            ShowInTaskbar = false
-        };
-
-        window.MouseLeftButtonDown += (_, e) =>
-        {
-            if (e.ButtonState == MouseButtonState.Pressed)
-            {
-                window.DragMove();
-            }
-        };
+        var window = CreateOverlayWindow(materialsInUseView);
 
         _windowService.Hide(this);
         try
@@ -243,9 +228,37 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         var transferView = new WarehouseTransferView(_warehouseTransferViewModel);
+        var window = CreateOverlayWindow(transferView);
+
+        _windowService.Hide(this);
+        try
+        {
+            await _warehouseTransferViewModel.Init(
+                warehouse,
+                startDate.Date,
+                endDate.Date);
+
+            window.ShowDialog();
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                $"Не удалось загрузить перемещения.\n{exception.Message}",
+                "Перемещение",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+        finally
+        {
+            _windowService.Show(this);
+        }
+    }
+
+    private static Window CreateOverlayWindow(UIElement content)
+    {
         var window = new Window
         {
-            Content = transferView,
+            Content = content,
             Title = string.Empty,
             Width = 729,
             Height = 118,
@@ -265,27 +278,6 @@ public partial class MainWindowViewModel : ObservableObject
             }
         };
 
-        _windowService.Hide(this);
-        try
-        {
-            await _warehouseTransferViewModel.Init(
-                warehouse,
-                startDate.Date,
-                endDate.Date);
-
-            window.ShowDialog();
-        }
-        catch (Exception exception)
-        {
-            MessageBox.Show(
-                $"Не удалось загрузить перемещения.\\n{exception.Message}",
-                "Перемещение",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
-        }
-        finally
-        {
-            _windowService.Show(this);
-        }
+        return window;
     }
 }
