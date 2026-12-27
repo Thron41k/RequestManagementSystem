@@ -52,6 +52,37 @@ jobs:
             throw "PowerShell release script contains syntax errors."
           }
 
+          $installerSource = Get-Content -LiteralPath "$PWD/RequestManagement.OneCOverlayClient/Services/UpdateInstaller.cs" -Raw
+          $installerMatch = [regex]::Match(
+            $installerSource,
+            'var script = \$\$"""(?<script>.*?)"""\s*;',
+            [System.Text.RegularExpressions.RegexOptions]::Singleline
+          )
+
+          if (-not $installerMatch.Success) {
+            throw "Could not extract the generated update installer script."
+          }
+
+          $installerScript = [regex]::Replace(
+            $installerMatch.Groups["script"].Value,
+            '\{\{.*?\}\}',
+            "'placeholder'",
+            [System.Text.RegularExpressions.RegexOptions]::Singleline
+          )
+
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseInput(
+            $installerScript,
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+
+          if ($errors.Count -gt 0) {
+            $errors | Format-List | Out-String | Write-Host
+            throw "Generated update installer script contains syntax errors."
+          }
+
   build-overlay:
     name: Build OneCOverlayClient (.NET 9)
     runs-on: windows-latest
