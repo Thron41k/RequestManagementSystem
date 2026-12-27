@@ -19,5 +19,6 @@
     <Protobuf Include="..\RequestManagement.Server\Protos\incoming.proto" GrpcServices="Client" />
     <Protobuf Include="..\RequestManagement.Server\Protos\warehouse.proto" GrpcServices="Client" />
     <Protobuf Include="..\RequestManagement.Server\Protos\equipment.proto" GrpcServices="Client" />
+    <Protobuf Include="..\RequestManagement.Server\Protos\expense.proto" GrpcServices="Client" />
   </ItemGroup>
 </Project>
