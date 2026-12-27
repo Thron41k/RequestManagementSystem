@@ -12,7 +12,7 @@ namespace OneCOverlayClient.ViewModels;
 
 public partial class MainWindowViewModel : ObservableObject
 {
-    private readonly MaterialsInUseViewModel _materialsInUseViewModel;
+    private readonly MaterialsInUseViewModel _materialsInUseViewModel;\n    private readonly WarehouseTransferViewModel _warehouseTransferViewModel;
     private readonly IWindowService _windowService;
     private readonly IMessageBus _messageBus;
     private readonly IWarehouseLookupService _warehouseLookupService;
@@ -54,7 +54,11 @@ public partial class MainWindowViewModel : ObservableObject
         EndDate.HasValue &&
         StartDate.Value.Date <= EndDate.Value.Date;
 
-    private bool CanMove() => SelectedWarehouse is not null;
+    private bool CanMove() =>
+        SelectedWarehouse is not null &&
+        StartDate.HasValue &&
+        EndDate.HasValue &&
+        StartDate.Value.Date <= EndDate.Value.Date;
 
     public MainWindowViewModel(
         MaterialsInUseViewModel materialsInUseViewModel,
@@ -62,7 +66,7 @@ public partial class MainWindowViewModel : ObservableObject
         IMessageBus messageBus,
         IWarehouseLookupService warehouseLookupService)
     {
-        _materialsInUseViewModel = materialsInUseViewModel;
+        _materialsInUseViewModel = materialsInUseViewModel;\n        _warehouseTransferViewModel = warehouseTransferViewModel;
         _windowService = windowService;
         _messageBus = messageBus;
         _warehouseLookupService = warehouseLookupService;
@@ -229,17 +233,59 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(CanMove))]
-    private void Move()
+    private async Task Move()
     {
-        if (SelectedWarehouse is null)
+        if (SelectedWarehouse is not { } warehouse ||
+            StartDate is not { } startDate ||
+            EndDate is not { } endDate)
         {
             return;
         }
 
-        MessageBox.Show(
-            $"Склад «{SelectedWarehouse.Name}» выбран. Сценарий перемещения будет подключён отдельным этапом.",
-            "Перемещение",
-            MessageBoxButton.OK,
-            MessageBoxImage.Information);
+        var transferView = new WarehouseTransferView(_warehouseTransferViewModel);
+        var window = new Window
+        {
+            Content = transferView,
+            Title = string.Empty,
+            Width = 729,
+            Height = 118,
+            Left = 1130,
+            Top = 50,
+            ResizeMode = ResizeMode.NoResize,
+            WindowStyle = WindowStyle.None,
+            Topmost = true,
+            ShowInTaskbar = false
+        };
+
+        window.MouseLeftButtonDown += (_, e) =>
+        {
+            if (e.ButtonState == MouseButtonState.Pressed)
+            {
+                window.DragMove();
+            }
+        };
+
+        _windowService.Hide(this);
+        try
+        {
+            await _warehouseTransferViewModel.Init(
+                warehouse,
+                startDate.Date,
+                endDate.Date);
+
+            window.ShowDialog();
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                $"Не удалось загрузить перемещения.\\n{exception.Message}",
+                "Перемещение",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+        finally
+        {
+            _windowService.Show(this);
+        }
     }
 }
