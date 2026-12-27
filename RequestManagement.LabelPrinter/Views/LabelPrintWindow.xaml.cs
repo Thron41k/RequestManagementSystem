@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using Microsoft.Extensions.DependencyInjection;
 using RequestManagement.LabelPrinter.Models;
+using RequestManagement.LabelPrinter.Services;
 using RequestManagement.LabelPrinter.ViewModels;
 
 namespace RequestManagement.LabelPrinter.Views;
