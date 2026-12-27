@@ -53,6 +53,9 @@ public static class ServiceConfigurator
         services.AddSingleton(serviceProvider =>
             new WarehouseService.WarehouseServiceClient(serviceProvider.GetRequiredService<GrpcChannel>()));
 
+        services.AddSingleton(serviceProvider =>
+            new ExpenseService.ExpenseServiceClient(serviceProvider.GetRequiredService<GrpcChannel>()));
+
         services.AddSingleton<IWindowService, WindowService>();
         services.AddSingleton<IGrpcClientFactory, GrpcClientFactory>();
 
