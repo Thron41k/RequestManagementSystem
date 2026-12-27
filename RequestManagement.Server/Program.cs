@@ -17,6 +17,7 @@ builder.Services.AddScoped<IStockService, StockService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IExpenseService, ExpenseService>();
+builder.Services.AddScoped<IWarehouseTransferService, WarehouseTransferService>();
 builder.Services.AddScoped<IIncomingService, IncomingService>();
 builder.Services.AddScoped<WarehouseScanIssueUploadService>();
 builder.Services.AddScoped<WarehouseScanTransferDeletionService>();
