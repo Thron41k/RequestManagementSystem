@@ -85,20 +85,11 @@ public sealed class UpdateInstaller
             function Start-UpdatedApplication {
                 param(
                     [string]$TargetPath,
-                    [string]$WorkingDirectory,
-                    [string]$ProcessName,
-                    [bool]$RequiresElevation
+                    [string]$WorkingDirectory
                 )
 
-                if (-not $RequiresElevation) {
-                    $process = Start-Process -FilePath $TargetPath -WorkingDirectory $WorkingDirectory -PassThru -ErrorAction Stop
-                    return $process
-                }
-
-                # The installer is elevated only when the installation directory requires it.
-                # Launch the application directly: custom RDP shells may not run Explorer.
-                $process = Start-Process -FilePath $TargetPath -WorkingDirectory $WorkingDirectory -PassThru -ErrorAction Stop
-                return $process
+                # Launch directly. Custom RDP shells may not run Explorer.
+                return Start-Process -FilePath $TargetPath -WorkingDirectory $WorkingDirectory -PassThru -ErrorAction Stop
             }
 
             function Get-SafeDestination {
@@ -206,8 +197,8 @@ public sealed class UpdateInstaller
                     throw "После обновления не найден исполняемый файл: $targetPath"
                 }
 
-                Write-UpdateLog 'Файлы обновлены. Запуск приложения от имени текущего пользователя.'
-                $newProcess = Start-UpdatedApplication -TargetPath $targetPath -WorkingDirectory $targetDirectory -ProcessName $applicationProcessName -RequiresElevation $requiresElevation
+                Write-UpdateLog 'Файлы обновлены. Запуск обновлённого приложения.'
+                $newProcess = Start-UpdatedApplication -TargetPath $targetPath -WorkingDirectory $targetDirectory
                 Start-Sleep -Seconds {{NewProcessStartupTimeoutSeconds}}
                 $newProcess.Refresh()
 
@@ -267,7 +258,7 @@ public sealed class UpdateInstaller
 
                 if (Test-Path -LiteralPath $targetPath -PathType Leaf) {
                     try {
-                        $null = Start-UpdatedApplication -TargetPath $targetPath -WorkingDirectory $targetDirectory -ProcessName $applicationProcessName -RequiresElevation $requiresElevation
+                        $null = Start-UpdatedApplication -TargetPath $targetPath -WorkingDirectory $targetDirectory
                         Write-UpdateLog 'Предыдущая версия приложения запущена повторно от имени текущего пользователя.'
                     }
                     catch {
