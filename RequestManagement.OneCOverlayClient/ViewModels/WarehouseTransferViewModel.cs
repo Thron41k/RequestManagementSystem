@@ -152,9 +152,21 @@ public partial class WarehouseTransferViewModel : ObservableObject
 
         var document = _documents[_documentIndex];
         MainSelectedExpense = document.Items[0];
-        DestinationWarehouseName = MainSelectedExpense.DestinationWarehouse?.Name
-            ?? "Склад получателя не определён";
-        DestinationWarehouseCode = MainSelectedExpense.DestinationWarehouse?.Code ?? string.Empty;
+        var destinationWarehouses = document.Items
+            .Select(expense => expense.DestinationWarehouse)
+            .Where(warehouse => warehouse is not null)
+            .DistinctBy(warehouse => warehouse.Id)
+            .ToArray();
+
+        DestinationWarehouseName = destinationWarehouses.Length switch
+        {
+            0 => "Склад получателя не определён",
+            1 => destinationWarehouses[0].Name,
+            _ => "Несколько складов получателей"
+        };
+        DestinationWarehouseCode = destinationWarehouses.Length == 1
+            ? destinationWarehouses[0].Code ?? string.Empty
+            : string.Empty;
         DocumentNumber = document.DocumentNumber;
         MainProgress = $"{_documentIndex + 1}/{_documents.Count}";
         _itemIndex = 0;
