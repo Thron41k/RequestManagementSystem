@@ -4,6 +4,8 @@ option csharp_namespace = "RequestManagement.Server.Controllers";
 
 service ExpenseService {
   rpc GetAllExpenses (GetAllExpensesRequest) returns (GetAllExpensesResponse);
+  rpc GetWarehouseTransfers (GetWarehouseTransfersRequest) returns (GetAllExpensesResponse);
+  rpc UpdateWarehouseTransferDocumentNumber (UpdateWarehouseTransferDocumentNumberRequest) returns (UpdateWarehouseTransferDocumentNumberResponse);
   rpc GetAllExpensesForMiU (GetAllExpensesForMiURequest) returns (GetAllExpensesResponse);
   rpc CreateExpense (CreateExpenseRequest) returns (CreateExpenseResponse);
   rpc UpdateExpense (UpdateExpenseRequest) returns (UpdateExpenseResponse);
@@ -54,6 +56,22 @@ message GetAllExpensesRequest {
   string to_date = 7;
 }
 
+message GetWarehouseTransfersRequest {
+  int32 warehouse_id = 1;
+  string date_from = 2;
+  string date_to = 3;
+}
+
+message UpdateWarehouseTransferDocumentNumberRequest {
+  int32 warehouse_id = 1;
+  repeated int32 expense_ids = 2;
+  string document_number = 3;
+}
+
+message UpdateWarehouseTransferDocumentNumberResponse {
+  bool success = 1;
+}
+
 message GetAllExpensesResponse {
   repeated Expense expenses = 1;
 }
@@ -100,6 +118,7 @@ message ExpenseEquipment {
 message ExpenseWarehouse {
     int32 id = 1;
     string name = 2;
+    string code = 3;
 }
 
 message ExpenseStock {
