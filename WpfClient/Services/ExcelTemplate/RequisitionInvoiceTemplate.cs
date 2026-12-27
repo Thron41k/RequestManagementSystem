@@ -21,14 +21,16 @@ public class RequisitionInvoiceTemplate : ExcelTemplateWriterBase<IncomingPrintM
         templateSheet.Cells[14, 10].Value = data.Commissions?.ApproveForAct?.Position;
         templateSheet.Cells[14, 16].Value = data.Commissions?.ApproveForAct?.ShortName;
         var grouped = data.Incomings
-            .GroupBy(e => e.Code)
+            .GroupBy(e => string.IsNullOrWhiteSpace(e.Code) && e.ClientIssueId.HasValue
+                ? $"WS-{e.ClientIssueId.Value:N}"
+                : e.Code)
             .OrderBy(g => g.Key)
             .ToList();
         foreach (var group in grouped)
         {
             var startRow = startDataRow;
-            var code = group.Key;
-            var sheetName = ExcelHelpers.GetSafeSheetName(code);
+            var code = group.First().Code;
+            var sheetName = ExcelHelpers.GetSafeSheetName(group.Key);
             var newSheet = package.Workbook.Worksheets.Add(sheetName, templateSheet);
             newSheet.Cells[11, 2].Value = group.First().Date.ToString("dd.MM.yyyy");
             newSheet.Cells[4, 2].Value = $"ТРЕБОВАНИЕ - НАКЛАДНАЯ №{code}";
