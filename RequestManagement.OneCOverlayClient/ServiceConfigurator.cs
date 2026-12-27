@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using Grpc.Net.Client;
 using Grpc.Net.Client.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +19,21 @@ public static class ServiceConfigurator
     {
         var services = new ServiceCollection();
         services.AddMessageHandlers();
+
+        services.AddSingleton(_ =>
+        {
+            var httpClient = new HttpClient
+            {
+                Timeout = TimeSpan.FromMinutes(10)
+            };
+            httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(
+                "RequestManagement.OneCOverlayClient-Updater");
+            httpClient.DefaultRequestHeaders.Accept.Add(
+                new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+            return httpClient;
+        });
+        services.AddSingleton<AppUpdateService>();
+        services.AddSingleton<UpdateInstaller>();
 
         services.AddSingleton<ServerSettingsStore>();
         services.AddSingleton<SavedCredentialsStore>();
