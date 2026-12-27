@@ -25,8 +25,13 @@ public partial class WarehouseTransferViewModel : ObservableObject
     [ObservableProperty]
     private Expense? _selectedExpense;
 
-    [ObservableProperty]
     private string _documentNumber = string.Empty;
+
+    public string DocumentNumber
+    {
+        get => _documentNumber;
+        set => SetProperty(ref _documentNumber, value ?? string.Empty);
+    }
 
     [ObservableProperty]
     private string _destinationWarehouseName = "Не определён";
