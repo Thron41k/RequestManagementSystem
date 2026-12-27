@@ -18,6 +18,20 @@ public partial class App : Application
         ServiceProvider = ServiceConfigurator.ConfigureServices();
         ServiceProvider.ConfigureMessageHandlers();
 
+        try
+        {
+            ServiceProvider.GetRequiredService<WindowsStartupService>()
+                .MigrateLegacyRegistration();
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                $"Не удалось перенести автозапуск OneCOverlayClient в Планировщик заданий Windows.\n{exception.Message}",
+                "Настройка автозапуска",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+
         var loginWindow = ServiceProvider.GetRequiredService<LoginView>();
         MainWindow = loginWindow;
         loginWindow.Show();
