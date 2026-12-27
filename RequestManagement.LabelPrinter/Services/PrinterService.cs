@@ -9,7 +9,7 @@ public class PrinterService : IPrinterService
     [DllImport("winspool.drv", CharSet = CharSet.Auto, SetLastError = true)]
     private static extern bool GetDefaultPrinter(StringBuilder pszBuffer, ref int pcchBuffer);
 
-    public string GetDefaultPrinterName()
+    public string? GetDefaultPrinterName()
     {
         try
         {
