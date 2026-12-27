@@ -16,12 +16,12 @@ public class User : IEntity
     /// <summary>
     /// Логин пользователя
     /// </summary>
-    public string Login { get; set; }
+    public string Login { get; set; } = string.Empty;
 
     /// <summary>
     /// Пароль пользователя (хранится в зашифрованном виде)
     /// </summary>
-    public string Password { get; set; }
+    public string Password { get; set; } = string.Empty;
 
     /// <summary>
     /// Роль пользователя в системе
