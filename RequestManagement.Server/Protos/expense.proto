@@ -118,6 +118,7 @@ message ExpenseEquipment {
 message ExpenseWarehouse {
     int32 id = 1;
     string name = 2;
+    string code = 3;
 }
 
 message ExpenseStock {
