@@ -128,7 +128,7 @@ function Get-FileInventory {
 function New-ZipArchive {
     param(
         [Parameter(Mandatory = $true)][string]$SourceDirectory,
-        [Parameter(Mandatory = $true)][string[]]$RelativePaths,
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][string[]]$RelativePaths,
         [Parameter(Mandatory = $true)][string]$DestinationPath
     )
 
