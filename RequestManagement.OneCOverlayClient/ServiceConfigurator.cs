@@ -28,8 +28,6 @@ public static class ServiceConfigurator
             };
             httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(
                 "RequestManagement.OneCOverlayClient-Updater");
-            httpClient.DefaultRequestHeaders.Accept.Add(
-                new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
             return httpClient;
         });
         services.AddSingleton<AppUpdateService>();
