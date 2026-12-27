@@ -1,6 +1,7 @@
 using System.Windows;
 using RequestManagement.Common.Models;
 using RequestManagement.LabelPrinter.Models;
+using RequestManagement.LabelPrinter.Services;
 using RequestManagement.LabelPrinter.ViewModels;
 
 namespace RequestManagement.LabelPrinter.Views;
@@ -8,13 +9,19 @@ namespace RequestManagement.LabelPrinter.Views;
 public partial class LabelSelectionWindow : Window
 {
     private readonly LabelSelectionViewModel _viewModel;
+    private readonly GrpcEquipmentService _equipmentService;
+    private readonly GrpcEquipmentGroupService _equipmentGroupService;
 
     public LabelSelectionWindow(
         IEnumerable<LabelQueueItem> items,
-        IEnumerable<Equipment> equipment)
+        IEnumerable<Equipment> equipment,
+        GrpcEquipmentService equipmentService,
+        GrpcEquipmentGroupService equipmentGroupService)
     {
         InitializeComponent();
         _viewModel = new LabelSelectionViewModel(items, equipment);
+        _equipmentService = equipmentService;
+        _equipmentGroupService = equipmentGroupService;
         DataContext = _viewModel;
         _viewModel.EquipmentSelectionRequested += OnEquipmentSelectionRequested;
     }
@@ -22,7 +29,8 @@ public partial class LabelSelectionWindow : Window
     private void OnEquipmentSelectionRequested(LabelQueueItem item)
     {
         var picker = new EquipmentPickerWindow(
-            _viewModel.Equipment,
+            _equipmentService,
+            _equipmentGroupService,
             item.SelectedEquipment)
         {
             Owner = this

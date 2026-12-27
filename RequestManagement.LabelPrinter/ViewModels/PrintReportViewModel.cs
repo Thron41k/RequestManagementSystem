@@ -89,8 +89,7 @@ public partial class PrintReportViewModel : ObservableObject
     {
         try
         {
-            var drivers = await _driverService.GetAllAsync();
-            var picker = new DriverPickerWindow(drivers, SelectedFrp) { Owner = Owner };
+            var picker = new DriverPickerWindow(_driverService, SelectedFrp) { Owner = Owner };
             if (picker.ShowDialog() == true && picker.SelectedDriver is not null)
                 SelectedFrp = picker.SelectedDriver;
         }

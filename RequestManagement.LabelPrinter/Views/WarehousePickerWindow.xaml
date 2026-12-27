@@ -4,6 +4,7 @@
         xmlns:b="http://schemas.microsoft.com/xaml/behaviors"
         xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
         xmlns:behaviors="clr-namespace:RequestManagement.LabelPrinter.ViewModels.Behaviors"
+        xmlns:validationRules="clr-namespace:RequestManagement.LabelPrinter.ViewModels.ValidationRules"
         Title="Склады" Width="800" Height="600"
         WindowStartupLocation="CenterOwner">
     <Window.Resources>
@@ -29,8 +30,14 @@
                      materialDesign:TextFieldAssist.HasClearButton="True"
                      materialDesign:HintAssist.HintPaddingBrush="White"
                      Tag="{Binding ClearWarehouseNameCommand}"
-                     Text="{Binding NewWarehouseName, UpdateSourceTrigger=PropertyChanged}"
                      Style="{StaticResource MaterialDesignOutlinedTextBox}">
+                <TextBox.Text>
+                    <Binding Path="NewWarehouseName" Mode="TwoWay" UpdateSourceTrigger="PropertyChanged">
+                        <Binding.ValidationRules>
+                            <validationRules:NotEmptyValidationRule ValidatesOnTargetUpdated="True"/>
+                        </Binding.ValidationRules>
+                    </Binding>
+                </TextBox.Text>
                 <b:Interaction.Behaviors>
                     <behaviors:MouseClickCommandBehavior/>
                 </b:Interaction.Behaviors>
@@ -47,8 +54,14 @@
                      materialDesign:TextFieldAssist.HasClearButton="True"
                      materialDesign:HintAssist.HintPaddingBrush="White"
                      Tag="{Binding ClearWarehouseCodeCommand}"
-                     Text="{Binding NewWarehouseCode, UpdateSourceTrigger=PropertyChanged}"
                      Style="{StaticResource MaterialDesignOutlinedTextBox}">
+                <TextBox.Text>
+                    <Binding Path="NewWarehouseCode" Mode="TwoWay" UpdateSourceTrigger="PropertyChanged">
+                        <Binding.ValidationRules>
+                            <validationRules:NotEmptyValidationRule ValidatesOnTargetUpdated="True"/>
+                        </Binding.ValidationRules>
+                    </Binding>
+                </TextBox.Text>
                 <b:Interaction.Behaviors>
                     <behaviors:MouseClickCommandBehavior/>
                 </b:Interaction.Behaviors>
@@ -56,13 +69,19 @@
             <TextBox materialDesign:HintAssist.Hint="МОЛ"
                      Margin="15,0,0,0"
                      Tag="{Binding ClearSelectedFinanciallyResponsiblePersonCommand}"
-                     Text="{Binding SelectedFinanciallyResponsiblePerson.FullName, Mode=OneWay}"
                      IsReadOnly="True"
                      materialDesign:TextFieldAssist.HasClearButton="True"
                      materialDesign:HintAssist.HintPaddingBrush="White"
                      materialDesign:HintAssist.FloatingScale="1"
                      FontSize="14" AcceptsReturn="True" Width="350"
                      Style="{StaticResource MaterialDesignOutlinedTextBox}">
+                <TextBox.Text>
+                    <Binding Path="SelectedFinanciallyResponsiblePerson.FullName" Mode="OneWay">
+                        <Binding.ValidationRules>
+                            <validationRules:NotEmptyValidationRule ValidatesOnTargetUpdated="True"/>
+                        </Binding.ValidationRules>
+                    </Binding>
+                </TextBox.Text>
                 <b:Interaction.Behaviors>
                     <behaviors:MouseClickCommandBehavior Command="{Binding SelectFinanciallyResponsiblePersonCommand}"/>
                 </b:Interaction.Behaviors>

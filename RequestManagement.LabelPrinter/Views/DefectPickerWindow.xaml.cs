@@ -1,67 +1,45 @@
-using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Windows;
-using System.Windows.Data;
 using RequestManagement.Common.Models;
+using RequestManagement.LabelPrinter.Services;
+using RequestManagement.LabelPrinter.ViewModels;
 
 namespace RequestManagement.LabelPrinter.Views;
 
-public partial class DefectPickerWindow : Window, INotifyPropertyChanged
+public partial class DefectPickerWindow : Window
 {
-    private string _filterText = string.Empty;
-    private Defect? _selectedDefect;
+    private readonly DefectPickerViewModel _viewModel;
+    private readonly Defect? _initialSelection;
 
-    public DefectPickerWindow(IEnumerable<Defect> defects, Defect? selectedDefect)
+    public DefectPickerWindow(
+        GrpcDefectService defectService,
+        GrpcDefectGroupService defectGroupService,
+        Defect? selectedDefect)
     {
         InitializeComponent();
-        Defects = new ObservableCollection<Defect>(defects);
-        _selectedDefect = Defects.FirstOrDefault(item => item.Id == selectedDefect?.Id);
-        DefectsView = CollectionViewSource.GetDefaultView(Defects);
-        DefectsView.Filter = FilterDefect;
-        DataContext = this;
+        _initialSelection = selectedDefect;
+        _viewModel = new DefectPickerViewModel(defectService, defectGroupService, this);
+        DataContext = _viewModel;
+        _viewModel.CloseWindowRequested += ViewModel_CloseWindowRequested;
+        Loaded += Window_Loaded;
+        Closed += Window_Closed;
     }
 
-    public event PropertyChangedEventHandler? PropertyChanged;
-    public ObservableCollection<Defect> Defects { get; }
-    public ICollectionView DefectsView { get; }
+    public Defect? SelectedDefect => _viewModel.SelectedDefect;
 
-    public string FilterText
+    private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
-        get => _filterText;
-        set
-        {
-            if (_filterText == value) return;
-            _filterText = value;
-            DefectsView.Refresh();
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FilterText)));
-        }
+        Loaded -= Window_Loaded;
+        await _viewModel.LoadAsync(_initialSelection);
     }
 
-    public Defect? SelectedDefect
+    private void ViewModel_CloseWindowRequested(object? sender, EventArgs e)
     {
-        get => _selectedDefect;
-        set
-        {
-            if (ReferenceEquals(_selectedDefect, value)) return;
-            _selectedDefect = value;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedDefect)));
-        }
+        if (_viewModel.SelectedDefect is not null) DialogResult = true;
     }
 
-    private bool FilterDefect(object item) =>
-        item is Defect defect &&
-        (string.IsNullOrWhiteSpace(FilterText) ||
-         defect.Name.Contains(FilterText, StringComparison.OrdinalIgnoreCase));
-
-    private void DefectGrid_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    private void Window_Closed(object? sender, EventArgs e)
     {
-        if (SelectedDefect is not null) DialogResult = true;
+        _viewModel.CloseWindowRequested -= ViewModel_CloseWindowRequested;
+        Closed -= Window_Closed;
     }
-
-    private void Accept_Click(object sender, RoutedEventArgs e)
-    {
-        if (SelectedDefect is not null) DialogResult = true;
-    }
-
-    private void Cancel_Click(object sender, RoutedEventArgs e) => DialogResult = false;
 }

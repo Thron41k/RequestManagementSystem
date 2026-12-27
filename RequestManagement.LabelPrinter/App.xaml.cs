@@ -85,6 +85,14 @@ public partial class App : Application
             options.Address = serverAddress)
             .AddInterceptor<AuthTokenInterceptor>();
 
+        services.AddGrpcClient<DefectGroupService.DefectGroupServiceClient>(options =>
+            options.Address = serverAddress)
+            .AddInterceptor<AuthTokenInterceptor>();
+
+        services.AddGrpcClient<EquipmentGroupService.EquipmentGroupServiceClient>(options =>
+            options.Address = serverAddress)
+            .AddInterceptor<AuthTokenInterceptor>();
+
         services.AddGrpcClient<CommissionsService.CommissionsServiceClient>(options =>
             options.Address = serverAddress)
             .AddInterceptor<AuthTokenInterceptor>();
@@ -96,6 +104,8 @@ public partial class App : Application
         services.AddTransient<GrpcExpenseService>();
         services.AddTransient<GrpcDriverService>();
         services.AddTransient<GrpcDefectService>();
+        services.AddTransient<GrpcDefectGroupService>();
+        services.AddTransient<GrpcEquipmentGroupService>();
         services.AddTransient<GrpcCommissionsService>();
         services.AddTransient<PrintReportViewModel>();
         services.AddTransient<PrintReportWindow>();

@@ -29,8 +29,6 @@ public partial class WarehousePickerViewModel : ObservableObject
 
     public event EventHandler? CloseWindowRequested;
     public bool DialogResult { get; private set; }
-    public IReadOnlyList<Driver> Drivers { get; private set; } = [];
-
     public WarehousePickerViewModel(
         GrpcWarehouseService warehouseService,
         GrpcDriverService driverService)
@@ -66,12 +64,8 @@ public partial class WarehousePickerViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var driversTask = _driverService.GetAllAsync();
-            var warehousesTask = _warehouseService.GetAllAsync();
-            await Task.WhenAll(driversTask, warehousesTask);
-            Drivers = driversTask.Result;
-            OnPropertyChanged(nameof(Drivers));
-            WarehouseList = new ObservableCollection<Warehouse>(warehousesTask.Result);
+            var warehouses = await _warehouseService.GetAllAsync();
+            WarehouseList = new ObservableCollection<Warehouse>(warehouses);
             WarehouseViewSource = new CollectionViewSource { Source = WarehouseList };
             SelectedWarehouse = initialWarehouse is null
                 ? null
@@ -96,7 +90,7 @@ public partial class WarehousePickerViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var items = await _warehouseService.GetAllAsync(FilterText);
+            var items = await _warehouseService.GetAllAsync(FilterText.Trim().ToLowerInvariant());
             WarehouseList = new ObservableCollection<Warehouse>(items);
             WarehouseViewSource = new CollectionViewSource { Source = WarehouseList };
             foreach (var sort in sorts)
@@ -218,7 +212,9 @@ public partial class WarehousePickerViewModel : ObservableObject
     [RelayCommand]
     private void SelectFinanciallyResponsiblePerson()
     {
-        var picker = new RequestManagement.LabelPrinter.Views.DriverPickerWindow(Drivers, SelectedFinanciallyResponsiblePerson)
+        var picker = new RequestManagement.LabelPrinter.Views.DriverPickerWindow(
+            _driverService,
+            SelectedFinanciallyResponsiblePerson)
         {
             Owner = _owner
         };

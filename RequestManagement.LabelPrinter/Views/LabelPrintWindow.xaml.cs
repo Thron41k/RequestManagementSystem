@@ -14,14 +14,23 @@ public partial class LabelPrintWindow : Window
     private readonly IncomingPrintViewModel _viewModel;
     private readonly GrpcWarehouseService _warehouseService;
     private readonly GrpcDriverService _driverService;
+    private readonly GrpcEquipmentService _equipmentService;
+    private readonly GrpcEquipmentGroupService _equipmentGroupService;
     private bool _isInitialized;
 
-    public LabelPrintWindow(IncomingPrintViewModel viewModel, GrpcWarehouseService warehouseService, GrpcDriverService driverService)
+    public LabelPrintWindow(
+        IncomingPrintViewModel viewModel,
+        GrpcWarehouseService warehouseService,
+        GrpcDriverService driverService,
+        GrpcEquipmentService equipmentService,
+        GrpcEquipmentGroupService equipmentGroupService)
     {
         InitializeComponent();
         _viewModel = viewModel;
         _warehouseService = warehouseService;
         _driverService = driverService;
+        _equipmentService = equipmentService;
+        _equipmentGroupService = equipmentGroupService;
         DataContext = viewModel;
         Loaded += Window_Loaded;
     }
@@ -102,7 +111,11 @@ public partial class LabelPrintWindow : Window
             return;
         }
 
-        var dialog = new LabelSelectionWindow(items, _viewModel.Equipment)
+        var dialog = new LabelSelectionWindow(
+            items,
+            _viewModel.Equipment,
+            _equipmentService,
+            _equipmentGroupService)
         {
             Owner = this
         };
