@@ -1,68 +1,50 @@
-using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Windows;
-using System.Windows.Data;
 using RequestManagement.Common.Models;
+using RequestManagement.LabelPrinter.Services;
+using RequestManagement.LabelPrinter.ViewModels;
 
 namespace RequestManagement.LabelPrinter.Views;
 
-public partial class CommissionsPickerWindow : Window, INotifyPropertyChanged
+public partial class CommissionsPickerWindow : Window
 {
-    private string _filterText = string.Empty;
-    private Commissions? _selectedCommissions;
+    private readonly CommissionsPickerViewModel _viewModel;
+    private readonly Commissions? _initialSelection;
 
-    public CommissionsPickerWindow(IEnumerable<Commissions> commissions, Commissions? selected)
+    public CommissionsPickerWindow(
+        GrpcCommissionsService commissionsService,
+        GrpcDriverService driverService,
+        Commissions? selectedCommissions)
     {
         InitializeComponent();
-        Commissions = new ObservableCollection<Commissions>(commissions);
-        _selectedCommissions = Commissions.FirstOrDefault(x => x.Id == selected?.Id);
-        CommissionsView = CollectionViewSource.GetDefaultView(Commissions);
-        CommissionsView.Filter = Filter;
-        DataContext = this;
+
+        _initialSelection = selectedCommissions;
+        _viewModel = new CommissionsPickerViewModel(commissionsService, driverService, this);
+        DataContext = _viewModel;
+
+        _viewModel.CloseRequested += ViewModel_CloseRequested;
+        Loaded += Window_Loaded;
+        Closed += Window_Closed;
     }
 
-    public event PropertyChangedEventHandler? PropertyChanged;
-    public ObservableCollection<Commissions> Commissions { get; }
-    public ICollectionView CommissionsView { get; }
+    public Commissions? SelectedCommissions => _viewModel.SelectedCommissions;
 
-    public string FilterText
+    private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
-        get => _filterText;
-        set
+        Loaded -= Window_Loaded;
+        await _viewModel.LoadAsync(_initialSelection);
+    }
+
+    private void ViewModel_CloseRequested(object? sender, EventArgs e)
+    {
+        if (_viewModel.SelectedCommissions is not null)
         {
-            if (_filterText == value) return;
-            _filterText = value;
-            CommissionsView.Refresh();
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FilterText)));
+            DialogResult = true;
         }
     }
 
-    public Commissions? SelectedCommissions
+    private void Window_Closed(object? sender, EventArgs e)
     {
-        get => _selectedCommissions;
-        set
-        {
-            if (ReferenceEquals(_selectedCommissions, value)) return;
-            _selectedCommissions = value;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedCommissions)));
-        }
+        _viewModel.CloseRequested -= ViewModel_CloseRequested;
+        Closed -= Window_Closed;
     }
-
-    private bool Filter(object value) =>
-        value is Commissions item &&
-        (string.IsNullOrWhiteSpace(FilterText) ||
-         item.Name.Contains(FilterText, StringComparison.OrdinalIgnoreCase) ||
-         item.BranchName.Contains(FilterText, StringComparison.OrdinalIgnoreCase));
-
-    private void CommissionsGrid_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
-    {
-        if (SelectedCommissions is not null) DialogResult = true;
-    }
-
-    private void Accept_Click(object sender, RoutedEventArgs e)
-    {
-        if (SelectedCommissions is not null) DialogResult = true;
-    }
-
-    private void Cancel_Click(object sender, RoutedEventArgs e) => DialogResult = false;
 }

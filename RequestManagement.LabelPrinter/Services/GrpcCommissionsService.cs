@@ -28,6 +28,62 @@ public sealed class GrpcCommissionsService(CommissionsService.CommissionsService
         }).ToList();
     }
 
+    public async Task<int> CreateCommissionsAsync(
+        CommonCommissions commission,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(commission);
+
+        var response = await client.CreateCommissionsAsync(new CreateCommissionsRequest
+        {
+            Name = commission.Name,
+            BranchName = commission.BranchName,
+            ApproveActId = commission.ApproveForAct?.Id ?? 0,
+            ApproveDefectAndLimitId = commission.ApproveForDefectAndLimit?.Id ?? 0,
+            ChairmanId = commission.Chairman?.Id ?? 0,
+            Member1Id = commission.Member1?.Id ?? 0,
+            Member2Id = commission.Member2?.Id ?? 0,
+            Member3Id = commission.Member3?.Id ?? 0,
+            Member4Id = commission.Member4?.Id ?? 0
+        }, cancellationToken: cancellationToken);
+
+        return response.Id;
+    }
+
+    public async Task<bool> UpdateCommissionsAsync(
+        CommonCommissions commission,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(commission);
+
+        var response = await client.UpdateCommissionsAsync(new UpdateCommissionsRequest
+        {
+            Id = commission.Id,
+            Name = commission.Name,
+            BranchName = commission.BranchName,
+            ApproveActId = commission.ApproveForAct?.Id ?? 0,
+            ApproveDefectAndLimitId = commission.ApproveForDefectAndLimit?.Id ?? 0,
+            ChairmanId = commission.Chairman?.Id ?? 0,
+            Member1Id = commission.Member1?.Id ?? 0,
+            Member2Id = commission.Member2?.Id ?? 0,
+            Member3Id = commission.Member3?.Id ?? 0,
+            Member4Id = commission.Member4?.Id ?? 0
+        }, cancellationToken: cancellationToken);
+
+        return response.Success;
+    }
+
+    public async Task<bool> DeleteCommissionsAsync(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await client.DeleteCommissionsAsync(
+            new DeleteCommissionsRequest { Id = id },
+            cancellationToken: cancellationToken);
+
+        return response.Success;
+    }
+
     private static CommonDriver? Map(CommissionsDriver? driver) =>
         driver is null ? null : new CommonDriver
         {
