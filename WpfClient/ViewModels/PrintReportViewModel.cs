@@ -301,11 +301,24 @@ public partial class PrintReportViewModel : ObservableObject
         // An expense contains the issuing warehouse, while the paired incoming
         // contains the receiving warehouse. Load the incoming rows for the same
         // period and match them by the shared document code.
-        var incomings = await _incomingService.GetAllIncomingsAsync(
-            string.Empty,
-            0,
-            _startDate.ToString(CultureInfo.CurrentCulture),
-            _endDate.ToString(CultureInfo.CurrentCulture));
+        List<Incoming> incomings;
+        try
+        {
+            incomings = await _incomingService.GetAllIncomingsAsync(
+                string.Empty,
+                0,
+                _startDate.ToString(CultureInfo.CurrentCulture),
+                _endDate.ToString(CultureInfo.CurrentCulture));
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                $"Не удалось получить приходные строки для печати требования-накладной.\n{exception.Message}",
+                "Печать требования-накладной",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            return;
+        }
 
         var matchingIncomings = incomings
             .Where(incoming =>
