@@ -105,7 +105,15 @@ jobs:
         run: dotnet build RequestManagement.OneCOverlayClient/RequestManagement.OneCOverlayClient.csproj --configuration Release --no-restore
 
       - name: Publish OneCOverlayClient (win-x64)
-        run: dotnet publish RequestManagement.OneCOverlayClient/RequestManagement.OneCOverlayClient.csproj --configuration Release --framework net9.0-windows10.0.26100.0 --runtime win-x64 --self-contained true --output artifacts/onec-overlay/publish -p:PublishSingleFile=false -p:PublishReadyToRun=true
+        run: >
+          dotnet publish RequestManagement.OneCOverlayClient/RequestManagement.OneCOverlayClient.csproj
+          --configuration Release
+          --framework net9.0-windows10.0.26100.0
+          --runtime win-x64
+          --self-contained true
+          --output artifacts/onec-overlay-ci
+          -p:PublishSingleFile=false
+          -p:PublishReadyToRun=true
 
   build-server:
     name: Build RequestManagement.Server (.NET 9)

@@ -30,7 +30,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\RequestManagement.Common\RequestManagement.Common.csproj" />
-    <ProjectReference Include="..\RequestManagement.GrpcClient\RequestManagement.GrpcClient.csproj" />
+    <ProjectReference Include="..\RequestManagement.Server\RequestManagement.Server.csproj" />
   </ItemGroup>
 
   <ItemGroup>
