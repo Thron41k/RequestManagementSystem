@@ -12,8 +12,7 @@ namespace RequestManagement.Server.Services;
 public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
     : IWarehouseTransferService
 {
-    // WarehouseScanIssueUploadService creates transfer expenses with DefectId = 36.
-    private const int TransferDefectId = 36;
+    private const string TransferDefectName = "Перемещение";
     private const string LegacyTransferDocumentType = "Перемещение";
     private const string WarehouseScanTransferDocumentType = "Перемещение WarehouseScan";
 
@@ -52,7 +51,7 @@ public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
                 .ThenInclude(defect => defect.DefectGroup)
             .Where(expense =>
                 expense.Stock.WarehouseId == warehouseId &&
-                expense.DefectId == TransferDefectId)
+                expense.Defect.Name == TransferDefectName)
             .Where(expense => expense.Date >= start && expense.Date < endExclusive)
             .OrderBy(expense => expense.Date)
             .ThenBy(expense => expense.Code)
@@ -99,7 +98,7 @@ public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
             if (expenses.Count != ids.Length ||
                 expenses.Any(expense =>
                     expense.Stock.WarehouseId != warehouseId ||
-                    expense.DefectId != TransferDefectId))
+                    expense.Defect.Name != TransferDefectName))
             {
                 throw new InvalidOperationException(
                     "Часть выбранных строк не относится к перемещению или выбранному складу. Обновление отменено.");
