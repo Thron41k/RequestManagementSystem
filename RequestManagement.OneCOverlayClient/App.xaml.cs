@@ -26,7 +26,7 @@ public partial class App : Application
         catch (Exception exception)
         {
             MessageBox.Show(
-                $"Не удалось перенести автозапуск OneCOverlayClient в Планировщик заданий Windows.\\n{exception.Message}",
+                $"Не удалось перенести автозапуск OneCOverlayClient в Планировщик заданий Windows.\n{exception.Message}",
                 "Настройка автозапуска",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
