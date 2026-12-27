@@ -1,8 +1,11 @@
 ﻿using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Windows;
 using System.Drawing.Printing;
 using Azure;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using RequestManagement.Common.Interfaces;
 using RequestManagement.Common.Models;
 using RequestManagement.WpfClient.Messages;
 using RequestManagement.WpfClient.Models;
@@ -17,6 +20,7 @@ public partial class PrintReportViewModel : ObservableObject
     private readonly IMessageBus _messageBus;
     private readonly IPrinterService _printerService;
     private readonly IExcelWriterService _excelWriterService;
+    private readonly IIncomingService _incomingService;
     private DateTime _startDate = DateTime.Now;
     private DateTime _endDate = DateTime.Now;
     private List<Expense> _listExpense = new();
@@ -36,11 +40,16 @@ public partial class PrintReportViewModel : ObservableObject
     {
 
     }
-    public PrintReportViewModel(IMessageBus messageBus, IPrinterService printerService, IExcelWriterService excelWriterService)
+    public PrintReportViewModel(
+        IMessageBus messageBus,
+        IPrinterService printerService,
+        IExcelWriterService excelWriterService,
+        IIncomingService incomingService)
     {
         _messageBus = messageBus;
         _printerService = printerService;
         _excelWriterService = excelWriterService;
+        _incomingService = incomingService;
         _messageBus.Subscribe<SelectResultMessage>(OnSelect);
     }
 
@@ -67,7 +76,7 @@ public partial class PrintReportViewModel : ObservableObject
         DocTypeList =
         [
             "Акты", "Лимитные карты", "Дефектные ведомости", "Ведомости выдачи АКБ и Автошин",
-                "Расходные материалы", "Эксплуатация"
+                "Расходные материалы", "Эксплуатация", "Требования-накладные"
         ];
         PrinterList = new ObservableCollection<string>(PrinterSettings.InstalledPrinters);
         SelectedPrinter = _printerService.GetDefaultPrinterName();
@@ -112,7 +121,7 @@ public partial class PrintReportViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void SaveToFile()
+    private async Task SaveToFile()
     {
         switch (_printDialogType)
         {
@@ -220,14 +229,7 @@ public partial class PrintReportViewModel : ObservableObject
                             "Передача в эксплуатацию");
                         break;
                     case 6:
-                        var actGsm = new ActPartsModel
-                        {
-                            Commissions = SelectedCommissions,
-                            Frp = SelectedFrp,
-                            Expenses = _listExpense
-                        };
-                        _excelWriterService.ExportAndSave(ExcelTemplateType.ActGsm, actGsm,
-                            "Акты ГСМ");
+                        await SaveExpenseRequisitionInvoicesAsync();
                         break;
                 }
                 break;
@@ -266,6 +268,96 @@ public partial class PrintReportViewModel : ObservableObject
             default:
                 throw new ArgumentOutOfRangeException();
         }
+    }
+
+    private async Task SaveExpenseRequisitionInvoicesAsync()
+    {
+        var expenseCodes = _listExpense
+            .Select(expense => expense.Code?.Trim())
+            .Where(code => !string.IsNullOrWhiteSpace(code))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (expenseCodes.Count == 0)
+        {
+            MessageBox.Show(
+                "У выбранных расходов отсутствуют номера документов.",
+                "Печать требования-накладной",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        // An expense contains the issuing warehouse, while the paired incoming
+        // contains the receiving warehouse. Load the incoming rows for the same
+        // period and match them by the shared document code.
+        List<Incoming> incomings;
+        try
+        {
+            incomings = await _incomingService.GetAllIncomingsAsync(
+                string.Empty,
+                0,
+                _startDate.ToString(CultureInfo.CurrentCulture),
+                _endDate.ToString(CultureInfo.CurrentCulture));
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                $"Не удалось получить приходные строки для печати требования-накладной.\n{exception.Message}",
+                "Печать требования-накладной",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            return;
+        }
+
+        var matchingIncomings = incomings
+            .Where(incoming =>
+                expenseCodes.Contains(incoming.Code) &&
+                incoming.DocType.Contains("Перемещение", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        if (matchingIncomings.Count == 0)
+        {
+            MessageBox.Show(
+                "Для выбранных расходов не найдены связанные приходные строки. " +
+                "Требование-накладная формируется только для расходов, у которых есть соответствующий документ перемещения.",
+                "Печать требования-накладной",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        var matchedCodes = matchingIncomings
+            .Select(incoming => incoming.Code)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var missingCodes = expenseCodes
+            .Where(code => !matchedCodes.Contains(code))
+            .OrderBy(code => code)
+            .ToList();
+
+        if (missingCodes.Count > 0)
+        {
+            MessageBox.Show(
+                "Для некоторых документов расхода не найдены связанные приходы. " +
+                "В файл попадут только найденные документы:\n" +
+                string.Join(", ", missingCodes),
+                "Печать требования-накладной",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+
+        var requisitionInvoices = new IncomingPrintModel
+        {
+            Commissions = SelectedCommissions,
+            StartDate = _startDate,
+            EndDate = _endDate,
+            Incomings = matchingIncomings
+        };
+
+        _excelWriterService.ExportAndSave(
+            ExcelTemplateType.RequisitionInvoice,
+            requisitionInvoices,
+            "Требования-накладные");
     }
 
     public void Init(List<MaterialsInUse> messageMaterialsInUse)
