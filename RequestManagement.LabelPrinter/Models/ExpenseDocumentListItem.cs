@@ -26,7 +26,6 @@ public sealed class ExpenseDocumentListItem
         EquipmentStateNumber = first.EquipmentStateNumber;
         DriverName = first.DriverName;
         ItemsCount = expenseItems.Length;
-        TotalQuantity = expenseItems.Sum(item => item.Quantity);
         Items = new ObservableCollection<ExpenseListItem>(expenseItems);
     }
 
@@ -38,7 +37,6 @@ public sealed class ExpenseDocumentListItem
     public string EquipmentStateNumber { get; }
     public string DriverName { get; }
     public int ItemsCount { get; }
-    public decimal TotalQuantity { get; }
     public ObservableCollection<ExpenseListItem> Items { get; }
 
     public static string CreateGroupingKey(ExpenseListItem expense)
