@@ -110,7 +110,8 @@ public partial class InitialStockImportViewModel(
         StatusText = $"Выбран склад: {warehouse.Name}.";
     }
 
-    public void ClearSelectedWarehouse()
+    [RelayCommand]
+    private void ClearSelectedWarehouse()
     {
         SelectedWarehouse = null;
         StatusText = "Выберите склад для загрузки или очистки.";

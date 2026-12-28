@@ -1,4 +1,7 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using RequestManagement.LabelPrinter.Services;
 using RequestManagement.LabelPrinter.ViewModels;
 
@@ -22,62 +25,16 @@ public partial class InitialStockImportWindow : Window
         DataContext = viewModel;
     }
 
-    private async void UploadButton_OnClick(object sender, RoutedEventArgs e)
-    {
-        if (!_viewModel.CanUpload || _viewModel.SelectedWarehouse is null)
-        {
-            return;
-        }
-
-        var answer = MessageBox.Show(
-            $"Перед загрузкой все остатки склада «{_viewModel.SelectedWarehouse.Name}» будут очищены и заменены данными из Excel.\n\n" +
-            $"Позиций к загрузке: {_viewModel.MaterialCount:N0}.\n" +
-            $"Дата остатков: {_viewModel.StockDate:dd.MM.yyyy}.\n\nПродолжить?",
-            "Замена начальных остатков",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning,
-            MessageBoxResult.No);
-
-        if (answer != MessageBoxResult.Yes)
-        {
-            return;
-        }
-
-        await _viewModel.UploadMaterialsCommand.ExecuteAsync(null);
-    }
-
-    private async void ClearWarehouseButton_OnClick(object sender, RoutedEventArgs e)
-    {
-        if (!_viewModel.CanClearWarehouse || _viewModel.SelectedWarehouse is null)
-        {
-            return;
-        }
-
-        var answer = MessageBox.Show(
-            $"Все остатки склада «{_viewModel.SelectedWarehouse.Name}» будут обнулены.\n\n" +
-            "Документы приходов и расходов не удаляются. Продолжить?",
-            "Очистка склада",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning,
-            MessageBoxResult.No);
-
-        if (answer != MessageBoxResult.Yes)
-        {
-            return;
-        }
-
-        await _viewModel.ClearWarehouseCommand.ExecuteAsync(null);
-    }
-
-    private void SelectWarehouseButton_OnClick(object sender, RoutedEventArgs e)
-    {
-        OpenWarehousePicker();
-    }
-
     private void WarehouseTextBox_OnPreviewMouseLeftButtonDown(
         object sender,
-        System.Windows.Input.MouseButtonEventArgs e)
+        MouseButtonEventArgs e)
     {
+        if (e.OriginalSource is DependencyObject source &&
+            FindAncestor<Button>(source) is { Name: "PART_ClearButton" or "ClearButton" })
+        {
+            return;
+        }
+
         OpenWarehousePicker();
         e.Handled = true;
     }
@@ -94,5 +51,27 @@ public partial class InitialStockImportWindow : Window
         {
             _viewModel.SetSelectedWarehouse(picker.SelectedWarehouse);
         }
+    }
+
+    private static T? FindAncestor<T>(DependencyObject child)
+        where T : DependencyObject
+    {
+        if (child is T current)
+        {
+            return current;
+        }
+
+        var parent = VisualTreeHelper.GetParent(child);
+        while (parent is not null)
+        {
+            if (parent is T typed)
+            {
+                return typed;
+            }
+
+            parent = VisualTreeHelper.GetParent(parent);
+        }
+
+        return null;
     }
 }
