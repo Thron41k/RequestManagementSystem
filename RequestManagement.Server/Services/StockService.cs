@@ -7,9 +7,12 @@ using WpfClient.Models;
 
 namespace RequestManagement.Server.Services;
 
-public class StockService(ApplicationDbContext dbContext) : IStockService
+public class StockService(
+    ApplicationDbContext dbContext,
+    ILogger<StockService> logger) : IStockService
 {
     private readonly ApplicationDbContext _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
+    private readonly ILogger<StockService> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     private static IQueryable<Stock> ApplyQuantityFilter(
         IQueryable<Stock> query,
         Expression<Func<Stock, decimal>> quantitySelector,
@@ -96,6 +99,10 @@ public class StockService(ApplicationDbContext dbContext) : IStockService
             {
                 return false;
             }
+
+            // Resetting and applying initial balances must be atomic. If any row
+            // fails to process, the previous warehouse balances must be restored.
+            await using var transaction = await _dbContext.Database.BeginTransactionAsync();
 
             await _dbContext.Stocks
                 .Where(s => s.WarehouseId == warehouseId)
@@ -187,13 +194,17 @@ public class StockService(ApplicationDbContext dbContext) : IStockService
                 _dbContext.Stocks.UpdateRange(stocksToUpdate);
             }
 
-            // Сохраняем изменения
+            // Сохраняем изменения и фиксируем очистку вместе с новой ведомостью.
             await _dbContext.SaveChangesAsync();
+            await transaction.CommitAsync();
             return true;
         }
         catch (Exception ex)
         {
-            // Логирование ошибки (предполагается, что используется ILogger)
+            _logger.LogError(
+                ex,
+                "Failed to replace initial stock for warehouse {WarehouseId}. The transaction was rolled back.",
+                warehouseId);
             return false;
         }
     }

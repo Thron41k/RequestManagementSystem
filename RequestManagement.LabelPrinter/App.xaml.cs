@@ -55,6 +55,7 @@ public partial class App : Application
         services.AddSingleton<AuthTokenInterceptor>();
         services.AddSingleton<QrCodeService>();
         services.AddSingleton<IncomingExcelReader>();
+        services.AddSingleton<InitialStockExcelReader>();
         services.AddSingleton<ILabelPrintService, LabelPrintService>();
 
         // Auth client deliberately has no interceptor to avoid recursive refresh calls.
@@ -74,6 +75,10 @@ public partial class App : Application
             .AddInterceptor<AuthTokenInterceptor>();
 
         services.AddGrpcClient<ExpenseService.ExpenseServiceClient>(options =>
+            options.Address = serverAddress)
+            .AddInterceptor<AuthTokenInterceptor>();
+
+        services.AddGrpcClient<StockService.StockServiceClient>(options =>
             options.Address = serverAddress)
             .AddInterceptor<AuthTokenInterceptor>();
 
@@ -102,6 +107,7 @@ public partial class App : Application
         services.AddTransient<GrpcWarehouseService>();
         services.AddTransient<GrpcEquipmentService>();
         services.AddTransient<GrpcExpenseService>();
+        services.AddTransient<GrpcStockService>();
         services.AddTransient<GrpcDriverService>();
         services.AddTransient<GrpcDefectService>();
         services.AddTransient<GrpcDefectGroupService>();
@@ -125,11 +131,13 @@ public partial class App : Application
         services.AddTransient<MainViewModel>();
         services.AddTransient<ServerSettingsViewModel>();
         services.AddTransient<IncomingImportViewModel>();
+        services.AddTransient<InitialStockImportViewModel>();
         services.AddTransient<IncomingPrintViewModel>();
         services.AddTransient<LoginWindow>();
         services.AddTransient<MainWindow>();
         services.AddTransient<SettingsWindow>();
         services.AddTransient<IncomingImportWindow>();
+        services.AddTransient<InitialStockImportWindow>();
         services.AddTransient<LabelPrintWindow>();
         services.AddTransient<ExpenseListWindow>();
 

@@ -9,6 +9,7 @@ public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel;
     private IncomingImportWindow? _importWindow;
+    private InitialStockImportWindow? _initialStockImportWindow;
     private LabelPrintWindow? _printWindow;
     private ExpenseListWindow? _expenseWindow;
 
@@ -18,6 +19,22 @@ public partial class MainWindow : Window
         _viewModel = viewModel;
         DataContext = viewModel;
         _viewModel.LogoutRequested += OnLogoutRequested;
+    }
+
+
+    private void OpenInitialStockImportWindow_Click(object sender, RoutedEventArgs e)
+    {
+        if (_initialStockImportWindow is { IsVisible: true })
+        {
+            _initialStockImportWindow.Activate();
+            return;
+        }
+
+        _initialStockImportWindow = ((App)Application.Current).Services
+            .GetRequiredService<InitialStockImportWindow>();
+        _initialStockImportWindow.Owner = this;
+        _initialStockImportWindow.Closed += (_, _) => _initialStockImportWindow = null;
+        _initialStockImportWindow.Show();
     }
 
     private void OpenImportWindow_Click(object sender, RoutedEventArgs e)
@@ -114,6 +131,7 @@ public partial class MainWindow : Window
     private void OnLogoutRequested(object? sender, EventArgs e)
     {
         _importWindow?.Close();
+        _initialStockImportWindow?.Close();
         _printWindow?.Close();
         _expenseWindow?.Close();
 
