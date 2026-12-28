@@ -180,8 +180,6 @@
                                         IsReadOnly="True" Width="180" />
                     <DataGridTextColumn Header="Позиций" Binding="{Binding ItemsCount}"
                                         IsReadOnly="True" Width="85" />
-                    <DataGridTextColumn Header="Кол-во" Binding="{Binding TotalQuantity}"
-                                        IsReadOnly="True" Width="90" />
                 </DataGrid.Columns>
             </DataGrid>
 
