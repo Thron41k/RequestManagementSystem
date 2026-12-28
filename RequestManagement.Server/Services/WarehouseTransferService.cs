@@ -384,6 +384,52 @@ public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
                 throw new InvalidOperationException("Не найден остаток склада получателя для парного прихода.");
             }
 
+            // A WarehouseScan issue may be split into several expense rows when
+            // the source warehouse has duplicate stock rows for one nomenclature.
+            // Those rows share one ClientIssueId and one incoming receipt.
+            IQueryable<RequestManagement.Common.Models.Expense> relatedExpensesQuery =
+                _dbContext.Expenses
+                    .Include(item => item.Stock)
+                    .Include(item => item.Defect)
+                    .Where(item =>
+                        item.Stock.WarehouseId == sourceWarehouseId &&
+                        item.Stock.NomenclatureId == existingExpense.Stock.NomenclatureId &&
+                        item.Defect.Name == TransferDefectName);
+
+            if (existingExpense.ClientIssueId is Guid relatedIssueId)
+            {
+                relatedExpensesQuery = relatedExpensesQuery.Where(
+                    item => item.ClientIssueId == relatedIssueId);
+            }
+            else
+            {
+                relatedExpensesQuery = relatedExpensesQuery.Where(item =>
+                    item.Code == existingExpense.Code &&
+                    item.Date == existingExpense.Date);
+            }
+
+            var relatedExpenses = await relatedExpensesQuery.ToListAsync(cancellationToken);
+            if (!relatedExpenses.Any(item => item.Id == existingExpense.Id))
+            {
+                throw new InvalidOperationException(
+                    "Не удалось определить все строки расхода, связанные с парным приходом.");
+            }
+
+            var originalTransferQuantity = relatedExpenses.Sum(item => item.Quantity);
+            if (originalTransferQuantity != linkedIncoming.Quantity)
+            {
+                throw new InvalidOperationException(
+                    "Суммарное количество строк расхода не совпадает с парным приходом. Изменения отменены.");
+            }
+
+            var updatedTransferQuantity =
+                originalTransferQuantity - existingExpense.Quantity + expense.Quantity;
+
+            if (updatedTransferQuantity <= 0)
+            {
+                throw new InvalidOperationException("Суммарное количество перемещения должно быть положительным.");
+            }
+
             // Older clients do not send a destination warehouse. Keep the existing
             // destination in that case, while still synchronizing quantity and date.
             var targetDestinationWarehouseId = destinationWarehouseId > 0
@@ -426,7 +472,7 @@ public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
             }
 
             oldDestinationStock.ReceivedQuantity -= linkedIncoming.Quantity;
-            newDestinationStock.ReceivedQuantity += expense.Quantity;
+            newDestinationStock.ReceivedQuantity += updatedTransferQuantity;
 
             existingExpense.Stock.ConsumedQuantity -= existingExpense.Quantity;
             existingExpense.Stock.ConsumedQuantity += expense.Quantity;
@@ -434,11 +480,17 @@ public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
             existingExpense.EquipmentId = expense.EquipmentId;
             existingExpense.DriverId = expense.DriverId;
             existingExpense.DefectId = expense.DefectId;
-            existingExpense.Date = expense.Date;
             existingExpense.Term = expense.Term;
 
+            // Date belongs to the grouped transfer issue, so keep its split
+            // expense rows and single incoming receipt on the same date.
+            foreach (var relatedExpense in relatedExpenses)
+            {
+                relatedExpense.Date = expense.Date;
+            }
+
             linkedIncoming.Stock = newDestinationStock;
-            linkedIncoming.Quantity = expense.Quantity;
+            linkedIncoming.Quantity = updatedTransferQuantity;
             linkedIncoming.Date = expense.Date;
 
             await _dbContext.SaveChangesAsync(cancellationToken);
