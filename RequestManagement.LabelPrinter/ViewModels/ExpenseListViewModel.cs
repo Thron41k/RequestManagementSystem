@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Windows;
-using System.Windows.Data;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -26,6 +25,8 @@ public partial class ExpenseListViewModel : ObservableObject
     [ObservableProperty] private string _menuDeleteItemText = "Удалить отмеченные";
     [ObservableProperty] private ExpenseListItem? _selectedExpense;
     [ObservableProperty] private ObservableCollection<ExpenseListItem> _expenses = [];
+    [ObservableProperty] private ObservableCollection<ExpenseDocumentListItem> _documents = [];
+    [ObservableProperty] private ExpenseDocumentListItem? _selectedDocument;
     [ObservableProperty] private Warehouse _selectedWarehouse = new();
     [ObservableProperty] private Defect _selectedDefect = new();
     [ObservableProperty] private Equipment _selectedEquipment = new();
@@ -33,7 +34,6 @@ public partial class ExpenseListViewModel : ObservableObject
     [ObservableProperty] private string _searchText = string.Empty;
     [ObservableProperty] private DateTime _fromDate;
     [ObservableProperty] private DateTime _toDate;
-    [ObservableProperty] private CollectionViewSource _expensesViewSource = new();
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private string _statusText = "Выберите склад.";
 
@@ -77,6 +77,11 @@ public partial class ExpenseListViewModel : ObservableObject
         if (!_isInitialized) return;
         _filterTimer.Stop();
         _filterTimer.Start();
+    }
+
+    partial void OnSelectedDocumentChanged(ExpenseDocumentListItem? value)
+    {
+        SelectedExpense = value?.Items.FirstOrDefault();
     }
 
     public async Task InitializeAsync()
@@ -131,7 +136,8 @@ public partial class ExpenseListViewModel : ObservableObject
         if (SelectedWarehouse.Id == 0)
         {
             Expenses = [];
-            ExpensesViewSource = new CollectionViewSource { Source = Expenses };
+            Documents = [];
+            SelectedDocument = null;
             StatusText = "Выберите склад.";
             ExpenseListCheckedUpdate();
             return;
@@ -140,7 +146,7 @@ public partial class ExpenseListViewModel : ObservableObject
         _isLoading = true;
         IsBusy = true;
         StatusText = "Загрузка расходов...";
-        var sorts = ExpensesViewSource.View?.SortDescriptions.ToArray() ?? [];
+        var selectedDocumentKey = SelectedDocument?.Key;
 
         try
         {
@@ -154,14 +160,14 @@ public partial class ExpenseListViewModel : ObservableObject
                 ToDate);
 
             Expenses = new ObservableCollection<ExpenseListItem>(items);
-            ExpensesViewSource = new CollectionViewSource { Source = Expenses };
-            foreach (var sort in sorts)
-            {
-                ExpensesViewSource.View?.SortDescriptions.Add(sort);
-            }
+            Documents = CreateDocuments(Expenses);
+
+            // Keep the current document selected after refresh or editing.
+            SelectedDocument = Documents.FirstOrDefault(document => document.Key == selectedDocumentKey)
+                               ?? Documents.FirstOrDefault();
 
             ExpenseListCheckedUpdate();
-            StatusText = $"Загружено расходов: {Expenses.Count}.";
+            StatusText = $"Загружено документов: {Documents.Count}. Позиций: {Expenses.Count}.";
         }
         catch (Exception exception)
         {
@@ -172,6 +178,18 @@ public partial class ExpenseListViewModel : ObservableObject
             _isLoading = false;
             IsBusy = false;
         }
+    }
+
+    private static ObservableCollection<ExpenseDocumentListItem> CreateDocuments(
+        IEnumerable<ExpenseListItem> expenses)
+    {
+        var documents = expenses
+            .GroupBy(ExpenseDocumentListItem.CreateGroupingKey)
+            .Select(group => new ExpenseDocumentListItem(group.Key, group))
+            .OrderByDescending(document => document.Date)
+            .ThenBy(document => document.Code, StringComparer.CurrentCultureIgnoreCase);
+
+        return new ObservableCollection<ExpenseDocumentListItem>(documents);
     }
 
     [RelayCommand]
@@ -264,7 +282,6 @@ public partial class ExpenseListViewModel : ObservableObject
     private void SelectAll()
     {
         foreach (var item in Expenses) item.IsSelected = true;
-        ExpensesViewSource.View?.Refresh();
         ExpenseListCheckedUpdate();
     }
 
@@ -272,7 +289,6 @@ public partial class ExpenseListViewModel : ObservableObject
     private void DeselectAll()
     {
         foreach (var item in Expenses) item.IsSelected = false;
-        ExpensesViewSource.View?.Refresh();
         ExpenseListCheckedUpdate();
     }
 
@@ -280,7 +296,6 @@ public partial class ExpenseListViewModel : ObservableObject
     private void InvertSelected()
     {
         foreach (var item in Expenses) item.IsSelected = !item.IsSelected;
-        ExpensesViewSource.View?.Refresh();
         ExpenseListCheckedUpdate();
     }
 
