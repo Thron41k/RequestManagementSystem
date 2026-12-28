@@ -13,4 +13,9 @@ public interface IWarehouseTransferService
         IReadOnlyCollection<int> expenseIds,
         string documentNumber,
         CancellationToken cancellationToken = default);
+
+    Task<bool> UpdateTransferExpenseAsync(
+        RequestManagement.Common.Models.Expense expense,
+        int destinationWarehouseId,
+        CancellationToken cancellationToken = default);
 }
