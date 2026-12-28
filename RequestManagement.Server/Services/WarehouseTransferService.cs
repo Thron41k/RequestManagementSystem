@@ -448,10 +448,14 @@ public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
                 throw new InvalidOperationException("Выбранный склад получателя не найден.");
             }
 
-            var newDestinationStock = await _dbContext.Stocks.FirstOrDefaultAsync(
-                stock => stock.WarehouseId == targetDestinationWarehouseId &&
-                         stock.NomenclatureId == existingExpense.Stock.NomenclatureId,
-                cancellationToken);
+            var newDestinationStock = targetDestinationWarehouseId == oldDestinationStock.WarehouseId
+                ? oldDestinationStock
+                : await _dbContext.Stocks
+                    .Where(stock =>
+                        stock.WarehouseId == targetDestinationWarehouseId &&
+                        stock.NomenclatureId == existingExpense.Stock.NomenclatureId)
+                    .OrderBy(stock => stock.Id)
+                    .FirstOrDefaultAsync(cancellationToken);
 
             if (newDestinationStock is null)
             {
