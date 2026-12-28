@@ -49,6 +49,49 @@ function ConvertTo-PlainText {
     }
 }
 
+
+function Invoke-Keytool {
+    param(
+        [Parameter(Mandatory)]
+        [string[]]$Arguments
+    )
+
+    $startInfo = New-Object System.Diagnostics.ProcessStartInfo
+    $startInfo.FileName = $keytoolCommand.Source
+    $startInfo.Arguments = ($Arguments | ForEach-Object {
+        '"' + ([string]$_).Replace('"', '\"') + '"'
+    }) -join ' '
+    $startInfo.UseShellExecute = $false
+    $startInfo.CreateNoWindow = $true
+    $startInfo.RedirectStandardOutput = $true
+    $startInfo.RedirectStandardError = $true
+
+    $process = [System.Diagnostics.Process]::Start($startInfo)
+
+    try {
+        $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+        $stderrTask = $process.StandardError.ReadToEndAsync()
+
+        $process.WaitForExit()
+
+        $stdout = $stdoutTask.GetAwaiter().GetResult()
+        $stderr = $stderrTask.GetAwaiter().GetResult()
+
+        if (-not [string]::IsNullOrWhiteSpace($stdout)) {
+            Write-Host $stdout.TrimEnd()
+        }
+
+        if (-not [string]::IsNullOrWhiteSpace($stderr)) {
+            Write-Host $stderr.TrimEnd()
+        }
+
+        return [int]$process.ExitCode
+    }
+    finally {
+        $process.Dispose()
+    }
+}
+
 function Read-StrongPassword {
     param([Parameter(Mandatory)][string]$Prompt)
 
@@ -90,10 +133,10 @@ try {
         "-keypass:env", "WAREHOUSESCAN_SIGNING_PASSWORD"
     )
 
-    & $keytoolCommand.Source @generateArguments
+    $keytoolExitCode = Invoke-Keytool -Arguments $generateArguments
 
-    if ($LASTEXITCODE -ne 0) {
-        throw "keytool failed with exit code $LASTEXITCODE."
+    if ($keytoolExitCode -ne 0) {
+        throw "keytool failed with exit code $keytoolExitCode."
     }
 
     $keyStoreBytes = [System.IO.File]::ReadAllBytes($keyStorePath)
@@ -115,10 +158,10 @@ try {
         "-storepass:env", "WAREHOUSESCAN_SIGNING_PASSWORD"
     )
 
-    & $keytoolCommand.Source @verifyArguments
+    $keytoolExitCode = Invoke-Keytool -Arguments $verifyArguments
 
-    if ($LASTEXITCODE -ne 0) {
-        throw "Could not verify the generated keystore."
+    if ($keytoolExitCode -ne 0) {
+        throw "Could not verify the generated keystore. keytool exit code: $keytoolExitCode."
     }
 
     Write-Host ""
