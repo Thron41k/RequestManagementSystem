@@ -127,7 +127,11 @@ public partial class InitialStockImportViewModel(
     [RelayCommand]
     private void HideResultDialog() => IsShowResultDialog = false;
 
-    [RelayCommand(CanExecute = nameof(CanUpload))]
+    private bool CanUploadMaterials() => CanUpload;
+
+    private bool CanClearWarehouseCommand() => CanClearWarehouse;
+
+    [RelayCommand(CanExecute = nameof(CanUploadMaterials))]
     private async Task UploadMaterialsAsync()
     {
         if (_document is null || SelectedWarehouse is null)
@@ -168,7 +172,7 @@ public partial class InitialStockImportViewModel(
         }
     }
 
-    [RelayCommand(CanExecute = nameof(CanClearWarehouse))]
+    [RelayCommand(CanExecute = nameof(CanClearWarehouseCommand))]
     private async Task ClearWarehouseAsync()
     {
         if (SelectedWarehouse is null)
