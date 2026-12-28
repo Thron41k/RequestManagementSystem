@@ -191,7 +191,7 @@ public partial class ExpenseEditWindow : Window, INotifyPropertyChanged
             Id = expense.DefectId,
             Name = expense.DefectName
         };
-        _quantityForExpense = expense.Quantity.ToString(CultureInfo.InvariantCulture);
+        _quantityForExpense = expense.Quantity.ToString(CultureInfo.CurrentCulture);
         _termForOperations = expense.Term == 0
             ? string.Empty
             : expense.Term.ToString(CultureInfo.InvariantCulture);
@@ -206,7 +206,7 @@ public partial class ExpenseEditWindow : Window, INotifyPropertyChanged
         SelectDestinationWarehouseCommand = new RelayCommand(SelectDestinationWarehouse);
         ClearDestinationWarehouseCommand = new RelayCommand(() => SelectedDestinationWarehouse = null);
         SetMaxQuantityCommand = new RelayCommand(
-            () => QuantityForExpense = AvailableQuantity.ToString(CultureInfo.InvariantCulture));
+            () => QuantityForExpense = AvailableQuantity.ToString(CultureInfo.CurrentCulture));
         SaveExpenseToDatabaseCommand = new AsyncRelayCommand(SaveExpenseAsync);
 
         DataContext = this;
@@ -350,11 +350,16 @@ public partial class ExpenseEditWindow : Window, INotifyPropertyChanged
             return;
         }
 
-        if (!decimal.TryParse(
-                QuantityForExpense.Replace(".", ","),
-                NumberStyles.Number,
-                CultureInfo.CurrentCulture,
-                out var quantity) ||
+        if ((!decimal.TryParse(
+                 QuantityForExpense,
+                 NumberStyles.Number,
+                 CultureInfo.CurrentCulture,
+                 out var quantity) &&
+             !decimal.TryParse(
+                 QuantityForExpense,
+                 NumberStyles.Number,
+                 CultureInfo.InvariantCulture,
+                 out quantity)) ||
             quantity <= 0)
         {
             MessageBox.Show(
@@ -418,7 +423,7 @@ public partial class ExpenseEditWindow : Window, INotifyPropertyChanged
                 SelectedDefect.Id,
                 SelectedDate.Value,
                 term,
-                _isWarehouseTransfer ? SelectedDestinationWarehouse!.Id : 0);
+                destinationWarehouseId: _isWarehouseTransfer ? SelectedDestinationWarehouse!.Id : 0);
 
             if (!success)
             {
