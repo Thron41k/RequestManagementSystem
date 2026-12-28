@@ -15,7 +15,7 @@ The script creates these files outside the repository:
 - \`%USERPROFILE%\Documents\WarehouseScanSigning\warehousescan-release.keystore\` — private signing key.
 - \`%USERPROFILE%\Documents\WarehouseScanSigning\warehousescan-release.keystore.base64.txt\` — Base64 representation for GitHub Actions.
 
-The script asks for two independent passwords. Use strong, unique passwords of at least 20 characters and store both in a password manager. The key alias is \`warehousescan-release\`.
+The script asks for one strong password that protects both the Keystore and its private key, as recommended by the MAUI signing guidance. Use a strong, unique password of at least 20 characters and store it in a password manager. The key alias is \`warehousescan-release\`.
 
 The script prints the certificate SHA-256 fingerprint. Record it in a secure operational note. Never send the keystore, Base64 file, or passwords in chat or commit them to Git.
 
