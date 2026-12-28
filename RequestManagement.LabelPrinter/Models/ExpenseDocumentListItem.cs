@@ -51,10 +51,10 @@ public sealed class ExpenseDocumentListItem
         }
 
         var commonKey = string.Join(
-            '|',
+            "|",
             expense.Date.ToString("yyyyMMdd", CultureInfo.InvariantCulture),
-            expense.EquipmentId,
-            expense.DriverId,
+            expense.EquipmentId.ToString(CultureInfo.InvariantCulture),
+            expense.DriverId.ToString(CultureInfo.InvariantCulture),
             Normalize(expense.DestinationWarehouseName));
 
         return string.IsNullOrWhiteSpace(expense.Code)
