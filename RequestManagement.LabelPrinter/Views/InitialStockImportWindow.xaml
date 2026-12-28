@@ -3,10 +3,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:b="http://schemas.microsoft.com/xaml/behaviors"
         xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
-        xmlns:validationRules="clr-namespace:RequestManagement.LabelPrinter.ViewModels.ValidationRules"
         xmlns:behaviors="clr-namespace:RequestManagement.LabelPrinter.ViewModels.Behaviors"
         Title="Загрузка начальных остатков"
-        Width="550" Height="300" MinWidth="520" MinHeight="280"
+        Width="568" Height="300" MinWidth="568" MinHeight="280"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" Background="White">
     <Window.Resources>
@@ -61,7 +60,7 @@
                     AcceptsReturn="True"
                     Style="{StaticResource MaterialDesignOutlinedTextBox}"
                     TextWrapping="Wrap"
-                    Width="513"
+                    Width="531"
                     materialDesign:TextFieldAssist.HasClearButton="True"
                     VerticalScrollBarVisibility="Auto">
                     <TextBox.Text>
@@ -69,10 +68,6 @@
                             Path="DocumentPath"
                             Mode="TwoWay"
                             UpdateSourceTrigger="PropertyChanged">
-                            <Binding.ValidationRules>
-                                <validationRules:NotEmptyValidationRule
-                                    ValidatesOnTargetUpdated="True" />
-                            </Binding.ValidationRules>
                         </Binding>
                     </TextBox.Text>
                     <b:Interaction.Behaviors>
@@ -95,7 +90,7 @@
                     FontSize="16"
                     AcceptsReturn="True"
                     Style="{StaticResource MaterialDesignOutlinedTextBox}"
-                    Width="375"
+                    Width="393"
                     IsReadOnly="True"
                     materialDesign:TextFieldAssist.HasClearButton="True"
                     VerticalScrollBarVisibility="Auto"
@@ -104,10 +99,6 @@
                         <Binding
                             Path="SelectedWarehouseName"
                             Mode="OneWay">
-                            <Binding.ValidationRules>
-                                <validationRules:NotEmptyValidationRule
-                                    ValidatesOnTargetUpdated="True" />
-                            </Binding.ValidationRules>
                         </Binding>
                     </TextBox.Text>
                     <b:Interaction.Behaviors>
