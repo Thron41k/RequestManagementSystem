@@ -1,6 +1,6 @@
 using System.Globalization;
 using RequestManagement.LabelPrinter.Models;
-using RequestManagement.Common.Models;
+using CommonWarehouse = RequestManagement.Common.Models.Warehouse;
 using RequestManagement.Server.Controllers;
 using GrpcExpense = RequestManagement.Server.Controllers.Expense;
 
@@ -64,7 +64,7 @@ public sealed class GrpcExpenseService(ExpenseService.ExpenseServiceClient clien
         return response.Success;
     }
 
-    public async Task<Warehouse?> GetTransferDestinationWarehouseAsync(
+    public async Task<CommonWarehouse?> GetTransferDestinationWarehouseAsync(
         int sourceWarehouseId,
         DateTime date,
         int expenseId,
@@ -90,7 +90,7 @@ public sealed class GrpcExpenseService(ExpenseService.ExpenseServiceClient clien
             .DestinationWarehouse;
 
         return destination is { Id: > 0 }
-            ? new Warehouse
+            ? new CommonWarehouse
             {
                 Id = destination.Id,
                 Name = destination.Name,
