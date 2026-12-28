@@ -149,6 +149,56 @@ public sealed class ExpenseDocumentService(ApplicationDbContext dbContext)
 
                 ValidateTransferLinks(snapshot.TransferLinks);
 
+                // A legacy transfer without ClientIssueId is linked by Code + Date + nomenclature.
+                // Do not allow changing that key to an empty or already-used value, otherwise
+                // subsequent edits could no longer resolve the paired receipt safely.
+                var hasLegacyLinks = snapshot.TransferLinks.Any(link =>
+                    link.Expenses.Any(expense => !expense.ClientIssueId.HasValue));
+                if (hasLegacyLinks)
+                {
+                    if (normalizedNumber.Length == 0)
+                    {
+                        throw new InvalidOperationException(
+                            "Нельзя очищать номер старого перемещения: у него нет устойчивого идентификатора связи.");
+                    }
+
+                    var nomenclatureIds = snapshot.Expenses
+                        .Select(expense => expense.Stock.NomenclatureId)
+                        .Distinct()
+                        .ToArray();
+                    var incomingIds = snapshot.TransferLinks
+                        .Select(link => link.Incoming.Id)
+                        .ToArray();
+                    var normalizedNumberUpper = normalizedNumber.ToUpperInvariant();
+
+                    var collidesWithExpense = await _dbContext.Expenses.AnyAsync(expense =>
+                        !ids.Contains(expense.Id) &&
+                        expense.Stock.WarehouseId == sourceWarehouseId &&
+                        expense.Defect.Name == TransferDefectName &&
+                        expense.Date == normalizedDate &&
+                        (expense.Code ?? string.Empty).Trim().ToUpper() == normalizedNumberUpper &&
+                        nomenclatureIds.Contains(expense.Stock.NomenclatureId),
+                        cancellationToken);
+
+                    var collidesWithIncoming = await _dbContext.Incomings.AnyAsync(incoming =>
+                        !incomingIds.Contains(incoming.Id) &&
+                        (incoming.DocType == LegacyTransferDocumentType ||
+                         incoming.DocType == WarehouseScanTransferDocumentType) &&
+                        (!incoming.InWarehouseId.HasValue ||
+                         incoming.InWarehouseId.Value == sourceWarehouseId) &&
+                        incoming.Date == normalizedDate &&
+                        (incoming.Code ?? string.Empty).Trim().ToUpper() == normalizedNumberUpper &&
+                        nomenclatureIds.Contains(incoming.Stock.NomenclatureId),
+                        cancellationToken);
+
+                    if (collidesWithExpense || collidesWithIncoming)
+                    {
+                        throw new InvalidOperationException(
+                            "Документ с таким номером и датой уже существует для этой номенклатуры. " +
+                            "Выберите другой номер или дату, чтобы не создать неоднозначную связь с приходом.");
+                    }
+                }
+
                 var destinationStockCache = new Dictionary<(int WarehouseId, int NomenclatureId), Stock>();
 
                 foreach (var link in snapshot.TransferLinks)
@@ -164,7 +214,11 @@ public sealed class ExpenseDocumentService(ApplicationDbContext dbContext)
                         // Keep the exact existing stock row when the destination does not change.
                         newStock = oldStock;
                     }
-                    else if (!destinationStockCache.TryGetValue(cacheKey, out newStock!))
+                    else if (destinationStockCache.TryGetValue(cacheKey, out var cachedStock))
+                    {
+                        newStock = cachedStock;
+                    }
+                    else
                     {
                         newStock = await _dbContext.Stocks
                             .Where(stock =>
@@ -265,10 +319,15 @@ public sealed class ExpenseDocumentService(ApplicationDbContext dbContext)
 
             if (allIssueRows.Any(expense =>
                     expense.Stock.WarehouseId != sourceWarehouseId ||
-                    IsTransfer(expense) != isTransfer))
+                    IsTransfer(expense) != isTransfer ||
+                    !string.Equals(expense.Code?.Trim(), first.Code?.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                    expense.Date.Date != first.Date.Date ||
+                    expense.EquipmentId != first.EquipmentId ||
+                    expense.DriverId != first.DriverId))
             {
                 throw new InvalidOperationException(
-                    "Связанный документ содержит строки с другим складом или типом расхода.");
+                    "Связанный документ содержит строки с разными реквизитами. " +
+                    "Редактирование заголовка отменено.");
             }
 
             var links = isTransfer
