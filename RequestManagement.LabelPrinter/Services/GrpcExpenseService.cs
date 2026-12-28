@@ -31,7 +31,32 @@ public sealed class GrpcExpenseService(ExpenseService.ExpenseServiceClient clien
             },
             cancellationToken: cancellationToken);
 
-        return response.Expenses.Select(Map).ToList();
+        if (response.Expenses.Count == 0)
+        {
+            return [];
+        }
+
+        // Load transfer destinations in one batch instead of making a request per expense row.
+        var transfers = await client.GetWarehouseTransfersAsync(
+            new GetWarehouseTransfersRequest
+            {
+                WarehouseId = warehouseId,
+                DateFrom = fromDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                DateTo = toDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            },
+            cancellationToken: cancellationToken);
+
+        var destinationNames = transfers.Expenses
+            .Where(expense => expense.DestinationWarehouse is { Id: > 0 })
+            .ToDictionary(
+                expense => expense.Id,
+                expense => expense.DestinationWarehouse!.Name);
+
+        return response.Expenses
+            .Select(expense => Map(
+                expense,
+                destinationNames.GetValueOrDefault(expense.Id) ?? string.Empty))
+            .ToList();
     }
 
     public async Task<bool> UpdateAsync(
@@ -117,7 +142,7 @@ public sealed class GrpcExpenseService(ExpenseService.ExpenseServiceClient clien
         return response.Success;
     }
 
-    private static ExpenseListItem Map(GrpcExpense source)
+    private static ExpenseListItem Map(GrpcExpense source, string destinationWarehouseName)
     {
         var stock = source.Stock;
         var nomenclature = stock.Nomenclature;
@@ -138,6 +163,7 @@ public sealed class GrpcExpenseService(ExpenseService.ExpenseServiceClient clien
             StockId = stock.Id,
             WarehouseId = stock.Warehouse?.Id ?? 0,
             WarehouseName = stock.Warehouse?.Name ?? string.Empty,
+            DestinationWarehouseName = destinationWarehouseName,
             NomenclatureId = nomenclature?.Id ?? 0,
             EquipmentId = source.Equipment.Id,
             DriverId = source.Driver.Id,
