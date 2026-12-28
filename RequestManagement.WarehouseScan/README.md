@@ -87,3 +87,11 @@ SQLite хранит:
 ## Первый запуск
 
 Для первой загрузки базы требуется подключение к серверу и вход под учётной записью RequestManagement. После первой успешной загрузки приложение можно использовать без интернета. При последующих запусках база проверяется автоматически.
+
+## Сборка и подпись Release APK
+
+Для production-версий используется отдельный постоянный Keystore. Инструкция по созданию ключа, настройке GitHub Secrets и сборке подписанного APK находится в [RELEASE-SIGNING.md](RELEASE-SIGNING.md).
+
+Не используй Debug Keystore для распространения приложения и не теряй production Keystore: все последующие обновления должны быть подписаны тем же сертификатом.
+
+Debug-сборка использует отдельный Package ID `com.companyname.requestmanagement.warehousescan.debug`, чтобы её можно было устанавливать одновременно с подписанной Production-версией. Release-сборка сохраняет основной Package ID `com.companyname.requestmanagement.warehousescan`.

@@ -10,9 +10,11 @@
     <Nullable>enable</Nullable>
 
     <ApplicationTitle>WarehouseScan</ApplicationTitle>
+    <ApplicationTitle Condition="'$(Configuration)' == 'Debug'">WarehouseScan Debug</ApplicationTitle>
     <ApplicationId>com.companyname.requestmanagement.warehousescan</ApplicationId>
-    <ApplicationDisplayVersion>1.22</ApplicationDisplayVersion>
-    <ApplicationVersion>23</ApplicationVersion>
+    <ApplicationId Condition="'$(Configuration)' == 'Debug'">com.companyname.requestmanagement.warehousescan.debug</ApplicationId>
+    <ApplicationDisplayVersion>1.23</ApplicationDisplayVersion>
+    <ApplicationVersion>24</ApplicationVersion>
 
     <WindowsPackageType>None</WindowsPackageType>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
