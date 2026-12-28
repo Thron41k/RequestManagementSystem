@@ -3,8 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:services="clr-namespace:RequestManagement.LabelPrinter.Services"
         Title="Request Management"
-        Width="1020" Height="410" MinWidth="980" MinHeight="410"
-        MaxWidth="1020" MaxHeight="410"
+        Width="1280" Height="410" MinWidth="1200" MinHeight="410"
+        MaxWidth="1280" MaxHeight="410"
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
         Background="#FFF7F8FA">
     <Window.Resources>
@@ -69,14 +69,30 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="14"/>
                 <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="14"/>
+                <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <Button Grid.Column="0" Click="OpenImportWindow_Click"
+
+            <Button Grid.Column="0" Click="OpenInitialStockImportWindow_Click"
+                    Style="{StaticResource LauncherActionButton}">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="▥" FontSize="48" HorizontalAlignment="Center"
+                               Foreground="#34495E" Margin="0,0,0,10"/>
+                    <TextBlock Text="Начальные остатки" FontSize="18" FontWeight="SemiBold"
+                               Foreground="#263238" TextAlignment="Center"
+                               TextWrapping="Wrap"/>
+                    <TextBlock Text="Загрузка ведомости 1С и очистка склада" FontSize="12"
+                               Foreground="#65727D" TextAlignment="Center" Margin="0,8,0,0"/>
+                </StackPanel>
+            </Button>
+
+            <Button Grid.Column="2" Click="OpenImportWindow_Click"
                     Style="{StaticResource LauncherActionButton}">
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="⇧" FontSize="48" HorizontalAlignment="Center"
                                Foreground="#34495E" Margin="0,0,0,10"/>
-                    <TextBlock Text="Загрузить приходы" FontSize="20" FontWeight="SemiBold"
+                    <TextBlock Text="Загрузить приходы" FontSize="18" FontWeight="SemiBold"
                                Foreground="#263238" TextAlignment="Center"
                                TextWrapping="Wrap"/>
                     <TextBlock Text="Импорт поступлений из Excel" FontSize="12"
@@ -84,12 +100,12 @@
                 </StackPanel>
             </Button>
 
-            <Button Grid.Column="2" Click="OpenExpensesWindow_Click"
+            <Button Grid.Column="4" Click="OpenExpensesWindow_Click"
                     Style="{StaticResource LauncherActionButton}">
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="⇩" FontSize="48" HorizontalAlignment="Center"
                                Foreground="#34495E" Margin="0,0,0,10"/>
-                    <TextBlock Text="Расходы" FontSize="20" FontWeight="SemiBold"
+                    <TextBlock Text="Расходы" FontSize="18" FontWeight="SemiBold"
                                Foreground="#263238" TextAlignment="Center"
                                TextWrapping="Wrap"/>
                     <TextBlock Text="Просмотр и удаление документов" FontSize="12"
@@ -97,12 +113,12 @@
                 </StackPanel>
             </Button>
 
-            <Button Grid.Column="4" Click="OpenPrintWindow_Click"
+            <Button Grid.Column="6" Click="OpenPrintWindow_Click"
                     Style="{StaticResource LauncherActionButton}">
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="▤" FontSize="48" HorizontalAlignment="Center"
                                Foreground="#34495E" Margin="0,0,0,10"/>
-                    <TextBlock Text="Печать этикеток" FontSize="20" FontWeight="SemiBold"
+                    <TextBlock Text="Печать этикеток" FontSize="18" FontWeight="SemiBold"
                                Foreground="#263238" TextAlignment="Center"
                                TextWrapping="Wrap"/>
                     <TextBlock Text="Выбор поступлений и печать" FontSize="12"
