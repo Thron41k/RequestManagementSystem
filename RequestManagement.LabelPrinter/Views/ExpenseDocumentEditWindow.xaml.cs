@@ -112,6 +112,14 @@ public partial class ExpenseDocumentEditWindow : Window, INotifyPropertyChanged
                        "Редактирование документа заблокировано.";
             }
 
+            if (_document.IsWarehouseTransfer &&
+                string.IsNullOrWhiteSpace(_document.Code) &&
+                _document.HasUnlinkedRows)
+            {
+                return "У перемещения без номера отсутствует полный набор ClientIssueId. " +
+                       "Невозможно безопасно найти все парные приходы.";
+            }
+
             return string.Empty;
         }
     }
@@ -119,6 +127,9 @@ public partial class ExpenseDocumentEditWindow : Window, INotifyPropertyChanged
     public bool CanSave =>
         !_isBusy &&
         !_document.HasMixedExpenseTypes &&
+        !(_document.IsWarehouseTransfer &&
+          string.IsNullOrWhiteSpace(_document.Code) &&
+          _document.HasUnlinkedRows) &&
         (!_document.IsWarehouseTransfer ||
          (_document.DestinationWarehouseId.HasValue &&
           _document.SourceWarehouseId.HasValue &&

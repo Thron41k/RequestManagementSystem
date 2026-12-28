@@ -268,6 +268,19 @@ public partial class ExpenseListViewModel : ObservableObject
             return;
         }
 
+        if (document.IsWarehouseTransfer &&
+            string.IsNullOrWhiteSpace(document.Code) &&
+            document.HasUnlinkedRows)
+        {
+            MessageBox.Show(
+                "У перемещения без номера отсутствует полный набор ClientIssueId. " +
+                "Невозможно безопасно сопоставить все расходные строки с парными приходами.",
+                "Редактирование документа",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
         DocumentEditRequested?.Invoke(document);
     }
 
