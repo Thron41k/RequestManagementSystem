@@ -193,6 +193,18 @@ public sealed class InitialStockExcelReader
         ValidateCell(worksheet, HeaderDetailsRow, ArticleColumn, "Номенклатура.Артикул");
         ValidateCell(worksheet, HeaderDetailsRow, UnitColumn, "Номенклатура.Единица");
         ValidateCell(worksheet, NomenclatureRow, NameColumn, "Номенклатура");
+        ValidateNoFormula(worksheet, PeriodRow, 3);
+        ValidateNoFormula(worksheet, WarehouseFilterRow, 3);
+        ValidateNoFormula(worksheet, WarehouseSummaryRow, NameColumn);
+    }
+
+    private static void ValidateNoFormula(ExcelWorksheet worksheet, int row, int column)
+    {
+        if (!string.IsNullOrWhiteSpace(worksheet.Cells[row, column].Formula))
+        {
+            throw new InvalidDataException(
+                $"Ячейка {worksheet.Cells[row, column].Address} не должна содержать формулу.");
+        }
     }
 
     private static void ValidateCell(
@@ -295,7 +307,9 @@ public sealed class InitialStockExcelReader
     {
         for (var column = 1; column <= ExpectedLastColumn; column++)
         {
-            if (!string.IsNullOrWhiteSpace(GetCellText(worksheet, row, column)))
+            var cell = worksheet.Cells[row, column];
+            if (!string.IsNullOrWhiteSpace(cell.Text) ||
+                !string.IsNullOrWhiteSpace(cell.Formula))
             {
                 return false;
             }
@@ -338,7 +352,7 @@ public sealed class InitialStockExcelReader
             return value;
         }
 
-        var rawValue = GetCellText(cell.Worksheet, row, cell.Start.Column);
+        var rawValue = cell.Text?.Trim() ?? string.Empty;
         throw new InvalidDataException(
             $"Строка {row}: поле «{fieldName}» содержит некорректное число «{rawValue}».");
     }
