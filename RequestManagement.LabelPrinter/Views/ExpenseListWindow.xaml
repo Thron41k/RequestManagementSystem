@@ -140,6 +140,10 @@
                 <Button Grid.Row="1"
                         Content="Напечатать выбранные"
                         Command="{Binding PrintCommand}" />
+                <Button Grid.Row="2"
+                        Content="Редактировать документ"
+                        Command="{Binding EditDocumentCommand}"
+                        Margin="0,8,0,0" />
             </Grid>
         </Grid>
 
@@ -164,7 +168,22 @@
                     <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="White" />
                     <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#FFE5E5E5" />
                 </DataGrid.Resources>
+                <DataGrid.InputBindings>
+                    <MouseBinding MouseAction="LeftDoubleClick"
+                                  Command="{Binding EditDocumentCommand}" />
+                </DataGrid.InputBindings>
                 <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="" Width="44">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox IsThreeState="True"
+                                          Focusable="False"
+                                          IsChecked="{Binding AreAllItemsSelected, Mode=OneWay}"
+                                          Click="DocumentSelectionCheckBox_Click"
+                                          ToolTip="Выделить или снять выделение всех позиций документа" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
                     <DataGridTextColumn Header="Дата"
                                         Binding="{Binding Date, StringFormat={}{0:dd.MM.yyyy}}"
                                         IsReadOnly="True" Width="100" />
