@@ -11,11 +11,14 @@ namespace RequestManagement.Server.Controllers;
 public class ExpenseController(
     IExpenseService expenseService,
     IWarehouseTransferService warehouseTransferService,
+    IExpenseDocumentService expenseDocumentService,
     ILogger<ExpenseController> logger) : ExpenseService.ExpenseServiceBase
 {
     private readonly IExpenseService _expenseService = expenseService ?? throw new ArgumentNullException(nameof(expenseService));
     private readonly IWarehouseTransferService _warehouseTransferService =
         warehouseTransferService ?? throw new ArgumentNullException(nameof(warehouseTransferService));
+    private readonly IExpenseDocumentService _expenseDocumentService =
+        expenseDocumentService ?? throw new ArgumentNullException(nameof(expenseDocumentService));
     private readonly ILogger<ExpenseController> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     public override async Task<GetNomenclatureMapingResponse> GetNomenclatureMaping(
@@ -231,7 +234,6 @@ public class ExpenseController(
         return response;
     }
 
-
     public override async Task<GetAllExpensesResponse> GetWarehouseTransfers(
         GetWarehouseTransfersRequest request,
         ServerCallContext context)
@@ -282,6 +284,50 @@ public class ExpenseController(
                 context.CancellationToken);
 
             return new UpdateWarehouseTransferDocumentNumberResponse { Success = success };
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw new RpcException(new Status(StatusCode.FailedPrecondition, exception.Message));
+        }
+    }
+
+    public override async Task<UpdateExpenseDocumentHeaderResponse> UpdateExpenseDocumentHeader(
+        UpdateExpenseDocumentHeaderRequest request,
+        ServerCallContext context)
+    {
+        EnsureAuthenticated(context);
+
+        if (request.ExpenseIds.Count == 0 ||
+            request.EquipmentId <= 0 ||
+            request.DriverId <= 0 ||
+            !DateTime.TryParseExact(
+                request.Date,
+                "dd.MM.yyyy",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out var date))
+        {
+            throw new RpcException(new Status(
+                StatusCode.InvalidArgument,
+                "Укажите строки документа, корректную дату, технику и водителя."));
+        }
+
+        try
+        {
+            var success = await _expenseDocumentService.UpdateDocumentHeaderAsync(
+                request.ExpenseIds,
+                request.DocumentNumber,
+                date,
+                request.EquipmentId,
+                request.DriverId,
+                request.DestinationWarehouseId,
+                context.CancellationToken);
+
+            return new UpdateExpenseDocumentHeaderResponse { Success = success };
+        }
+        catch (ArgumentException exception)
+        {
+            throw new RpcException(new Status(StatusCode.InvalidArgument, exception.Message));
         }
         catch (InvalidOperationException exception)
         {
