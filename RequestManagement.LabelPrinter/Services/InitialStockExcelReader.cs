@@ -111,7 +111,7 @@ public sealed class InitialStockExcelReader
 
         var materials = new List<MaterialStock>(lastDataRow - FirstDataRow + 1);
         var codeRows = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        decimal calculatedTotal = 0m;
+        var calculatedTotal = 0m;
 
         for (var row = FirstDataRow; row <= lastDataRow; row++)
         {

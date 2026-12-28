@@ -177,7 +177,7 @@ public partial class ExpenseListWindow : Window
 
     private static bool IsClearButtonClick(System.Windows.Input.MouseButtonEventArgs e)
     {
-        DependencyObject? current = e.OriginalSource as DependencyObject;
+        var current = e.OriginalSource as DependencyObject;
 
         while (current is not null)
         {

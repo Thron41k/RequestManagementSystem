@@ -121,7 +121,7 @@ public partial class IncomingPrintViewModel(
 
     partial void OnSelectedIncomingDocChanged(Incoming? value)
     {
-        List<Incoming> items = value is null
+        var items = value is null
             ? []
             : _allIncomings.Where(item => item.Code == value.Code).ToList();
 

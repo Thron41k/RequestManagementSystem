@@ -230,7 +230,7 @@ public partial class ExpenseEditWindow : Window, INotifyPropertyChanged
             var driversTask = _driverService.GetAllAsync();
             var defectsTask = _defectService.GetAllAsync();
 
-            Task<Warehouse?>? destinationTask = _isWarehouseTransfer
+            var destinationTask = _isWarehouseTransfer
                 ? _expenseService.GetTransferDestinationWarehouseAsync(
                     _expense.WarehouseId,
                     _expense.Date,
