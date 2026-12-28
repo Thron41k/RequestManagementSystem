@@ -138,6 +138,7 @@ public partial class ExpenseListViewModel : ObservableObject
             Expenses = [];
             Documents = [];
             SelectedDocument = null;
+            SelectedExpense = null;
             StatusText = "Выберите склад.";
             ExpenseListCheckedUpdate();
             return;
