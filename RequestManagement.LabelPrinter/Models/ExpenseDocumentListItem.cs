@@ -28,6 +28,7 @@ public sealed class ExpenseDocumentListItem : INotifyPropertyChanged
         EquipmentStateNumber = first.EquipmentStateNumber;
         DriverName = first.DriverName;
         ItemsCount = expenseItems.Length;
+        HasUnlinkedRows = expenseItems.Any(item => !item.ClientIssueId.HasValue);
         Items = new ObservableCollection<ExpenseListItem>(expenseItems);
 
         var transferRows = expenseItems
@@ -85,6 +86,7 @@ public sealed class ExpenseDocumentListItem : INotifyPropertyChanged
     public int ItemsCount { get; }
     public bool IsWarehouseTransfer { get; }
     public bool HasMixedExpenseTypes { get; }
+    public bool HasUnlinkedRows { get; }
     public ObservableCollection<ExpenseListItem> Items { get; }
 
     /// <summary>
@@ -130,21 +132,30 @@ public sealed class ExpenseDocumentListItem : INotifyPropertyChanged
     {
         ArgumentNullException.ThrowIfNull(expense);
 
-        if (expense.ClientIssueId is Guid issueId)
-        {
-            return $"ISSUE:{issueId:N}";
-        }
+        var isTransfer = string.Equals(
+            expense.DefectName,
+            "Перемещение",
+            StringComparison.OrdinalIgnoreCase);
 
         var commonKey = string.Join(
             "|",
+            expense.WarehouseId.ToString(CultureInfo.InvariantCulture),
             expense.Date.ToString("yyyyMMdd", CultureInfo.InvariantCulture),
             expense.EquipmentId.ToString(CultureInfo.InvariantCulture),
             expense.DriverId.ToString(CultureInfo.InvariantCulture),
-            Normalize(expense.DestinationWarehouseName));
+            isTransfer ? "TRANSFER" : "EXPENSE",
+            expense.DestinationWarehouseId > 0
+                ? expense.DestinationWarehouseId.ToString(CultureInfo.InvariantCulture)
+                : Normalize(expense.DestinationWarehouseName));
 
-        return string.IsNullOrWhiteSpace(expense.Code)
-            ? $"UNNUMBERED:{commonKey}"
-            : $"DOCUMENT:{commonKey}:{Normalize(expense.Code)}";
+        if (!string.IsNullOrWhiteSpace(expense.Code))
+        {
+            return $"DOCUMENT:{commonKey}:{Normalize(expense.Code)}";
+        }
+
+        return expense.ClientIssueId is Guid issueId
+            ? $"ISSUE:{issueId:N}:{commonKey}"
+            : $"UNNUMBERED:{commonKey}";
     }
 
     private void OnExpenseItemPropertyChanged(object? sender, PropertyChangedEventArgs e)

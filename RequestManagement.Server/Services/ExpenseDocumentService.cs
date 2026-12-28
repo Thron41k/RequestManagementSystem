@@ -175,7 +175,7 @@ public sealed class ExpenseDocumentService(ApplicationDbContext dbContext)
                         !ids.Contains(expense.Id) &&
                         expense.Stock.WarehouseId == sourceWarehouseId &&
                         expense.Defect.Name == TransferDefectName &&
-                        expense.Date == normalizedDate &&
+                        expense.Date.Date == normalizedDate &&
                         (expense.Code ?? string.Empty).Trim().ToUpper() == normalizedNumberUpper &&
                         nomenclatureIds.Contains(expense.Stock.NomenclatureId),
                         cancellationToken);
@@ -186,7 +186,7 @@ public sealed class ExpenseDocumentService(ApplicationDbContext dbContext)
                          incoming.DocType == WarehouseScanTransferDocumentType) &&
                         (!incoming.InWarehouseId.HasValue ||
                          incoming.InWarehouseId.Value == sourceWarehouseId) &&
-                        incoming.Date == normalizedDate &&
+                        incoming.Date.Date == normalizedDate &&
                         (incoming.Code ?? string.Empty).Trim().ToUpper() == normalizedNumberUpper &&
                         nomenclatureIds.Contains(incoming.Stock.NomenclatureId),
                         cancellationToken);
@@ -297,89 +297,115 @@ public sealed class ExpenseDocumentService(ApplicationDbContext dbContext)
         var first = requestedRows[0];
         var sourceWarehouseId = first.Stock.WarehouseId;
         var isTransfer = IsTransfer(first);
+        var normalizedCode = NormalizeCode(first.Code);
 
         if (requestedRows.Any(expense =>
                 expense.Stock.WarehouseId != sourceWarehouseId ||
-                IsTransfer(expense) != isTransfer))
+                IsTransfer(expense) != isTransfer ||
+                !string.Equals(
+                    NormalizeCode(expense.Code),
+                    normalizedCode,
+                    StringComparison.OrdinalIgnoreCase) ||
+                expense.Date.Date != first.Date.Date ||
+                expense.EquipmentId != first.EquipmentId ||
+                expense.DriverId != first.DriverId))
         {
             throw new InvalidOperationException(
-                "Выбранные строки не образуют один документ одного склада и типа расхода.");
+                "Выбранные строки не образуют один документ с одинаковыми реквизитами.");
         }
 
-        if (first.ClientIssueId is Guid issueId)
+        List<Expense> documentRows;
+
+        if (normalizedCode.Length > 0)
         {
-            if (requestedRows.Any(expense => expense.ClientIssueId != issueId))
-            {
-                throw new InvalidOperationException("Выбраны строки из разных документов.");
-            }
+            // A real document number can span several WarehouseScan ClientIssueId values.
+            // Query the full document header, not just the first local issue.
+            IQueryable<Expense> documentQuery = ExpenseQuery()
+                .Where(expense =>
+                    expense.Stock.WarehouseId == sourceWarehouseId &&
+                    expense.Date.Date == first.Date.Date &&
+                    expense.EquipmentId == first.EquipmentId &&
+                    expense.DriverId == first.DriverId &&
+                    (expense.Code ?? string.Empty).Trim().ToUpper() == normalizedCode.ToUpper());
 
-            var allIssueRows = await ExpenseQuery()
-                .Where(expense => expense.ClientIssueId == issueId)
-                .ToListAsync(cancellationToken);
+            documentQuery = isTransfer
+                ? documentQuery.Where(expense => expense.Defect.Name == TransferDefectName)
+                : documentQuery.Where(expense => expense.Defect.Name != TransferDefectName);
 
-            if (allIssueRows.Any(expense =>
-                    expense.Stock.WarehouseId != sourceWarehouseId ||
-                    IsTransfer(expense) != isTransfer ||
-                    !string.Equals(expense.Code?.Trim(), first.Code?.Trim(), StringComparison.OrdinalIgnoreCase) ||
-                    expense.Date.Date != first.Date.Date ||
-                    expense.EquipmentId != first.EquipmentId ||
-                    expense.DriverId != first.DriverId))
-            {
-                throw new InvalidOperationException(
-                    "Связанный документ содержит строки с разными реквизитами. " +
-                    "Редактирование заголовка отменено.");
-            }
-
-            var links = isTransfer
-                ? await ResolveTransferLinksAsync(allIssueRows, sourceWarehouseId, cancellationToken)
-                : [];
-
-            return new ExpenseDocumentSnapshot(allIssueRows, links, isTransfer);
+            documentRows = await documentQuery.ToListAsync(cancellationToken);
         }
-
-        if (requestedRows.Any(expense => expense.ClientIssueId.HasValue))
+        else
         {
-            throw new InvalidOperationException("Выбраны строки из разных документов.");
+            var issueIds = requestedRows
+                .Where(expense => expense.ClientIssueId.HasValue)
+                .Select(expense => expense.ClientIssueId!.Value)
+                .Distinct()
+                .ToArray();
+
+            if (issueIds.Length > 0)
+            {
+                if (issueIds.Length != 1 || requestedRows.Any(expense => !expense.ClientIssueId.HasValue))
+                {
+                    throw new InvalidOperationException(
+                        "Документ без номера содержит несколько разных локальных выдач. " +
+                        "Сначала присвойте им единый номер документа.");
+                }
+
+                var issueId = issueIds[0];
+                documentRows = await ExpenseQuery()
+                    .Where(expense => expense.ClientIssueId == issueId)
+                    .ToListAsync(cancellationToken);
+            }
+            else
+            {
+                if (isTransfer)
+                {
+                    throw new InvalidOperationException(
+                        "У старого перемещения отсутствует номер и устойчивый идентификатор связи. " +
+                        "Нельзя однозначно найти парный приход, поэтому редактирование запрещено.");
+                }
+
+                documentRows = await ExpenseQuery()
+                    .Where(expense =>
+                        expense.ClientIssueId == null &&
+                        expense.Stock.WarehouseId == sourceWarehouseId &&
+                        expense.Date.Date == first.Date.Date &&
+                        expense.EquipmentId == first.EquipmentId &&
+                        expense.DriverId == first.DriverId &&
+                        string.IsNullOrWhiteSpace(expense.Code) &&
+                        expense.Defect.Name != TransferDefectName)
+                    .ToListAsync(cancellationToken);
+            }
         }
 
-        var normalizedCode = NormalizeCode(first.Code);
-
-        if (isTransfer && normalizedCode.Length == 0)
+        if (documentRows.Count == 0 ||
+            documentRows.Any(expense =>
+                expense.Stock.WarehouseId != sourceWarehouseId ||
+                IsTransfer(expense) != isTransfer ||
+                !string.Equals(
+                    NormalizeCode(expense.Code),
+                    normalizedCode,
+                    StringComparison.OrdinalIgnoreCase) ||
+                expense.Date.Date != first.Date.Date ||
+                expense.EquipmentId != first.EquipmentId ||
+                expense.DriverId != first.DriverId))
         {
             throw new InvalidOperationException(
-                "У старого перемещения отсутствует номер и идентификатор связи. " +
-                "Нельзя однозначно найти парный приход, поэтому редактирование запрещено.");
+                "Строки документа имеют разные реквизиты или не могут быть однозначно сгруппированы.");
         }
-
-        var legacyQuery = ExpenseQuery()
-            .Where(expense =>
-                expense.ClientIssueId == null &&
-                expense.Stock.WarehouseId == sourceWarehouseId &&
-                expense.Date.Date == first.Date.Date &&
-                expense.EquipmentId == first.EquipmentId &&
-                expense.DriverId == first.DriverId &&
-                (expense.Code ?? string.Empty).Trim().ToUpper() == normalizedCode);
 
         if (!isTransfer)
         {
-            var ordinaryRows = await legacyQuery
-                .Where(expense => expense.Defect.Name != TransferDefectName)
-                .ToListAsync(cancellationToken);
-
-            return new ExpenseDocumentSnapshot(ordinaryRows, [], false);
+            return new ExpenseDocumentSnapshot(documentRows, Array.Empty<TransferLink>(), false);
         }
 
-        var legacyTransferRows = await legacyQuery
-            .Where(expense => expense.Defect.Name == TransferDefectName)
-            .ToListAsync(cancellationToken);
-
-        var legacyLinks = await ResolveTransferLinksAsync(
-            legacyTransferRows,
+        var links = await ResolveTransferLinksAsync(
+            documentRows,
             sourceWarehouseId,
             cancellationToken);
 
         var requestedIdSet = requestedIds.ToHashSet();
-        var selectedDestinationIds = legacyLinks
+        var selectedDestinationIds = links
             .Where(link => link.Expenses.Any(expense => requestedIdSet.Contains(expense.Id)))
             .Select(link => link.Incoming.Stock.WarehouseId)
             .Distinct()
@@ -392,7 +418,7 @@ public sealed class ExpenseDocumentService(ApplicationDbContext dbContext)
         }
 
         var selectedDestinationId = selectedDestinationIds[0];
-        var selectedLinks = legacyLinks
+        var selectedLinks = links
             .Where(link => link.Incoming.Stock.WarehouseId == selectedDestinationId)
             .ToArray();
 
@@ -420,24 +446,23 @@ public sealed class ExpenseDocumentService(ApplicationDbContext dbContext)
             .Distinct()
             .ToArray();
 
-        if (issueIds.Length > 1)
-        {
-            throw new InvalidOperationException("Строки относятся к разным WarehouseScan-документам.");
-        }
+        var legacyRows = expenses
+            .Where(expense => !expense.ClientIssueId.HasValue)
+            .ToArray();
 
         var nomenclatureIds = expenses
             .Select(expense => expense.Stock.NomenclatureId)
             .Distinct()
             .ToArray();
 
-        var documentNumbers = expenses
+        var documentNumbers = legacyRows
             .Select(expense => NormalizeCode(expense.Code))
             .Where(code => code.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(code => code.ToUpperInvariant())
             .ToArray();
 
-        var documentDates = expenses
-            .Where(expense => !expense.ClientIssueId.HasValue)
+        var documentDates = legacyRows
             .Select(expense => expense.Date)
             .Distinct()
             .ToArray();
@@ -455,33 +480,20 @@ public sealed class ExpenseDocumentService(ApplicationDbContext dbContext)
                  incoming.DocType == WarehouseScanTransferDocumentType) &&
                 (!incoming.InWarehouseId.HasValue ||
                  incoming.InWarehouseId.Value == sourceWarehouseId) &&
-                nomenclatureIds.Contains(incoming.Stock.NomenclatureId));
-
-        if (issueIds.Length == 1)
-        {
-            var linkedIssueId = issueIds[0];
-            incomingQuery = incomingQuery.Where(incoming =>
-                incoming.ClientIssueId == linkedIssueId);
-        }
-        else
-        {
-            var normalizedNumbers = documentNumbers
-                .Select(code => code.ToUpper())
-                .ToArray();
-
-            incomingQuery = incomingQuery.Where(incoming =>
-                normalizedNumbers.Contains((incoming.Code ?? string.Empty).Trim().ToUpper()) &&
-                documentDates.Contains(incoming.Date));
-        }
+                nomenclatureIds.Contains(incoming.Stock.NomenclatureId) &&
+                ((incoming.ClientIssueId.HasValue &&
+                  issueIds.Contains(incoming.ClientIssueId.Value)) ||
+                 (documentNumbers.Contains((incoming.Code ?? string.Empty).Trim().ToUpper()) &&
+                  documentDates.Contains(incoming.Date))));
 
         var incomingCandidates = await incomingQuery.ToListAsync(cancellationToken);
         var links = new List<TransferLink>();
 
         var expenseGroups = expenses.GroupBy(expense => (
-            expense.Stock.NomenclatureId,
-            LinkDate: expense.ClientIssueId.HasValue
-                ? (DateTime?)null
-                : expense.Date));
+            IssueId: expense.ClientIssueId,
+            NomenclatureId: expense.Stock.NomenclatureId,
+            LinkCode: expense.ClientIssueId.HasValue ? string.Empty : NormalizeCode(expense.Code),
+            LinkDate: expense.ClientIssueId.HasValue ? (DateTime?)null : expense.Date));
 
         foreach (var group in expenseGroups)
         {
