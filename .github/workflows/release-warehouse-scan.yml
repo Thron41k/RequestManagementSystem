@@ -26,10 +26,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     env:
-      WAREHOUSESCAN_KEYSTORE_BASE64: \${{ secrets.WAREHOUSESCAN_KEYSTORE_BASE64 }}
-      WAREHOUSESCAN_KEY_ALIAS: \${{ secrets.WAREHOUSESCAN_KEY_ALIAS }}
-      WAREHOUSESCAN_KEY_PASSWORD: \${{ secrets.WAREHOUSESCAN_KEY_PASSWORD }}
-      WAREHOUSESCAN_KEYSTORE_PASSWORD: \${{ secrets.WAREHOUSESCAN_KEYSTORE_PASSWORD }}
+      WAREHOUSESCAN_KEYSTORE_BASE64: ${{ secrets.WAREHOUSESCAN_KEYSTORE_BASE64 }}
+      WAREHOUSESCAN_KEY_ALIAS: ${{ secrets.WAREHOUSESCAN_KEY_ALIAS }}
+      WAREHOUSESCAN_SIGNING_PASSWORD: ${{ secrets.WAREHOUSESCAN_SIGNING_PASSWORD }}
 
     steps:
       - name: Checkout
@@ -38,8 +37,8 @@ jobs:
       - name: Validate release inputs and signing secrets
         shell: pwsh
         env:
-          APP_VERSION: \${{ inputs.version }}
-          APP_VERSION_CODE: \${{ inputs.version_code }}
+          APP_VERSION: ${{ inputs.version }}
+          APP_VERSION_CODE: ${{ inputs.version_code }}
         run: |
           if ($env:APP_VERSION -notmatch '^\d+\.\d+(\.\d+)?$') {
             throw "Version must use numeric format, for example 1.23 or 1.23.1."
@@ -53,8 +52,7 @@ jobs:
           $requiredSecrets = @(
             "WAREHOUSESCAN_KEYSTORE_BASE64",
             "WAREHOUSESCAN_KEY_ALIAS",
-            "WAREHOUSESCAN_KEY_PASSWORD",
-            "WAREHOUSESCAN_KEYSTORE_PASSWORD"
+            "WAREHOUSESCAN_SIGNING_PASSWORD"
           )
 
           foreach ($name in $requiredSecrets) {
@@ -85,8 +83,8 @@ jobs:
       - name: Publish signed APK
         shell: pwsh
         env:
-          APP_VERSION: \${{ inputs.version }}
-          APP_VERSION_CODE: \${{ inputs.version_code }}
+          APP_VERSION: ${{ inputs.version }}
+          APP_VERSION_CODE: ${{ inputs.version_code }}
         run: |
           $outputDirectory = Join-Path $env:GITHUB_WORKSPACE "artifacts\publish"
           New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
@@ -98,12 +96,12 @@ jobs:
             "--configuration", "Release",
             "--framework", "net11.0-android",
             "--output", $outputDirectory,
-            "-p:AndroidPackageFormat=apk",
+            "-p:AndroidPackageFormats=apk",
             "-p:AndroidKeyStore=true",
             "-p:AndroidSigningKeyStore=$keyStorePath",
             "-p:AndroidSigningKeyAlias=$env:WAREHOUSESCAN_KEY_ALIAS",
-            "-p:AndroidSigningKeyPass=env:WAREHOUSESCAN_KEY_PASSWORD",
-            "-p:AndroidSigningStorePass=env:WAREHOUSESCAN_KEYSTORE_PASSWORD",
+            "-p:AndroidSigningKeyPass=env:WAREHOUSESCAN_SIGNING_PASSWORD",
+            "-p:AndroidSigningStorePass=env:WAREHOUSESCAN_SIGNING_PASSWORD",
             "-p:ApplicationDisplayVersion=$env:APP_VERSION",
             "-p:ApplicationVersion=$env:APP_VERSION_CODE",
             "-p:PublishReadyToRun=false",
@@ -171,7 +169,7 @@ jobs:
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: warehousescan-\${{ inputs.version }}-signed-apk
+          name: warehousescan-${{ inputs.version }}-signed-apk
           path: artifacts/release/*
           if-no-files-found: error
           retention-days: 30
