@@ -125,6 +125,7 @@ public partial class ExpenseListWindow : Window
         var editor = new ExpenseEditWindow(
             expense,
             _expenseService,
+            _warehouseService,
             _equipmentService,
             _driverService,
             _defectService,
