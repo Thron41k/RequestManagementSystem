@@ -237,10 +237,14 @@ public partial class ExpenseEditWindow : Window, INotifyPropertyChanged
                     _expense.Id)
                 : null;
 
-            await Task.WhenAll(
-                destinationTask is null
-                    ? [equipmentTask, driversTask, defectsTask]
-                    : [equipmentTask, driversTask, defectsTask, destinationTask]);
+            if (destinationTask is null)
+            {
+                await Task.WhenAll(equipmentTask, driversTask, defectsTask);
+            }
+            else
+            {
+                await Task.WhenAll(equipmentTask, driversTask, defectsTask, destinationTask);
+            }
 
             _selectedEquipment = equipmentTask.Result.FirstOrDefault(item => item.Id == _expense.EquipmentId)
                 ?? _selectedEquipment;
