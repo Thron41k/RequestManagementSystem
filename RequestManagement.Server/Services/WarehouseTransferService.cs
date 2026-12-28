@@ -285,6 +285,7 @@ public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
             _dbContext.ChangeTracker.Clear();
             throw;
         }
+    }
 
     public async Task<bool> UpdateTransferExpenseAsync(
         RequestManagement.Common.Models.Expense expense,
@@ -437,6 +438,5 @@ public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
             _dbContext.ChangeTracker.Clear();
             throw;
         }
-    }
     }
 }
