@@ -432,7 +432,21 @@ public class ExpenseController(
             Term = request.Term
         };
 
-        var success = await _expenseService.UpdateExpenseAsync(expense);
+        bool success;
+        try
+        {
+            success = request.DestinationWarehouseId > 0
+                ? await _warehouseTransferService.UpdateTransferExpenseAsync(
+                    expense,
+                    request.DestinationWarehouseId,
+                    context.CancellationToken)
+                : await _expenseService.UpdateExpenseAsync(expense);
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw new RpcException(new Status(StatusCode.FailedPrecondition, exception.Message));
+        }
+
         await _expenseService.SaveUserLastSelectionAsync(userId, request.DriverId, request.EquipmentId);
         await _expenseService.SaveNomenclatureDefectMappingAsync(userId, expense.StockId, request.DefectId, request.Term);
         return new UpdateExpenseResponse { Success = success };
