@@ -9,6 +9,7 @@ public sealed partial class ExpenseListItem : ObservableObject
 
     public int Id { get; init; }
     public string Code { get; init; } = string.Empty;
+    public bool HasDocumentNumber => !string.IsNullOrWhiteSpace(Code);
     public Guid? ClientIssueId { get; init; }
     public DateTime Date { get; init; }
     public int StockId { get; init; }
