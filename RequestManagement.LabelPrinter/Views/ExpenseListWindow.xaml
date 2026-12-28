@@ -186,6 +186,8 @@
                                     IsReadOnly="True" Width="100" />
                 <DataGridTextColumn Header="№ документа" Binding="{Binding Code}"
                                     IsReadOnly="True" Width="130" />
+                <DataGridTextColumn Header="Склад получателя" Binding="{Binding DestinationWarehouseName}"
+                                    IsReadOnly="True" Width="200" />
                 <DataGridTextColumn Header="Наименование" Binding="{Binding NomenclatureName}"
                                     IsReadOnly="True" Width="*" />
                 <DataGridTextColumn Header="Артикул" Binding="{Binding NomenclatureArticle}"
