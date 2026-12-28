@@ -43,8 +43,8 @@ public sealed class GrpcExpenseService(ExpenseService.ExpenseServiceClient clien
         int defectId,
         DateTime date,
         int term,
-        int destinationWarehouseId = 0,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int destinationWarehouseId = 0)
     {
         var response = await client.UpdateExpenseAsync(
             new UpdateExpenseRequest
