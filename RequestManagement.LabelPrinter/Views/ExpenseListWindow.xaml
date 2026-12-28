@@ -11,6 +11,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <Grid Grid.Row="0">
@@ -142,69 +143,112 @@
             </Grid>
         </Grid>
 
-        <DataGrid Grid.Row="1"
-                  ItemsSource="{Binding ExpensesViewSource.View}"
-                  SelectedItem="{Binding SelectedExpense, Mode=TwoWay}"
-                  AutoGenerateColumns="False"
-                  CanUserAddRows="False"
-                  Margin="10,10,10,5"
-                  SelectionMode="Single"
-                  SelectionUnit="FullRow"
-                  Name="ExpenseListDataGrid">
-            <DataGrid.Resources>
-                <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#0078d7" />
-                <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="White" />
-                <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#FFE5E5E5" />
-            </DataGrid.Resources>
-            <DataGrid.ContextMenu>
-                <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-                    <MenuItem Header="Редактировать" Command="{Binding DoubleClickCommand}" />
-                    <MenuItem Header="Отметить все" Command="{Binding SelectAllCommand}" />
-                    <MenuItem Header="Снять отметки со всех" Command="{Binding DeselectAllCommand}" />
-                    <MenuItem Header="Инвертировать отметки" Command="{Binding InvertSelectedCommand}" />
-                    <MenuItem Header="Удалить выбранный" Command="{Binding ExpenseDeleteCommand}" />
-                    <MenuItem Header="{Binding MenuDeleteItemText}" Command="{Binding ExpenseDeleteRangeCommand}" />
-                </ContextMenu>
-            </DataGrid.ContextMenu>
-            <DataGrid.InputBindings>
-                <MouseBinding MouseAction="LeftDoubleClick"
-                              Command="{Binding DoubleClickCommand}" />
-            </DataGrid.InputBindings>
-            <DataGrid.Columns>
-                <DataGridTemplateColumn Header="" SortMemberPath="IsSelected"
-                                        CanUserSort="True" Width="50">
-                    <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate>
-                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                      Command="{Binding DataContext.ExpenseListCheckedUpdateCommand,
-                                          RelativeSource={RelativeSource AncestorType=DataGrid}}" />
-                        </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTextColumn Header="Дата"
-                                    Binding="{Binding Date, StringFormat={}{0:dd.MM.yyyy}}"
-                                    IsReadOnly="True" Width="100" />
-                <DataGridTextColumn Header="№ документа" Binding="{Binding Code}"
-                                    IsReadOnly="True" Width="130" />
-                <DataGridTextColumn Header="Склад получателя" Binding="{Binding DestinationWarehouseName}"
-                                    IsReadOnly="True" Width="200" />
-                <DataGridTextColumn Header="Наименование" Binding="{Binding NomenclatureName}"
-                                    IsReadOnly="True" Width="*" />
-                <DataGridTextColumn Header="Артикул" Binding="{Binding NomenclatureArticle}"
-                                    IsReadOnly="True" Width="250" />
-                <DataGridTextColumn Header="Ед.изм." Binding="{Binding UnitOfMeasure}"
-                                    IsReadOnly="True" Width="95" />
-                <DataGridTextColumn Header="Кол-во" Binding="{Binding Quantity}"
-                                    IsReadOnly="True" Width="76" />
-                <DataGridTextColumn Header="Техника" Binding="{Binding EquipmentName}"
-                                    IsReadOnly="True" Width="*" />
-                <DataGridTextColumn Header="г.н." Binding="{Binding EquipmentStateNumber}"
-                                    IsReadOnly="True" Width="100" />
-                <DataGridTextColumn Header="Водитель" Binding="{Binding DriverName}"
-                                    IsReadOnly="True" Width="150" />
-                <DataGridTextColumn Header="Дефект" Binding="{Binding DefectName}"
-                                    IsReadOnly="True" Width="180" />
-            </DataGrid.Columns>
-        </DataGrid>
+        <Grid Grid.Row="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="10" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <DataGrid Grid.Row="0"
+                      ItemsSource="{Binding Documents}"
+                      SelectedItem="{Binding SelectedDocument, Mode=TwoWay}"
+                      AutoGenerateColumns="False"
+                      CanUserAddRows="False"
+                      Margin="10,10,0,0"
+                      SelectionMode="Single"
+                      SelectionUnit="FullRow"
+                      Name="ExpenseDocumentsDataGrid">
+                <DataGrid.Resources>
+                    <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#0078d7" />
+                    <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="White" />
+                    <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#FFE5E5E5" />
+                </DataGrid.Resources>
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Дата"
+                                        Binding="{Binding Date, StringFormat={}{0:dd.MM.yyyy}}"
+                                        IsReadOnly="True" Width="100" />
+                    <DataGridTextColumn Header="№ документа" Binding="{Binding Code}"
+                                        IsReadOnly="True" Width="130" />
+                    <DataGridTextColumn Header="Склад получателя" Binding="{Binding DestinationWarehouseName}"
+                                        IsReadOnly="True" Width="200" />
+                    <DataGridTextColumn Header="Техника" Binding="{Binding EquipmentName}"
+                                        IsReadOnly="True" Width="*" />
+                    <DataGridTextColumn Header="г.н." Binding="{Binding EquipmentStateNumber}"
+                                        IsReadOnly="True" Width="100" />
+                    <DataGridTextColumn Header="Водитель" Binding="{Binding DriverName}"
+                                        IsReadOnly="True" Width="180" />
+                    <DataGridTextColumn Header="Позиций" Binding="{Binding ItemsCount}"
+                                        IsReadOnly="True" Width="85" />
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <GridSplitter Grid.Row="1"
+                          ShowsPreview="False"
+                          Height="6"
+                          HorizontalAlignment="Stretch"
+                          VerticalAlignment="Center"
+                          Background="DarkBlue" />
+
+            <DataGrid Grid.Row="2"
+                      ItemsSource="{Binding SelectedDocument.Items}"
+                      SelectedItem="{Binding SelectedExpense, Mode=TwoWay}"
+                      AutoGenerateColumns="False"
+                      CanUserAddRows="False"
+                      Margin="10,0,0,0"
+                      SelectionMode="Single"
+                      SelectionUnit="FullRow"
+                      Name="ExpenseListDataGrid">
+                <DataGrid.Resources>
+                    <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#0078d7" />
+                    <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="White" />
+                    <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#FFE5E5E5" />
+                </DataGrid.Resources>
+                <DataGrid.ContextMenu>
+                    <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                        <MenuItem Header="Редактировать" Command="{Binding DoubleClickCommand}" />
+                        <MenuItem Header="Отметить все" Command="{Binding SelectAllCommand}" />
+                        <MenuItem Header="Снять отметки со всех" Command="{Binding DeselectAllCommand}" />
+                        <MenuItem Header="Инвертировать отметки" Command="{Binding InvertSelectedCommand}" />
+                        <MenuItem Header="Удалить выбранный" Command="{Binding ExpenseDeleteCommand}" />
+                        <MenuItem Header="{Binding MenuDeleteItemText}" Command="{Binding ExpenseDeleteRangeCommand}" />
+                    </ContextMenu>
+                </DataGrid.ContextMenu>
+                <DataGrid.InputBindings>
+                    <MouseBinding MouseAction="LeftDoubleClick"
+                                  Command="{Binding DoubleClickCommand}" />
+                </DataGrid.InputBindings>
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header=""
+                                            SortMemberPath="IsSelected"
+                                            CanUserSort="True"
+                                            Width="50">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                          Command="{Binding DataContext.ExpenseListCheckedUpdateCommand,
+                                              RelativeSource={RelativeSource AncestorType=DataGrid}}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Наименование" Binding="{Binding NomenclatureName}"
+                                        IsReadOnly="True" Width="*" />
+                    <DataGridTextColumn Header="Артикул" Binding="{Binding NomenclatureArticle}"
+                                        IsReadOnly="True" Width="220" />
+                    <DataGridTextColumn Header="Ед.изм." Binding="{Binding UnitOfMeasure}"
+                                        IsReadOnly="True" Width="95" />
+                    <DataGridTextColumn Header="Кол-во" Binding="{Binding Quantity}"
+                                        IsReadOnly="True" Width="90" />
+                    <DataGridTextColumn Header="Дефект" Binding="{Binding DefectName}"
+                                        IsReadOnly="True" Width="220" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Grid>
+
+        <TextBlock Grid.Row="2"
+                   Text="{Binding StatusText}"
+                   Foreground="Gray"
+                   Margin="10,5,0,0"
+                   TextWrapping="Wrap" />
     </Grid>
 </Window>
