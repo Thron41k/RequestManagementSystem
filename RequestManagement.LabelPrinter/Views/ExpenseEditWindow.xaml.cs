@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Windows;
+using CommunityToolkit.Mvvm.Input;
 using RequestManagement.Common.Models;
 using RequestManagement.LabelPrinter.Models;
 using RequestManagement.LabelPrinter.Services;
@@ -9,49 +10,170 @@ namespace RequestManagement.LabelPrinter.Views;
 
 public partial class ExpenseEditWindow : Window, INotifyPropertyChanged
 {
+    private const string TransferDefectName = "Перемещение";
+
     private readonly ExpenseListItem _expense;
     private readonly GrpcExpenseService _expenseService;
+    private readonly GrpcWarehouseService _warehouseService;
     private readonly GrpcEquipmentService _equipmentService;
     private readonly GrpcDriverService _driverService;
     private readonly GrpcDefectService _defectService;
     private readonly GrpcDefectGroupService _defectGroupService;
     private readonly GrpcEquipmentGroupService _equipmentGroupService;
-    private IReadOnlyList<Equipment> _equipment = [];
-    private IReadOnlyList<Driver> _drivers = [];
-    private IReadOnlyList<Defect> _defects = [];
+    private readonly bool _isWarehouseTransfer;
 
     private Equipment _selectedEquipment;
     private Driver _selectedDriver;
     private Defect _selectedDefect;
-    private string _quantityText;
-    private string _termText;
+    private Warehouse? _selectedDestinationWarehouse;
+    private string _quantityForExpense;
+    private string _termForOperations;
     private DateTime? _selectedDate;
-    private string _statusText = string.Empty;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public RelayCommand SelectEquipmentCommand { get; }
+    public RelayCommand ClearSelectedEquipmentCommand { get; }
+    public RelayCommand SelectDriverCommand { get; }
+    public RelayCommand ClearSelectedDriverCommand { get; }
+    public RelayCommand SelectDefectCommand { get; }
+    public RelayCommand ClearSelectedDefectCommand { get; }
+    public RelayCommand SelectDestinationWarehouseCommand { get; }
+    public RelayCommand ClearDestinationWarehouseCommand { get; }
+    public RelayCommand SetMaxQuantityCommand { get; }
+    public AsyncRelayCommand SaveExpenseToDatabaseCommand { get; }
+
+    public string NomenclatureName { get; }
+    public string NomenclatureArticle { get; }
+    public string NomenclatureCode { get; }
+    public string UnitOfMeasure { get; }
+    public decimal AvailableQuantity { get; }
+
+    public Equipment SelectedEquipment
+    {
+        get => _selectedEquipment;
+        private set
+        {
+            if (ReferenceEquals(_selectedEquipment, value)) return;
+            _selectedEquipment = value;
+            OnPropertyChanged(nameof(SelectedEquipment));
+            OnPropertyChanged(nameof(SelectedEquipmentText));
+        }
+    }
+
+    public string SelectedEquipmentText => string.IsNullOrWhiteSpace(SelectedEquipment.Name)
+        ? string.Empty
+        : string.IsNullOrWhiteSpace(SelectedEquipment.StateNumber)
+            ? SelectedEquipment.Name
+            : $"{SelectedEquipment.Name} ({SelectedEquipment.StateNumber})";
+
+    public Driver SelectedDriver
+    {
+        get => _selectedDriver;
+        private set
+        {
+            if (ReferenceEquals(_selectedDriver, value)) return;
+            _selectedDriver = value;
+            OnPropertyChanged(nameof(SelectedDriver));
+        }
+    }
+
+    public Defect SelectedDefect
+    {
+        get => _selectedDefect;
+        private set
+        {
+            if (ReferenceEquals(_selectedDefect, value)) return;
+            _selectedDefect = value;
+            OnPropertyChanged(nameof(SelectedDefect));
+            OnPropertyChanged(nameof(IsTermVisible));
+        }
+    }
+
+    public bool IsTermVisible => SelectedDefect.Id == 4;
+    public bool IsDestinationWarehouseVisible => _isWarehouseTransfer;
+
+    public Warehouse? SelectedDestinationWarehouse
+    {
+        get => _selectedDestinationWarehouse;
+        private set
+        {
+            if (ReferenceEquals(_selectedDestinationWarehouse, value)) return;
+            _selectedDestinationWarehouse = value;
+            OnPropertyChanged(nameof(SelectedDestinationWarehouse));
+            OnPropertyChanged(nameof(SelectedDestinationWarehouseName));
+        }
+    }
+
+    public string SelectedDestinationWarehouseName =>
+        SelectedDestinationWarehouse?.Name ?? string.Empty;
+
+    public string QuantityForExpense
+    {
+        get => _quantityForExpense;
+        set
+        {
+            if (_quantityForExpense == value) return;
+            _quantityForExpense = value;
+            OnPropertyChanged(nameof(QuantityForExpense));
+        }
+    }
+
+    public string TermForOperations
+    {
+        get => _termForOperations;
+        set
+        {
+            if (_termForOperations == value) return;
+            _termForOperations = value;
+            OnPropertyChanged(nameof(TermForOperations));
+        }
+    }
+
+    public DateTime? SelectedDate
+    {
+        get => _selectedDate;
+        set
+        {
+            if (_selectedDate == value) return;
+            _selectedDate = value;
+            OnPropertyChanged(nameof(SelectedDate));
+        }
+    }
 
     public ExpenseEditWindow(
         ExpenseListItem expense,
         GrpcExpenseService expenseService,
+        GrpcWarehouseService warehouseService,
         GrpcEquipmentService equipmentService,
         GrpcDriverService driverService,
         GrpcDefectService defectService,
         GrpcDefectGroupService defectGroupService,
         GrpcEquipmentGroupService equipmentGroupService)
     {
+        ArgumentNullException.ThrowIfNull(expense);
+
         InitializeComponent();
 
         _expense = expense;
         _expenseService = expenseService;
+        _warehouseService = warehouseService;
         _equipmentService = equipmentService;
         _driverService = driverService;
         _defectService = defectService;
         _defectGroupService = defectGroupService;
         _equipmentGroupService = equipmentGroupService;
+        _isWarehouseTransfer = string.Equals(
+            expense.DefectName,
+            TransferDefectName,
+            StringComparison.OrdinalIgnoreCase);
 
         NomenclatureName = expense.NomenclatureName;
         NomenclatureArticle = expense.NomenclatureArticle;
         NomenclatureCode = expense.NomenclatureCode;
         UnitOfMeasure = expense.UnitOfMeasure;
         AvailableQuantity = expense.AvailableQuantity;
+
         _selectedEquipment = new Equipment
         {
             Id = expense.EquipmentId,
@@ -64,156 +186,229 @@ public partial class ExpenseEditWindow : Window, INotifyPropertyChanged
             FullName = expense.DriverFullName,
             ShortName = expense.DriverName
         };
-        _selectedDefect = new Defect { Id = expense.DefectId, Name = expense.DefectName };
-        _quantityText = expense.Quantity.ToString(CultureInfo.CurrentCulture);
-        _termText = expense.Term == 0 ? string.Empty : expense.Term.ToString(CultureInfo.InvariantCulture);
+        _selectedDefect = new Defect
+        {
+            Id = expense.DefectId,
+            Name = expense.DefectName
+        };
+        _quantityForExpense = expense.Quantity.ToString(CultureInfo.CurrentCulture);
+        _termForOperations = expense.Term == 0
+            ? string.Empty
+            : expense.Term.ToString(CultureInfo.InvariantCulture);
         _selectedDate = expense.Date;
 
+        SelectEquipmentCommand = new RelayCommand(SelectEquipment);
+        ClearSelectedEquipmentCommand = new RelayCommand(() => SelectedEquipment = new Equipment());
+        SelectDriverCommand = new RelayCommand(SelectDriver);
+        ClearSelectedDriverCommand = new RelayCommand(() => SelectedDriver = new Driver());
+        SelectDefectCommand = new RelayCommand(SelectDefect);
+        ClearSelectedDefectCommand = new RelayCommand(() => SelectedDefect = new Defect());
+        SelectDestinationWarehouseCommand = new RelayCommand(SelectDestinationWarehouse);
+        ClearDestinationWarehouseCommand = new RelayCommand(() => SelectedDestinationWarehouse = null);
+        SetMaxQuantityCommand = new RelayCommand(
+            () => QuantityForExpense = AvailableQuantity.ToString(CultureInfo.CurrentCulture));
+        SaveExpenseToDatabaseCommand = new AsyncRelayCommand(SaveExpenseAsync);
+
         DataContext = this;
+
+        if (_isWarehouseTransfer)
+        {
+            Height = 610;
+            MinHeight = 610;
+        }
+
         Loaded += OnLoaded;
-    }
-
-    public event PropertyChangedEventHandler? PropertyChanged;
-
-    public string NomenclatureName { get; }
-    public string NomenclatureArticle { get; }
-    public string NomenclatureCode { get; }
-    public string UnitOfMeasure { get; }
-    public decimal AvailableQuantity { get; }
-
-    public string EquipmentText => string.IsNullOrWhiteSpace(_selectedEquipment.Name)
-        ? string.Empty
-        : string.IsNullOrWhiteSpace(_selectedEquipment.StateNumber)
-            ? _selectedEquipment.Name
-            : $"{_selectedEquipment.Name} ({_selectedEquipment.StateNumber})";
-
-    public string DriverText => _selectedDriver.FullName;
-    public string DefectText => _selectedDefect.Name;
-    public Visibility TermVisibility => _selectedDefect.Id == 4 ? Visibility.Visible : Visibility.Collapsed;
-
-    public string QuantityText
-    {
-        get => _quantityText;
-        set => SetField(ref _quantityText, value);
-    }
-
-    public string TermText
-    {
-        get => _termText;
-        set => SetField(ref _termText, value);
-    }
-
-    public DateTime? SelectedDate
-    {
-        get => _selectedDate;
-        set => SetField(ref _selectedDate, value);
-    }
-
-    public string StatusText
-    {
-        get => _statusText;
-        private set => SetField(ref _statusText, value);
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
+
         try
         {
             var equipmentTask = _equipmentService.GetAllAsync();
             var driversTask = _driverService.GetAllAsync();
             var defectsTask = _defectService.GetAllAsync();
-            await Task.WhenAll(equipmentTask, driversTask, defectsTask);
-            _equipment = equipmentTask.Result;
-            _drivers = driversTask.Result;
-            _defects = defectsTask.Result;
 
-            _selectedEquipment = _equipment.FirstOrDefault(item => item.Id == _expense.EquipmentId) ?? _selectedEquipment;
-            _selectedDriver = _drivers.FirstOrDefault(item => item.Id == _expense.DriverId) ?? _selectedDriver;
-            _selectedDefect = _defects.FirstOrDefault(item => item.Id == _expense.DefectId) ?? _selectedDefect;
+            Task<Warehouse?>? destinationTask = _isWarehouseTransfer
+                ? _expenseService.GetTransferDestinationWarehouseAsync(
+                    _expense.WarehouseId,
+                    _expense.Date,
+                    _expense.Id)
+                : null;
+
+            if (destinationTask is null)
+            {
+                await Task.WhenAll(equipmentTask, driversTask, defectsTask);
+            }
+            else
+            {
+                await Task.WhenAll(equipmentTask, driversTask, defectsTask, destinationTask);
+            }
+
+            _selectedEquipment = equipmentTask.Result.FirstOrDefault(item => item.Id == _expense.EquipmentId)
+                ?? _selectedEquipment;
+            _selectedDriver = driversTask.Result.FirstOrDefault(item => item.Id == _expense.DriverId)
+                ?? _selectedDriver;
+            _selectedDefect = defectsTask.Result.FirstOrDefault(item => item.Id == _expense.DefectId)
+                ?? _selectedDefect;
+
+            if (destinationTask is not null)
+            {
+                SelectedDestinationWarehouse = await destinationTask;
+            }
+
             NotifySelectionChanged();
+
+            if (_isWarehouseTransfer && SelectedDestinationWarehouse is null)
+            {
+                MessageBox.Show(
+                    "Не удалось автоматически определить склад получателя. Выберите его перед сохранением.",
+                    "Склад получателя",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
         }
         catch (Exception exception)
         {
-            StatusText = $"Не удалось загрузить справочники: {exception.Message}";
+            MessageBox.Show(
+                $"Не удалось загрузить данные для редактирования: {exception.Message}",
+                "Редактирование расхода",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
         }
     }
 
-    private void SelectEquipment_Click(object sender, RoutedEventArgs e)
+    private void SelectEquipment()
     {
         var picker = new EquipmentPickerWindow(
             _equipmentService,
             _equipmentGroupService,
-            _selectedEquipment)
+            SelectedEquipment)
         {
             Owner = this
         };
+
         if (picker.ShowDialog() == true && picker.SelectedEquipment is not null)
         {
-            _selectedEquipment = picker.SelectedEquipment;
-            OnPropertyChanged(nameof(EquipmentText));
+            SelectedEquipment = picker.SelectedEquipment;
         }
     }
 
-    private void SelectDriver_Click(object sender, RoutedEventArgs e)
+    private void SelectDriver()
     {
-        var picker = new DriverPickerWindow(_driverService, _selectedDriver) { Owner = this };
+        var picker = new DriverPickerWindow(_driverService, SelectedDriver)
+        {
+            Owner = this
+        };
+
         if (picker.ShowDialog() == true && picker.SelectedDriver is not null)
         {
-            _selectedDriver = picker.SelectedDriver;
-            OnPropertyChanged(nameof(DriverText));
+            SelectedDriver = picker.SelectedDriver;
         }
     }
 
-    private void SelectDefect_Click(object sender, RoutedEventArgs e)
+    private void SelectDefect()
     {
         var picker = new DefectPickerWindow(
             _defectService,
             _defectGroupService,
-            _selectedDefect)
+            SelectedDefect)
         {
             Owner = this
         };
+
         if (picker.ShowDialog() == true && picker.SelectedDefect is not null)
         {
-            _selectedDefect = picker.SelectedDefect;
-            OnPropertyChanged(nameof(DefectText));
-            OnPropertyChanged(nameof(TermVisibility));
+            SelectedDefect = picker.SelectedDefect;
         }
     }
 
-    private async void Save_Click(object sender, RoutedEventArgs e)
+    private void SelectDestinationWarehouse()
     {
-        if (_selectedEquipment.Id <= 0 || _selectedDriver.Id <= 0 || _selectedDefect.Id <= 0)
+        var picker = new WarehousePickerWindow(_warehouseService, _driverService)
         {
-            StatusText = "Выберите технику, водителя и дефект.";
+            Owner = this
+        };
+        picker.Initialize(SelectedDestinationWarehouse);
+
+        if (picker.ShowDialog() == true && picker.SelectedWarehouse is not null)
+        {
+            SelectedDestinationWarehouse = picker.SelectedWarehouse;
+        }
+    }
+
+    private async Task SaveExpenseAsync()
+    {
+        if (SelectedEquipment.Id <= 0 || SelectedDriver.Id <= 0 || SelectedDefect.Id <= 0)
+        {
+            MessageBox.Show(
+                "Выберите технику, водителя и дефект.",
+                "Ошибка",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
             return;
         }
 
-        if (!decimal.TryParse(QuantityText.Replace(',', '.'), NumberStyles.Number,
-                CultureInfo.InvariantCulture, out var quantity) || quantity <= 0)
+        if ((!decimal.TryParse(
+                 QuantityForExpense,
+                 NumberStyles.Number,
+                 CultureInfo.CurrentCulture,
+                 out var quantity) &&
+             !decimal.TryParse(
+                 QuantityForExpense,
+                 NumberStyles.Number,
+                 CultureInfo.InvariantCulture,
+                 out quantity)) ||
+            quantity <= 0)
         {
-            StatusText = "Укажите корректное количество.";
+            MessageBox.Show(
+                "Укажите корректное количество.",
+                "Ошибка",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
             return;
         }
 
-        if (quantity > AvailableQuantity)
+        if (quantity > AvailableQuantity + _expense.Quantity)
         {
-            StatusText = "Введенное количество больше доступного остатка на складе.";
+            MessageBox.Show(
+                "Введенное количество больше остатка на складе!",
+                "Ошибка",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
             return;
         }
 
         if (SelectedDate is null)
         {
-            StatusText = "Укажите дату расхода.";
+            MessageBox.Show(
+                "Укажите дату расхода.",
+                "Ошибка",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
             return;
         }
 
         var term = 0;
-        if (!string.IsNullOrWhiteSpace(TermText) &&
-            !int.TryParse(TermText, NumberStyles.Integer, CultureInfo.InvariantCulture, out term))
+        if (!string.IsNullOrWhiteSpace(TermForOperations) &&
+            !int.TryParse(TermForOperations, NumberStyles.Integer, CultureInfo.InvariantCulture, out term))
         {
-            StatusText = "Срок эксплуатации должен быть целым числом.";
+            MessageBox.Show(
+                "Срок эксплуатации должен быть целым числом.",
+                "Ошибка",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        if (_isWarehouseTransfer && SelectedDestinationWarehouse is null)
+        {
+            MessageBox.Show(
+                "Выберите склад получателя.",
+                "Ошибка",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
             return;
         }
 
@@ -223,15 +418,20 @@ public partial class ExpenseEditWindow : Window, INotifyPropertyChanged
                 _expense.Id,
                 _expense.StockId,
                 quantity,
-                _selectedEquipment.Id,
-                _selectedDriver.Id,
-                _selectedDefect.Id,
+                SelectedEquipment.Id,
+                SelectedDriver.Id,
+                SelectedDefect.Id,
                 SelectedDate.Value,
-                term);
+                term,
+                destinationWarehouseId: _isWarehouseTransfer ? SelectedDestinationWarehouse!.Id : 0);
 
             if (!success)
             {
-                StatusText = "Сервер не подтвердил сохранение расхода.";
+                MessageBox.Show(
+                    "Сервер не подтвердил сохранение расхода.",
+                    "Ошибка",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
                 return;
             }
 
@@ -239,27 +439,25 @@ public partial class ExpenseEditWindow : Window, INotifyPropertyChanged
         }
         catch (Exception exception)
         {
-            StatusText = $"Не удалось сохранить расход: {exception.Message}";
+            MessageBox.Show(
+                $"Не удалось сохранить расход: {exception.Message}",
+                "Ошибка",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
         }
     }
 
-    private void Cancel_Click(object sender, RoutedEventArgs e) => DialogResult = false;
-
     private void NotifySelectionChanged()
     {
-        OnPropertyChanged(nameof(EquipmentText));
-        OnPropertyChanged(nameof(DriverText));
-        OnPropertyChanged(nameof(DefectText));
-        OnPropertyChanged(nameof(TermVisibility));
+        OnPropertyChanged(nameof(SelectedEquipment));
+        OnPropertyChanged(nameof(SelectedEquipmentText));
+        OnPropertyChanged(nameof(SelectedDriver));
+        OnPropertyChanged(nameof(SelectedDefect));
+        OnPropertyChanged(nameof(IsTermVisible));
+        OnPropertyChanged(nameof(SelectedDestinationWarehouse));
+        OnPropertyChanged(nameof(SelectedDestinationWarehouseName));
     }
 
     private void OnPropertyChanged(string propertyName) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
-
-    private void SetField<T>(ref T field, T value, [System.Runtime.CompilerServices.CallerMemberName] string? propertyName = null)
-    {
-        if (EqualityComparer<T>.Default.Equals(field, value)) return;
-        field = value;
-        OnPropertyChanged(propertyName ?? string.Empty);
-    }
 }

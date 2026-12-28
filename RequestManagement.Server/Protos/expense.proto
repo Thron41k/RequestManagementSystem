@@ -162,6 +162,7 @@ message UpdateExpenseRequest {
   int32 defect_id = 6;
   string date = 7;
   int32 term = 8;
+  int32 destination_warehouse_id = 9;
 }
 
 message UpdateExpenseResponse {

@@ -286,4 +286,226 @@ public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
             throw;
         }
     }
+
+    public async Task<bool?> TryUpdateTransferExpenseAsync(
+        RequestManagement.Common.Models.Expense expense,
+        int destinationWarehouseId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(expense);
+
+        if (expense.Id <= 0 || destinationWarehouseId < 0 || expense.Quantity <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(expense), "Укажите расход и положительное количество.");
+        }
+
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable,
+            cancellationToken);
+
+        try
+        {
+            var existingExpense = await _dbContext.Expenses
+                .Include(item => item.Stock)
+                    .ThenInclude(stock => stock.Nomenclature)
+                .Include(item => item.Defect)
+                .FirstOrDefaultAsync(item => item.Id == expense.Id, cancellationToken);
+
+            if (existingExpense is null)
+            {
+                return false;
+            }
+
+            if (existingExpense.Defect.Name != TransferDefectName)
+            {
+                if (destinationWarehouseId > 0)
+                {
+                    throw new InvalidOperationException("Склад получателя можно изменить только для расходов-перемещений.");
+                }
+
+                await transaction.RollbackAsync(cancellationToken);
+                return null;
+            }
+
+            if (existingExpense.StockId != expense.StockId)
+            {
+                throw new InvalidOperationException("Исходный склад перемещения нельзя изменить при редактировании расхода.");
+            }
+
+            var sourceWarehouseId = existingExpense.Stock.WarehouseId;
+
+            var availableQuantity = existingExpense.Stock.FinalQuantity + existingExpense.Quantity;
+            if (expense.Quantity > availableQuantity)
+            {
+                throw new InvalidOperationException("Введенное количество больше доступного остатка на складе отправителя.");
+            }
+
+            IQueryable<RequestManagement.Common.Models.Incoming> incomingQuery = _dbContext.Incomings
+                .Include(item => item.Stock)
+                .Where(item =>
+                    (item.DocType == LegacyTransferDocumentType ||
+                     item.DocType == WarehouseScanTransferDocumentType) &&
+                    item.Stock.NomenclatureId == existingExpense.Stock.NomenclatureId &&
+                    (!item.InWarehouseId.HasValue || item.InWarehouseId.Value == sourceWarehouseId));
+
+            if (existingExpense.ClientIssueId.HasValue)
+            {
+                var issueId = existingExpense.ClientIssueId.Value;
+                incomingQuery = incomingQuery.Where(item => item.ClientIssueId == issueId);
+            }
+            else
+            {
+                var documentCode = existingExpense.Code?.Trim();
+                if (string.IsNullOrWhiteSpace(documentCode))
+                {
+                    throw new InvalidOperationException("Не удалось определить парный приход перемещения.");
+                }
+
+                var originalDate = existingExpense.Date;
+                incomingQuery = incomingQuery.Where(item =>
+                    item.Code == documentCode &&
+                    item.Date == originalDate);
+            }
+
+            var linkedIncomings = await incomingQuery
+                .Take(2)
+                .ToListAsync(cancellationToken);
+
+            if (linkedIncomings.Count != 1)
+            {
+                throw new InvalidOperationException(
+                    "Не удалось однозначно определить парный приход. Склад получателя не изменён.");
+            }
+
+            var linkedIncoming = linkedIncomings[0];
+            var oldDestinationStock = linkedIncoming.Stock;
+            if (oldDestinationStock is null)
+            {
+                throw new InvalidOperationException("Не найден остаток склада получателя для парного прихода.");
+            }
+
+            // A WarehouseScan issue may be split into several expense rows when
+            // the source warehouse has duplicate stock rows for one nomenclature.
+            // Those rows share one ClientIssueId and one incoming receipt.
+            IQueryable<RequestManagement.Common.Models.Expense> relatedExpensesQuery =
+                _dbContext.Expenses
+                    .Include(item => item.Stock)
+                    .Include(item => item.Defect)
+                    .Where(item =>
+                        item.Stock.WarehouseId == sourceWarehouseId &&
+                        item.Stock.NomenclatureId == existingExpense.Stock.NomenclatureId &&
+                        item.Defect.Name == TransferDefectName);
+
+            if (existingExpense.ClientIssueId is Guid relatedIssueId)
+            {
+                relatedExpensesQuery = relatedExpensesQuery.Where(
+                    item => item.ClientIssueId == relatedIssueId);
+            }
+            else
+            {
+                relatedExpensesQuery = relatedExpensesQuery.Where(item =>
+                    item.Code == existingExpense.Code &&
+                    item.Date == existingExpense.Date);
+            }
+
+            var relatedExpenses = await relatedExpensesQuery.ToListAsync(cancellationToken);
+            if (!relatedExpenses.Any(item => item.Id == existingExpense.Id))
+            {
+                throw new InvalidOperationException(
+                    "Не удалось определить все строки расхода, связанные с парным приходом.");
+            }
+
+            var originalTransferQuantity = relatedExpenses.Sum(item => item.Quantity);
+            if (originalTransferQuantity != linkedIncoming.Quantity)
+            {
+                throw new InvalidOperationException(
+                    "Суммарное количество строк расхода не совпадает с парным приходом. Изменения отменены.");
+            }
+
+            var updatedTransferQuantity =
+                originalTransferQuantity - existingExpense.Quantity + expense.Quantity;
+
+            if (updatedTransferQuantity <= 0)
+            {
+                throw new InvalidOperationException("Суммарное количество перемещения должно быть положительным.");
+            }
+
+            // Older clients do not send a destination warehouse. Keep the existing
+            // destination in that case, while still synchronizing quantity and date.
+            var targetDestinationWarehouseId = destinationWarehouseId > 0
+                ? destinationWarehouseId
+                : oldDestinationStock.WarehouseId;
+
+            if (targetDestinationWarehouseId == sourceWarehouseId)
+            {
+                throw new InvalidOperationException("Склад получателя не может совпадать со складом отправителя.");
+            }
+
+            if (!await _dbContext.Warehouses.AnyAsync(
+                    warehouse => warehouse.Id == targetDestinationWarehouseId,
+                    cancellationToken))
+            {
+                throw new InvalidOperationException("Выбранный склад получателя не найден.");
+            }
+
+            var newDestinationStock = targetDestinationWarehouseId == oldDestinationStock.WarehouseId
+                ? oldDestinationStock
+                : await _dbContext.Stocks
+                    .Where(stock =>
+                        stock.WarehouseId == targetDestinationWarehouseId &&
+                        stock.NomenclatureId == existingExpense.Stock.NomenclatureId)
+                    .OrderBy(stock => stock.Id)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+            if (newDestinationStock is null)
+            {
+                newDestinationStock = new RequestManagement.Common.Models.Stock
+                {
+                    WarehouseId = targetDestinationWarehouseId,
+                    NomenclatureId = existingExpense.Stock.NomenclatureId,
+                    InitialQuantity = 0,
+                    ReceivedQuantity = 0,
+                    ConsumedQuantity = 0
+                };
+                _dbContext.Stocks.Add(newDestinationStock);
+            }
+
+            if (oldDestinationStock.ReceivedQuantity < linkedIncoming.Quantity)
+            {
+                throw new InvalidOperationException("Остаток получателя не соответствует парному приходу. Операция отменена.");
+            }
+
+            oldDestinationStock.ReceivedQuantity -= linkedIncoming.Quantity;
+            newDestinationStock.ReceivedQuantity += updatedTransferQuantity;
+
+            existingExpense.Stock.ConsumedQuantity -= existingExpense.Quantity;
+            existingExpense.Stock.ConsumedQuantity += expense.Quantity;
+            existingExpense.Quantity = expense.Quantity;
+            existingExpense.EquipmentId = expense.EquipmentId;
+            existingExpense.DriverId = expense.DriverId;
+            existingExpense.DefectId = expense.DefectId;
+            existingExpense.Term = expense.Term;
+
+            // Date belongs to the grouped transfer issue, so keep its split
+            // expense rows and single incoming receipt on the same date.
+            foreach (var relatedExpense in relatedExpenses)
+            {
+                relatedExpense.Date = expense.Date;
+            }
+
+            linkedIncoming.Stock = newDestinationStock;
+            linkedIncoming.Quantity = updatedTransferQuantity;
+            linkedIncoming.Date = expense.Date;
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return true;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            _dbContext.ChangeTracker.Clear();
+            throw;
+        }
+    }
 }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using RequestManagement.LabelPrinter.Models;
+using CommonWarehouse = RequestManagement.Common.Models.Warehouse;
 using RequestManagement.Server.Controllers;
 using GrpcExpense = RequestManagement.Server.Controllers.Expense;
 
@@ -42,7 +43,8 @@ public sealed class GrpcExpenseService(ExpenseService.ExpenseServiceClient clien
         int defectId,
         DateTime date,
         int term,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int destinationWarehouseId = 0)
     {
         var response = await client.UpdateExpenseAsync(
             new UpdateExpenseRequest
@@ -54,11 +56,46 @@ public sealed class GrpcExpenseService(ExpenseService.ExpenseServiceClient clien
                 DriverId = driverId,
                 DefectId = defectId,
                 Date = date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
-                Term = term
+                Term = term,
+                DestinationWarehouseId = destinationWarehouseId
             },
             cancellationToken: cancellationToken);
 
         return response.Success;
+    }
+
+    public async Task<CommonWarehouse?> GetTransferDestinationWarehouseAsync(
+        int sourceWarehouseId,
+        DateTime date,
+        int expenseId,
+        CancellationToken cancellationToken = default)
+    {
+        if (sourceWarehouseId <= 0 || expenseId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(sourceWarehouseId));
+        }
+
+        var dateText = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var response = await client.GetWarehouseTransfersAsync(
+            new GetWarehouseTransfersRequest
+            {
+                WarehouseId = sourceWarehouseId,
+                DateFrom = dateText,
+                DateTo = dateText
+            },
+            cancellationToken: cancellationToken);
+
+        var destination = response.Expenses
+            .FirstOrDefault(expense => expense.Id == expenseId)?.DestinationWarehouse;
+
+        return destination is { Id: > 0 }
+            ? new CommonWarehouse
+            {
+                Id = destination.Id,
+                Name = destination.Name,
+                Code = destination.Code
+            }
+            : null;
     }
 
     public async Task<bool> DeleteAsync(
@@ -113,7 +150,7 @@ public sealed class GrpcExpenseService(ExpenseService.ExpenseServiceClient clien
             NomenclatureArticle = nomenclature?.Article ?? string.Empty,
             UnitOfMeasure = nomenclature?.UnitOfMeasure ?? string.Empty,
             Quantity = (decimal)source.Quantity,
-            AvailableQuantity = (decimal)(stock.InitialQuantity + stock.ReceivedQuantity - stock.ConsumedQuantity) + (decimal)source.Quantity,
+            AvailableQuantity = (decimal)(stock.InitialQuantity + stock.ReceivedQuantity - stock.ConsumedQuantity),
             EquipmentName = source.Equipment?.Name ?? string.Empty,
             EquipmentStateNumber = source.Equipment?.LicensePlate ?? string.Empty,
             DriverName = source.Driver?.ShortName ?? source.Driver?.FullName ?? string.Empty,
