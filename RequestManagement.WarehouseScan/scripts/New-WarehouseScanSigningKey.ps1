@@ -35,7 +35,7 @@ if (Test-Path -LiteralPath $base64Path) {
 }
 
 function ConvertTo-PlainText {
-    param([Parameter(Mandatory)][Security.SecureString]$Value)
+    param([Parameter(Mandatory)][System.Security.SecureString]$Value)
 
     $pointer = [IntPtr]::Zero
     try {
