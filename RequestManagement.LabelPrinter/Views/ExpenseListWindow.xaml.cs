@@ -39,6 +39,7 @@ public partial class ExpenseListWindow : Window
         DataContext = viewModel;
 
         _viewModel.EditRequested += OnEditRequested;
+        _viewModel.DocumentEditRequested += OnDocumentEditRequested;
         _viewModel.PrintRequested += OnPrintRequested;
         Loaded += OnLoaded;
     }
@@ -111,6 +112,20 @@ public partial class ExpenseListWindow : Window
         }
     }
 
+    private void DocumentSelectionCheckBox_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.CheckBox
+            {
+                DataContext: ExpenseDocumentListItem document
+            })
+        {
+            return;
+        }
+
+        // A partial selection is treated as "select all" on the next click.
+        document.AreAllItemsSelected = document.AreAllItemsSelected != true;
+    }
+
     private void OnPrintRequested(IReadOnlyList<ExpenseListItem> expenses, DateTime fromDate, DateTime toDate)
     {
         var printWindow = ((App)Application.Current).Services
@@ -130,6 +145,25 @@ public partial class ExpenseListWindow : Window
             _driverService,
             _defectService,
             _defectGroupService,
+            _equipmentGroupService)
+        {
+            Owner = this
+        };
+
+        if (editor.ShowDialog() == true)
+        {
+            await _viewModel.LoadExpensesAsync();
+        }
+    }
+
+    private async void OnDocumentEditRequested(ExpenseDocumentListItem document)
+    {
+        var editor = new ExpenseDocumentEditWindow(
+            document,
+            _expenseService,
+            _warehouseService,
+            _equipmentService,
+            _driverService,
             _equipmentGroupService)
         {
             Owner = this
@@ -161,6 +195,7 @@ public partial class ExpenseListWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _viewModel.EditRequested -= OnEditRequested;
+        _viewModel.DocumentEditRequested -= OnDocumentEditRequested;
         _viewModel.PrintRequested -= OnPrintRequested;
         base.OnClosed(e);
     }

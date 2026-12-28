@@ -46,17 +46,60 @@ public sealed class GrpcExpenseService(ExpenseService.ExpenseServiceClient clien
             },
             cancellationToken: cancellationToken);
 
-        var destinationNames = transfers.Expenses
+        var destinationWarehouses = transfers.Expenses
             .Where(expense => expense.DestinationWarehouse is { Id: > 0 })
             .ToDictionary(
                 expense => expense.Id,
-                expense => expense.DestinationWarehouse!.Name);
+                expense => (
+                    Id: expense.DestinationWarehouse!.Id,
+                    Name: expense.DestinationWarehouse.Name));
 
         return response.Expenses
-            .Select(expense => Map(
-                expense,
-                destinationNames.GetValueOrDefault(expense.Id) ?? string.Empty))
+            .Select(expense =>
+            {
+                var destination = destinationWarehouses.GetValueOrDefault(expense.Id);
+                return Map(
+                    expense,
+                    destination.Id,
+                    destination.Name ?? string.Empty);
+            })
             .ToList();
+    }
+
+    public async Task<bool> UpdateDocumentHeaderAsync(
+        IEnumerable<int> expenseIds,
+        string documentNumber,
+        DateTime date,
+        int equipmentId,
+        int driverId,
+        int destinationWarehouseId = 0,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(expenseIds);
+
+        var ids = expenseIds
+            .Where(id => id > 0)
+            .Distinct()
+            .ToArray();
+
+        if (ids.Length == 0)
+        {
+            throw new ArgumentException("Не выбраны строки документа.", nameof(expenseIds));
+        }
+
+        var response = await client.UpdateExpenseDocumentHeaderAsync(
+            new UpdateExpenseDocumentHeaderRequest
+            {
+                ExpenseIds = { ids },
+                DocumentNumber = documentNumber?.Trim() ?? string.Empty,
+                Date = date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
+                EquipmentId = equipmentId,
+                DriverId = driverId,
+                DestinationWarehouseId = destinationWarehouseId
+            },
+            cancellationToken: cancellationToken);
+
+        return response.Success;
     }
 
     public async Task<bool> UpdateAsync(
@@ -142,7 +185,10 @@ public sealed class GrpcExpenseService(ExpenseService.ExpenseServiceClient clien
         return response.Success;
     }
 
-    private static ExpenseListItem Map(GrpcExpense source, string destinationWarehouseName)
+    private static ExpenseListItem Map(
+        GrpcExpense source,
+        int destinationWarehouseId,
+        string destinationWarehouseName)
     {
         var stock = source.Stock;
         var nomenclature = stock.Nomenclature;
@@ -163,6 +209,7 @@ public sealed class GrpcExpenseService(ExpenseService.ExpenseServiceClient clien
             StockId = stock.Id,
             WarehouseId = stock.Warehouse?.Id ?? 0,
             WarehouseName = stock.Warehouse?.Name ?? string.Empty,
+            DestinationWarehouseId = destinationWarehouseId,
             DestinationWarehouseName = destinationWarehouseName,
             NomenclatureId = nomenclature?.Id ?? 0,
             EquipmentId = source.Equipment.Id,

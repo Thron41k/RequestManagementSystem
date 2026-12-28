@@ -26,6 +26,7 @@ public partial class ExpenseListViewModel : ObservableObject
     [ObservableProperty] private ExpenseListItem? _selectedExpense;
     [ObservableProperty] private ObservableCollection<ExpenseListItem> _expenses = [];
     [ObservableProperty] private ObservableCollection<ExpenseDocumentListItem> _documents = [];
+    [NotifyCanExecuteChangedFor(nameof(EditDocumentCommand))]
     [ObservableProperty] private ExpenseDocumentListItem? _selectedDocument;
     [ObservableProperty] private Warehouse _selectedWarehouse = new();
     [ObservableProperty] private Defect _selectedDefect = new();
@@ -38,6 +39,7 @@ public partial class ExpenseListViewModel : ObservableObject
     [ObservableProperty] private string _statusText = "Выберите склад.";
 
     public event Action<ExpenseListItem>? EditRequested;
+    public event Action<ExpenseDocumentListItem>? DocumentEditRequested;
     public event Action<IReadOnlyList<ExpenseListItem>, DateTime, DateTime>? PrintRequested;
 
     public IReadOnlyList<Warehouse> Warehouses { get; private set; } = [];
@@ -82,7 +84,11 @@ public partial class ExpenseListViewModel : ObservableObject
     partial void OnSelectedDocumentChanged(ExpenseDocumentListItem? value)
     {
         SelectedExpense = value?.Items.FirstOrDefault();
+        EditDocumentCommand.NotifyCanExecuteChanged();
     }
+
+    private void OnDocumentSelectionChanged(object? sender, EventArgs e) =>
+        ExpenseListCheckedUpdate();
 
     public async Task InitializeAsync()
     {
@@ -136,6 +142,7 @@ public partial class ExpenseListViewModel : ObservableObject
         if (SelectedWarehouse.Id == 0)
         {
             Expenses = [];
+            UnsubscribeDocumentSelectionEvents();
             Documents = [];
             SelectedDocument = null;
             SelectedExpense = null;
@@ -147,7 +154,7 @@ public partial class ExpenseListViewModel : ObservableObject
         _isLoading = true;
         IsBusy = true;
         StatusText = "Загрузка расходов...";
-        var selectedDocumentKey = SelectedDocument?.Key;
+        var selectedExpenseId = SelectedDocument?.Items.FirstOrDefault()?.Id;
 
         try
         {
@@ -161,10 +168,18 @@ public partial class ExpenseListViewModel : ObservableObject
                 ToDate);
 
             Expenses = new ObservableCollection<ExpenseListItem>(items);
+            UnsubscribeDocumentSelectionEvents();
             Documents = CreateDocuments(Expenses);
 
-            // Keep the current document selected after refresh or editing.
-            SelectedDocument = Documents.FirstOrDefault(document => document.Key == selectedDocumentKey)
+            foreach (var document in Documents)
+            {
+                document.SelectionChanged += OnDocumentSelectionChanged;
+            }
+
+            // Keep the same document selected after refresh, even if its header changed.
+            SelectedDocument = Documents.FirstOrDefault(document =>
+                                   selectedExpenseId.HasValue &&
+                                   document.Items.Any(item => item.Id == selectedExpenseId.Value))
                                ?? Documents.FirstOrDefault();
 
             ExpenseListCheckedUpdate();
@@ -193,6 +208,14 @@ public partial class ExpenseListViewModel : ObservableObject
         return new ObservableCollection<ExpenseDocumentListItem>(documents);
     }
 
+    private void UnsubscribeDocumentSelectionEvents()
+    {
+        foreach (var document in Documents)
+        {
+            document.SelectionChanged -= OnDocumentSelectionChanged;
+        }
+    }
+
     [RelayCommand]
     private void DoubleClick()
     {
@@ -201,6 +224,67 @@ public partial class ExpenseListViewModel : ObservableObject
             EditRequested?.Invoke(SelectedExpense);
         }
     }
+
+    [RelayCommand(CanExecute = nameof(CanEditDocument))]
+    private void EditDocument()
+    {
+        var document = SelectedDocument;
+        if (document is null)
+        {
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(SearchText) || SelectedDefect.Id > 0)
+        {
+            MessageBox.Show(
+                "Перед редактированием документа очистите фильтр номенклатуры и фильтр дефекта. " +
+                "Иначе часть строк документа может быть скрыта.",
+                "Редактирование документа",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        if (document.HasMixedExpenseTypes)
+        {
+            MessageBox.Show(
+                "В документе смешаны обычные расходы и перемещения. " +
+                "Сначала необходимо проверить и разделить эти строки.",
+                "Редактирование документа",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        if (document.IsWarehouseTransfer &&
+            (!document.DestinationWarehouseId.HasValue || !document.SourceWarehouseId.HasValue))
+        {
+            MessageBox.Show(
+                "Не удалось однозначно определить исходный склад или склад получателя. " +
+                "Редактирование документа запрещено, чтобы не нарушить связь с приходом и остатками.",
+                "Редактирование документа",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        if (document.IsWarehouseTransfer &&
+            string.IsNullOrWhiteSpace(document.Code) &&
+            document.HasUnlinkedRows)
+        {
+            MessageBox.Show(
+                "У перемещения без номера отсутствует полный набор ClientIssueId. " +
+                "Невозможно безопасно сопоставить все расходные строки с парными приходами.",
+                "Редактирование документа",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        DocumentEditRequested?.Invoke(document);
+    }
+
+    private bool CanEditDocument() => SelectedDocument is not null && !IsBusy;
 
     [RelayCommand]
     private void ExpenseListCheckedUpdate()

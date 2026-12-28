@@ -6,6 +6,7 @@ service ExpenseService {
   rpc GetAllExpenses (GetAllExpensesRequest) returns (GetAllExpensesResponse);
   rpc GetWarehouseTransfers (GetWarehouseTransfersRequest) returns (GetAllExpensesResponse);
   rpc UpdateWarehouseTransferDocumentNumber (UpdateWarehouseTransferDocumentNumberRequest) returns (UpdateWarehouseTransferDocumentNumberResponse);
+  rpc UpdateExpenseDocumentHeader (UpdateExpenseDocumentHeaderRequest) returns (UpdateExpenseDocumentHeaderResponse);
   rpc GetAllExpensesForMiU (GetAllExpensesForMiURequest) returns (GetAllExpensesResponse);
   rpc CreateExpense (CreateExpenseRequest) returns (CreateExpenseResponse);
   rpc UpdateExpense (UpdateExpenseRequest) returns (UpdateExpenseResponse);
@@ -37,13 +38,13 @@ message MaterialExpense {
 }
 
 message UploadMaterialExpenseRequest{
-	repeated MaterialExpense materialExpenses = 1;
+    repeated MaterialExpense materialExpenses = 1;
     int32 warehouseId = 2;
 }
 
 message UploadMaterialExpenseResponse{
     repeated MaterialExpense materialExpenses = 1;
-	bool success = 2;
+    bool success = 2;
 }
 
 message GetAllExpensesRequest {
@@ -72,6 +73,19 @@ message UpdateWarehouseTransferDocumentNumberResponse {
   bool success = 1;
 }
 
+message UpdateExpenseDocumentHeaderRequest {
+  repeated int32 expense_ids = 1;
+  string document_number = 2;
+  string date = 3;
+  int32 equipment_id = 4;
+  int32 driver_id = 5;
+  int32 destination_warehouse_id = 6;
+}
+
+message UpdateExpenseDocumentHeaderResponse {
+  bool success = 1;
+}
+
 message GetAllExpensesResponse {
   repeated Expense expenses = 1;
 }
@@ -92,7 +106,7 @@ message Expense {
 
 message ExpenseDefectGroup {
     int32 id = 1;
-    string name = 2;   
+    string name = 2;
 }
 
 message ExpenseDefect {
@@ -104,7 +118,7 @@ message ExpenseDefect {
 message ExpenseDriver {
     int32 id = 1;
     string full_name = 2;
-    string short_name = 3; 
+    string short_name = 3;
     string position = 4;
     string code = 5;
 }
