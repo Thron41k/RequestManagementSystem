@@ -14,6 +14,7 @@ public sealed partial class ExpenseListItem : ObservableObject
     public int StockId { get; init; }
     public int WarehouseId { get; init; }
     public string WarehouseName { get; init; } = string.Empty;
+    public int DestinationWarehouseId { get; init; }
     public string DestinationWarehouseName { get; init; } = string.Empty;
     public int NomenclatureId { get; init; }
     public int EquipmentId { get; init; }
