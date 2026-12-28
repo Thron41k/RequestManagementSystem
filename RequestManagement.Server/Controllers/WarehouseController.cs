@@ -106,7 +106,7 @@ public class WarehouseController(IWarehouseService warehouseService, ILogger<War
         {
             Name = request.Warehouse.Name,
             Code = request.Warehouse.Code,
-            LastUpdated = DateTimeHelper.TryParseDto(request.Warehouse.LastUpdated, out var parsedDate) ? parsedDate : throw new FormatException(),
+            LastUpdated = ParseLastUpdatedOrNow(request.Warehouse.LastUpdated),
             FinanciallyResponsiblePersonId = request.Warehouse.FinanciallyResponsiblePersonId
         };
 
@@ -123,7 +123,7 @@ public class WarehouseController(IWarehouseService warehouseService, ILogger<War
             Id = request.Warehouse.Id,
             Name = request.Warehouse.Name,
             Code = request.Warehouse.Code,
-            LastUpdated = DateTimeHelper.TryParseDto(request.Warehouse.LastUpdated, out var parsedDate) ? parsedDate : throw new FormatException(),
+            LastUpdated = ParseLastUpdatedOrNow(request.Warehouse.LastUpdated),
             FinanciallyResponsiblePersonId = request.Warehouse.FinanciallyResponsiblePersonId == 0 ? null : request.Warehouse.FinanciallyResponsiblePersonId
         };
 
@@ -138,4 +138,11 @@ public class WarehouseController(IWarehouseService warehouseService, ILogger<War
         var success = await warehouseService.DeleteWarehouseAsync(request.Id);
         return new DeleteWarehouseResponse { Success = success };
     }
+
+    private static DateTime ParseLastUpdatedOrNow(string? value) =>
+        string.IsNullOrWhiteSpace(value)
+            ? DateTime.Now
+            : DateTimeHelper.TryParseDto(value, out var parsedDate)
+                ? parsedDate
+                : DateTime.Now;
 }

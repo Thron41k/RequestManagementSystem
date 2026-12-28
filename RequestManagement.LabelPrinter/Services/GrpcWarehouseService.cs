@@ -1,3 +1,4 @@
+using System.Globalization;
 using RequestManagement.Server.Controllers;
 using CommonWarehouse = RequestManagement.Common.Models.Warehouse;
 using CommonDriver = RequestManagement.Common.Models.Driver;
@@ -94,6 +95,10 @@ public sealed class GrpcWarehouseService(WarehouseService.WarehouseServiceClient
         {
             Id = source.Id,
             Name = source.Name?.Trim() ?? string.Empty,
+            LastUpdated = (source.LastUpdated == DateTime.MinValue
+                    ? DateTime.Now
+                    : source.LastUpdated)
+                .ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
             Code = source.Code?.Trim() ?? string.Empty,
             FinanciallyResponsiblePersonId = source.FinanciallyResponsiblePerson?.Id
                 ?? source.FinanciallyResponsiblePersonId
