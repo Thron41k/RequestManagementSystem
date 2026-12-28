@@ -13,11 +13,11 @@ if (-not $keytoolCommand) {
 }
 
 if (-not $keytoolCommand) {
-    throw "Не найден keytool. Установи JDK и добавь каталог bin в PATH, затем повтори запуск."
+    throw "keytool was not found. Install a JDK and add its bin directory to PATH."
 }
 
 if ([string]::IsNullOrWhiteSpace($KeyAlias)) {
-    throw "Alias не может быть пустым."
+    throw "Key alias cannot be empty."
 }
 
 $OutputDirectory = [System.IO.Path]::GetFullPath($OutputDirectory)
@@ -27,11 +27,11 @@ $keyStorePath = Join-Path $OutputDirectory "warehousescan-release.keystore"
 $base64Path = Join-Path $OutputDirectory "warehousescan-release.keystore.base64.txt"
 
 if (Test-Path -LiteralPath $keyStorePath) {
-    throw "Keystore уже существует: $keyStorePath. Скрипт не перезаписывает существующий ключ."
+    throw "Keystore already exists: $keyStorePath. The script will not overwrite an existing key."
 }
 
 if (Test-Path -LiteralPath $base64Path) {
-    throw "Файл Base64 уже существует: $base64Path. Удали или переименуй его перед повторным запуском."
+    throw "Base64 file already exists: $base64Path. Move or rename it before running this script again."
 }
 
 function ConvertTo-PlainText {
@@ -55,7 +55,7 @@ function Read-StrongPassword {
     while ($true) {
         $secureValue = Read-Host $Prompt -AsSecureString
         if ($secureValue.Length -lt 20) {
-            Write-Warning "Используй пароль длиной не менее 20 символов."
+            Write-Warning "Use a password with at least 20 characters."
             continue
         }
 
@@ -63,13 +63,13 @@ function Read-StrongPassword {
     }
 }
 
-Write-Host "Создание постоянного ключа подписи WarehouseScan."
-Write-Host "Файл ключа: $keyStorePath"
-Write-Host "Alias:      $KeyAlias"
+Write-Host "Creating the permanent WarehouseScan production signing key."
+Write-Host "Keystore: $keyStorePath"
+Write-Host "Alias:    $KeyAlias"
 Write-Host ""
-Write-Host "Сохрани пароль в менеджере паролей. Не используй пароль от Windows или GitHub."
+Write-Host "Store the password in a password manager. Do not reuse your Windows or GitHub password."
 
-$passwordSecure = Read-StrongPassword -Prompt "Единый пароль Keystore и закрытого ключа (не менее 20 символов)"
+$passwordSecure = Read-StrongPassword -Prompt "Keystore and private key password (at least 20 characters)"
 $password = ConvertTo-PlainText -Value $passwordSecure
 
 try {
@@ -93,7 +93,7 @@ try {
     & $keytoolCommand.Source @generateArguments
 
     if ($LASTEXITCODE -ne 0) {
-        throw "keytool завершился с кодом $LASTEXITCODE."
+        throw "keytool failed with exit code $LASTEXITCODE."
     }
 
     $keyStoreBytes = [System.IO.File]::ReadAllBytes($keyStorePath)
@@ -105,7 +105,7 @@ try {
     )
 
     Write-Host ""
-    Write-Host "Проверка созданного сертификата:"
+    Write-Host "Verifying the generated certificate:"
     $verifyArguments = @(
         "-list",
         "-v",
@@ -118,16 +118,16 @@ try {
     & $keytoolCommand.Source @verifyArguments
 
     if ($LASTEXITCODE -ne 0) {
-        throw "Не удалось проверить созданный Keystore."
+        throw "Could not verify the generated keystore."
     }
 
     Write-Host ""
-    Write-Host "Keystore создан: $keyStorePath"
-    Write-Host "Base64 для GitHub Secret: $base64Path"
+    Write-Host "Keystore created: $keyStorePath"
+    Write-Host "Base64 file for GitHub Actions: $base64Path"
     Write-Host "Alias: $KeyAlias"
     Write-Host ""
-    Write-Host "Сохрани Keystore и пароль в защищённом месте."
-    Write-Host "Не отправляй Keystore, Base64-файл или пароли в чат и не добавляй их в Git."
+    Write-Host "Keep secure backups of the keystore and its password."
+    Write-Host "Never send the keystore, Base64 file, or password in chat or commit them to Git."
 }
 finally {
     Remove-Item Env:\WAREHOUSESCAN_SIGNING_PASSWORD -ErrorAction SilentlyContinue
