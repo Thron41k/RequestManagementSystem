@@ -47,9 +47,11 @@ The workflow uses .NET 11 / MAUI Android and publishes only a signed APK. It ver
 
 ## 4. Install on devices
 
-Because the signing certificate changes from the current Visual Studio debug certificate to the production certificate, uninstall the existing WarehouseScan app before installing the first production APK. Uninstallation clears the app's local data and settings. The Package ID remains:
+Because the signing certificate changes from the current Visual Studio debug certificate to the production certificate, uninstall the existing WarehouseScan app before installing the first production APK. Uninstallation clears the app's local data and settings. The Release Package ID remains:
 
 `com.companyname.requestmanagement.warehousescan`
+
+Debug-сборка после этого изменения использует отдельный Package ID `com.companyname.requestmanagement.warehousescan.debug` и может быть установлена рядом с Production-версией.
 
 After the first production APK is installed, all subsequent APK updates must use the same production keystore and a strictly increasing Android versionCode. Do not uninstall the production app to apply ordinary updates.
 
