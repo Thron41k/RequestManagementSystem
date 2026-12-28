@@ -156,15 +156,6 @@
                 <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="White" />
                 <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#FFE5E5E5" />
             </DataGrid.Resources>
-            <DataGrid.RowStyle>
-                <Style TargetType="{x:Type DataGridRow}">
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding HasDocumentNumber}" Value="False">
-                            <Setter Property="Foreground" Value="#D32F2F" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </DataGrid.RowStyle>
             <DataGrid.ContextMenu>
                 <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
                     <MenuItem Header="Редактировать" Command="{Binding DoubleClickCommand}" />
@@ -193,6 +184,8 @@
                 <DataGridTextColumn Header="Дата"
                                     Binding="{Binding Date, StringFormat={}{0:dd.MM.yyyy}}"
                                     IsReadOnly="True" Width="100" />
+                <DataGridTextColumn Header="№ документа" Binding="{Binding Code}"
+                                    IsReadOnly="True" Width="130" />
                 <DataGridTextColumn Header="Наименование" Binding="{Binding NomenclatureName}"
                                     IsReadOnly="True" Width="*" />
                 <DataGridTextColumn Header="Артикул" Binding="{Binding NomenclatureArticle}"
