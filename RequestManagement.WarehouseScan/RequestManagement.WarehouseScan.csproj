@@ -10,7 +10,9 @@
     <Nullable>enable</Nullable>
 
     <ApplicationTitle>WarehouseScan</ApplicationTitle>
+    <ApplicationTitle Condition="'$(Configuration)' == 'Debug'">WarehouseScan Debug</ApplicationTitle>
     <ApplicationId>com.companyname.requestmanagement.warehousescan</ApplicationId>
+    <ApplicationId Condition="'$(Configuration)' == 'Debug'">com.companyname.requestmanagement.warehousescan.debug</ApplicationId>
     <ApplicationDisplayVersion>1.22</ApplicationDisplayVersion>
     <ApplicationVersion>23</ApplicationVersion>
 
