@@ -86,8 +86,7 @@ public sealed class GrpcExpenseService(ExpenseService.ExpenseServiceClient clien
             cancellationToken: cancellationToken);
 
         var destination = response.Expenses
-            .FirstOrDefault(expense => expense.Id == expenseId)?
-            .DestinationWarehouse;
+            .FirstOrDefault(expense => expense.Id == expenseId)?.DestinationWarehouse;
 
         return destination is { Id: > 0 }
             ? new CommonWarehouse
