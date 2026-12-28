@@ -287,16 +287,16 @@ public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
         }
     }
 
-    public async Task<bool> UpdateTransferExpenseAsync(
+    public async Task<bool?> TryUpdateTransferExpenseAsync(
         RequestManagement.Common.Models.Expense expense,
         int destinationWarehouseId,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(expense);
 
-        if (expense.Id <= 0 || destinationWarehouseId <= 0 || expense.Quantity <= 0)
+        if (expense.Id <= 0 || destinationWarehouseId < 0 || expense.Quantity <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(expense), "Укажите расход, склад получателя и положительное количество.");
+            throw new ArgumentOutOfRangeException(nameof(expense), "Укажите расход и положительное количество.");
         }
 
         await using var transaction = await _dbContext.Database.BeginTransactionAsync(
@@ -318,7 +318,13 @@ public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
 
             if (existingExpense.Defect.Name != TransferDefectName)
             {
-                throw new InvalidOperationException("Изменение склада получателя доступно только для расходов-перемещений.");
+                if (destinationWarehouseId > 0)
+                {
+                    throw new InvalidOperationException("Склад получателя можно изменить только для расходов-перемещений.");
+                }
+
+                await transaction.RollbackAsync(cancellationToken);
+                return null;
             }
 
             if (existingExpense.StockId != expense.StockId)
@@ -327,17 +333,6 @@ public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
             }
 
             var sourceWarehouseId = existingExpense.Stock.WarehouseId;
-            if (sourceWarehouseId == destinationWarehouseId)
-            {
-                throw new InvalidOperationException("Склад получателя не может совпадать со складом отправителя.");
-            }
-
-            if (!await _dbContext.Warehouses.AnyAsync(
-                    warehouse => warehouse.Id == destinationWarehouseId,
-                    cancellationToken))
-            {
-                throw new InvalidOperationException("Выбранный склад получателя не найден.");
-            }
 
             var availableQuantity = existingExpense.Stock.FinalQuantity + existingExpense.Quantity;
             if (expense.Quantity > availableQuantity)
@@ -389,8 +384,26 @@ public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
                 throw new InvalidOperationException("Не найден остаток склада получателя для парного прихода.");
             }
 
+            // Older clients do not send a destination warehouse. Keep the existing
+            // destination in that case, while still synchronizing quantity and date.
+            var targetDestinationWarehouseId = destinationWarehouseId > 0
+                ? destinationWarehouseId
+                : oldDestinationStock.WarehouseId;
+
+            if (targetDestinationWarehouseId == sourceWarehouseId)
+            {
+                throw new InvalidOperationException("Склад получателя не может совпадать со складом отправителя.");
+            }
+
+            if (!await _dbContext.Warehouses.AnyAsync(
+                    warehouse => warehouse.Id == targetDestinationWarehouseId,
+                    cancellationToken))
+            {
+                throw new InvalidOperationException("Выбранный склад получателя не найден.");
+            }
+
             var newDestinationStock = await _dbContext.Stocks.FirstOrDefaultAsync(
-                stock => stock.WarehouseId == destinationWarehouseId &&
+                stock => stock.WarehouseId == targetDestinationWarehouseId &&
                          stock.NomenclatureId == existingExpense.Stock.NomenclatureId,
                 cancellationToken);
 
@@ -398,7 +411,7 @@ public sealed class WarehouseTransferService(ApplicationDbContext dbContext)
             {
                 newDestinationStock = new RequestManagement.Common.Models.Stock
                 {
-                    WarehouseId = destinationWarehouseId,
+                    WarehouseId = targetDestinationWarehouseId,
                     NomenclatureId = existingExpense.Stock.NomenclatureId,
                     InitialQuantity = 0,
                     ReceivedQuantity = 0,
