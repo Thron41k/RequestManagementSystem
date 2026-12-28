@@ -67,17 +67,13 @@ Write-Host "Создание постоянного ключа подписи Wa
 Write-Host "Файл ключа: $keyStorePath"
 Write-Host "Alias:      $KeyAlias"
 Write-Host ""
-Write-Host "Сохрани оба пароля в менеджере паролей. Не используй пароль от Windows или GitHub."
+Write-Host "Сохрани пароль в менеджере паролей. Не используй пароль от Windows или GitHub."
 
-$storePasswordSecure = Read-StrongPassword -Prompt "Пароль Keystore (не менее 20 символов)"
-$keyPasswordSecure = Read-StrongPassword -Prompt "Пароль закрытого ключа (не менее 20 символов)"
-
-$storePassword = ConvertTo-PlainText -Value $storePasswordSecure
-$keyPassword = ConvertTo-PlainText -Value $keyPasswordSecure
+$passwordSecure = Read-StrongPassword -Prompt "Единый пароль Keystore и закрытого ключа (не менее 20 символов)"
+$password = ConvertTo-PlainText -Value $passwordSecure
 
 try {
-    $env:WAREHOUSESCAN_KEYSTORE_PASSWORD = $storePassword
-    $env:WAREHOUSESCAN_KEY_PASSWORD = $keyPassword
+    $env:WAREHOUSESCAN_SIGNING_PASSWORD = $password
 
     $generateArguments = @(
         "-genkeypair",
@@ -90,8 +86,8 @@ try {
         "-sigalg", "SHA256withRSA",
         "-validity", "10000",
         "-dname", "CN=WarehouseScan Release",
-        "-storepass:env", "WAREHOUSESCAN_KEYSTORE_PASSWORD",
-        "-keypass:env", "WAREHOUSESCAN_KEY_PASSWORD"
+        "-storepass:env", "WAREHOUSESCAN_SIGNING_PASSWORD",
+        "-keypass:env", "WAREHOUSESCAN_SIGNING_PASSWORD"
     )
 
     & $keytoolCommand.Source @generateArguments
@@ -116,7 +112,7 @@ try {
         "-keystore", $keyStorePath,
         "-storetype", "JKS",
         "-alias", $KeyAlias,
-        "-storepass:env", "WAREHOUSESCAN_KEYSTORE_PASSWORD"
+        "-storepass:env", "WAREHOUSESCAN_SIGNING_PASSWORD"
     )
 
     & $keytoolCommand.Source @verifyArguments
@@ -130,14 +126,12 @@ try {
     Write-Host "Base64 для GitHub Secret: $base64Path"
     Write-Host "Alias: $KeyAlias"
     Write-Host ""
-    Write-Host "Сохрани Keystore и оба пароля в защищённом месте."
+    Write-Host "Сохрани Keystore и пароль в защищённом месте."
     Write-Host "Не отправляй Keystore, Base64-файл или пароли в чат и не добавляй их в Git."
 }
 finally {
-    Remove-Item Env:\WAREHOUSESCAN_KEYSTORE_PASSWORD -ErrorAction SilentlyContinue
-    Remove-Item Env:\WAREHOUSESCAN_KEY_PASSWORD -ErrorAction SilentlyContinue
-    $storePassword = $null
-    $keyPassword = $null
+    Remove-Item Env:\WAREHOUSESCAN_SIGNING_PASSWORD -ErrorAction SilentlyContinue
+    $password = $null
     $keyStoreBytes = $null
     $base64 = $null
 }
