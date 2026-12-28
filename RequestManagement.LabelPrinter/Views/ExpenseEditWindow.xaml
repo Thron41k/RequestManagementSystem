@@ -24,7 +24,6 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <Grid Grid.Row="0" HorizontalAlignment="Left" Margin="0,0,0,30">
@@ -223,12 +222,7 @@
                      Visibility="{Binding IsTermVisible, Converter={StaticResource BoolToVisibilityConverter}}"/>
         </Grid>
 
-        <Grid Grid.Row="6"
-              HorizontalAlignment="Center"
-              Margin="0,20,0,0"
-              Visibility="Collapsed"/>
-
-        <Grid Grid.Row="7" HorizontalAlignment="Center" Margin="0,20,0,0">
+        <Grid Grid.Row="6" HorizontalAlignment="Center" Margin="0,20,0,0">
             <Button Content="Сохранить"
                     Width="100"
                     Command="{Binding SaveExpenseToDatabaseCommand, Mode=OneWay}"/>
