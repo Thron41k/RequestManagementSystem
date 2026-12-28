@@ -435,12 +435,12 @@ public class ExpenseController(
         bool success;
         try
         {
-            success = request.DestinationWarehouseId > 0
-                ? await _warehouseTransferService.UpdateTransferExpenseAsync(
-                    expense,
-                    request.DestinationWarehouseId,
-                    context.CancellationToken)
-                : await _expenseService.UpdateExpenseAsync(expense);
+            var transferUpdate = await _warehouseTransferService.TryUpdateTransferExpenseAsync(
+                expense,
+                request.DestinationWarehouseId,
+                context.CancellationToken);
+
+            success = transferUpdate ?? await _expenseService.UpdateExpenseAsync(expense);
         }
         catch (InvalidOperationException exception)
         {
