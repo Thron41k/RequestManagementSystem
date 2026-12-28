@@ -60,7 +60,7 @@
                     AcceptsReturn="True"
                     Style="{StaticResource MaterialDesignOutlinedTextBox}"
                     TextWrapping="Wrap"
-                    Width="531"
+                    Width="513"
                     materialDesign:TextFieldAssist.HasClearButton="True"
                     VerticalScrollBarVisibility="Auto">
                     <TextBox.Text>
@@ -90,7 +90,7 @@
                     FontSize="16"
                     AcceptsReturn="True"
                     Style="{StaticResource MaterialDesignOutlinedTextBox}"
-                    Width="393"
+                    Width="375"
                     IsReadOnly="True"
                     materialDesign:TextFieldAssist.HasClearButton="True"
                     VerticalScrollBarVisibility="Auto"
